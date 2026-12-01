@@ -21,7 +21,7 @@ def test_demo_refuses_another_database(engine):
         verify_database(engine)
 
 
-def test_demo_grants_only_official_art_once_and_preserves_other_users(client, engine):
+def test_demo_grants_only_official_art_once_and_preserves_other_users(client, engine, relogio):
     other = register(client, 'other@example.com')
     other_card = client.post('/api/draws', headers={**qr(client), 'Idempotency-Key': 'other-draw'}).json()['legend']['id']
     response = client.post('/api/auth/register', json={'username': NAME, 'email': 'demo-bau-test@example.com', 'password': 'random-test-password-123'})
@@ -34,6 +34,7 @@ def test_demo_grants_only_official_art_once_and_preserves_other_users(client, en
         assert grant_demo_cards(db, user_id, ids) == 0
     positions = client.get('/api/album').json()['positions']
     assert {p['legend']['id'] for p in positions if p['unlocked']} == set(ids)
+    relogio.avancar(days=1)   # as cartas da conta demo contam como concessões de hoje
     result = client.post('/api/draws', headers={**qr(client), 'Idempotency-Key': 'after-demo'}).json()
     assert result['legend']['id'] not in ids
     with Session(engine) as db:

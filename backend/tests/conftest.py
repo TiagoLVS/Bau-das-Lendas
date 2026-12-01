@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 os.environ['DATABASE_URL'] = 'sqlite://'
 os.environ['JWT_SECRET'] = 'test-only-' + 'x' * 48
 os.environ['COOKIE_SECURE'] = 'false'
+os.environ['APP_ENV'] = 'test'   # testes declaram o próprio ambiente (o padrão da API é produção)
 
 from app.db.session import get_db
 from app.main import create_app
@@ -80,3 +81,26 @@ def qr(client):
     """Cabeçalho com o código do QR da conta logada (o sorteio exige o QR da própria conta)."""
     response = client.get('/api/qr')
     return {'X-Bau-Qr': response.json()['token']} if response.status_code == 200 else {}
+
+
+class Relogio:
+    """Relógio controlável do sorteio (só nos testes): simula dias sem esperar."""
+    def __init__(self, inicio):
+        self.agora = inicio
+
+    def __call__(self):
+        return self.agora
+
+    def avancar(self, **delta):
+        from datetime import timedelta
+        self.agora += timedelta(**delta)
+        return self.agora
+
+
+@pytest.fixture
+def relogio(monkeypatch):
+    from datetime import datetime, timezone
+    # 01/12/2026 12:00 em Brasília (15:00 UTC).
+    fake = Relogio(datetime(2026, 12, 1, 15, 0, tzinfo=timezone.utc))
+    monkeypatch.setattr('app.services.collection.relogio', fake)
+    return fake

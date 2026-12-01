@@ -15,6 +15,7 @@ Uso (pasta backend, venv do projeto):
   (backend/.env ou ambiente); só aceita e-mails @example.com. Nada de URL ou senha é impresso.
 """
 import argparse
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 import sys
@@ -58,9 +59,12 @@ def conceder(engine, email, ids):
         if existentes != set(ids):
             raise SystemExit('IDs fora do catálogo do banco de testes.')
         obtidas = set(db.scalars(select(UserCard.legend_id).where(UserCard.user_id == user.id)))
+        # Datadas de dois dias atrás: montam o cenário sem consumir a carta de hoje (cota diária),
+        # para o teste ainda poder fazer um sorteio real pela API.
+        antes = datetime.now(timezone.utc) - timedelta(days=2)
         for legend_id in ids:
             if legend_id not in obtidas:
-                db.add(UserCard(user_id=user.id, legend_id=legend_id))
+                db.add(UserCard(user_id=user.id, legend_id=legend_id, collected_at=antes))
     print(f'Cartas de teste concedidas: {len(set(ids) - obtidas)}.')
 
 

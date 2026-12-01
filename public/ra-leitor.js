@@ -136,6 +136,31 @@ export async function criarLeitor({ user, video, container, ui }) {
   const status = texto => { if (vivo && ativo) ui.status(texto); };
 
   function updateProgress() { if (progress) ui.progresso(`${progress.obtained} / 60 REGISTROS DESCOBERTOS`); }
+  // Cota do dia: decidida pelo servidor (/draws/status, 409 do sorteio); o relógio do aparelho
+  // só formata a data recebida, no fuso informado pelo servidor.
+  let dia = null;
+  const NOMES_RARIDADE = { comum: 'Carta comum', rara: 'Carta rara', lendaria: 'Carta lendária' };
+  function proximaAbertura() {
+    const quando = dia?.next_draw_at ? new Date(dia.next_draw_at) : null;
+    if (!quando || Number.isNaN(quando.getTime())) return 'Você já recebeu a carta de hoje. Volte amanhã.';
+    const fuso = dia.timezone || 'America/Sao_Paulo';
+    const data = quando.toLocaleDateString('pt-BR', { timeZone: fuso, day: '2-digit', month: '2-digit' });
+    const hora = quando.toLocaleTimeString('pt-BR', { timeZone: fuso, hour: '2-digit', minute: '2-digit' });
+    return `Você já recebeu a carta de hoje. A próxima abertura fica disponível em ${data}, às ${hora} (horário de Brasília).`;
+  }
+  // Consulta pontual (criação, "escanear novamente" ou horário informado já passou); sem polling.
+  let consultando = false;
+  function consultarDia() {
+    if (consultando) return;
+    consultando = true;
+    api('/draws/status').then(estado => { if (!vivo) return; dia = estado; showReady(); })
+      .catch(() => {}).finally(() => { consultando = false; });
+  }
+  const semCotaHoje = () => Boolean(dia && !dia.available && !dia.complete) && !openingKey;
+  // Reconsulta automática no máximo 1 vez por minuto: se o relógio do aparelho estiver adiantado
+  // em relação ao servidor, isso evita uma sequência de pedidos.
+  let ultimaConsultaAuto = -Infinity;
+  consultarDia();
   api('/album/progress').then(latest => { if (!vivo) return; progress = latest; updateProgress(); })
     .catch(() => { if (vivo) ui.progresso('PROGRESSO INDISPONÍVEL NO MOMENTO'); });
 
@@ -218,8 +243,15 @@ export async function criarLeitor({ user, video, container, ui }) {
   function showReady() {
     if (!vivo || !ativo) return;
     const full=Boolean(progress?.complete) && !openingKey;
-    openButton.hidden=full || !detected || freshScanRequired;
+    // Uma abertura pendente (resposta perdida) sempre pode ser recuperada com a mesma chave.
+    const semCota=semCotaHoje();
+    // Passou da meia-noite informada pelo servidor: pergunta de novo (quem decide é o servidor).
+    if (semCota && dia.next_draw_at && Date.now() >= Date.parse(dia.next_draw_at) && performance.now() - ultimaConsultaAuto > 60000) {
+      ultimaConsultaAuto = performance.now(); consultarDia();
+    }
+    openButton.hidden=full || semCota || !detected || freshScanRequired;
     if (full) status('Você encontrou todas as 60 cartas da coleção!');
+    else if (semCota) status(detected ? `QR da sua conta reconhecido. ${proximaAbertura()}` : proximaAbertura());
     else if(freshScanRequired) status(hasSeenTargetAway?'Aponte novamente para o QR da sua conta para iniciar outra abertura.':'Afaste a câmera do QR e volte a apontar para ele.');
     else if(detected) status('QR da sua conta reconhecido. Toque em ABRIR BAÚ para descobrir uma carta!');
     else status('Aponte para o QR do baú da sua conta (impresso ou em outra tela).');
@@ -244,6 +276,8 @@ export async function criarLeitor({ user, video, container, ui }) {
     rotor.style.transition='none';rotor.style.transform='rotateY(0deg)';
     void rotor.offsetWidth;rotor.style.transition='transform .78s cubic-bezier(.2,.8,.2,1)';
     $('#flipLabel').textContent=flipLabels[0];
+    // Raridade como texto discreto fora da arte (a carta e a moldura oficiais não mudam).
+    $('#rarityLabel').textContent=NOMES_RARIDADE[current.raridade]||'';
     const allCollected=Boolean(progress?.complete);
     rescanButton.textContent=allCollected?'COLEÇÃO COMPLETA':'ESCANEAR NOVAMENTE';
     rescanButton.disabled=allCollected;
@@ -270,6 +304,7 @@ export async function criarLeitor({ user, video, container, ui }) {
   on(openButton,'click',async()=>{
     if(!ativo || !detected || freshScanRequired || (phase!=='idle' && phase!=='ready')) return;
     if(progress?.complete && !openingKey){showReady();return;}
+    if(semCotaHoje()){showReady();return;}
     phase='requesting';openButton.hidden=true;
     status('Consultando o baú…');
     openingKey ||= crypto.randomUUID();
@@ -281,12 +316,19 @@ export async function criarLeitor({ user, video, container, ui }) {
       if (!vivo) return;
       phase='ready';
       if(error.status===401) { ui.sessaoPerdida(); return; }   // sessão expirou: ra.js desliga a leitura
+      if(error.status===409 && error.data?.code==='daily_draw_limit') {
+        // Recusa da cota (nada foi gravado): a chave não foi usada e pode ser descartada.
+        openingKey=null; try { sessionStorage.removeItem(pendingStorage); } catch {}
+        dia={ ...(dia||{}), available:false, complete:false, next_draw_at:error.data.next_draw_at };
+        showReady(); return;
+      }
       showReady();
       status(`${error.message} Toque em ABRIR BAÚ para tentar recuperar esta abertura.`);
       return;
     }
     if (!vivo) return;                            // conta trocada/saída durante a espera
     progress=result.progress;updateProgress();
+    dia={ ...(dia||{}), available:false, complete:Boolean(result.complete), next_draw_at:result.next_draw_at };
     api('/album/progress').then(latest => { if (!vivo) return; progress=latest;updateProgress(); }).catch(() => {});
     if(!result.legend) { openingKey=null; try { sessionStorage.removeItem(pendingStorage); } catch {} phase='ready';showReady();return; }
     current=result.legend;
@@ -328,6 +370,7 @@ export async function criarLeitor({ user, video, container, ui }) {
     phase='ready';
     freshScanRequired=true;
     hasSeenTargetAway=!detected;
+    consultarDia();
     showReady();
   });
 

@@ -26,14 +26,24 @@ Uso local normal: `bash scripts/iniciar-local.sh` (Linux) ou `scripts\iniciar-lo
 (`npm start`). Para iniciar só a API, na pasta `backend`:
 
 ```bash
-# Linux
-.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+# Linux (uso local por HTTP: declare o ambiente)
+APP_ENV=development .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 ```powershell
 # Windows
-.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+$env:APP_ENV = 'development'; .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
+
+**Ambiente (`APP_ENV`).** `development` = uso local por HTTP (`COOKIE_SECURE=false` aceito;
+documentação em `/api/docs`). `test` = testes automatizados. `production` (**padrão quando
+omitido**) = recusa iniciar com `COOKIE_SECURE=false` ou `ALLOWED_ORIGINS` sem `https://`,
+mostrando o motivo sem segredos, e desliga `/api/docs`, `/api/redoc` e `/api/openapi.json`.
+Produção exige HTTPS real (certificado/TLS no servidor ou proxy): marcar o cookie como
+`Secure` não instala TLS. O atalho `scripts/iniciar-local.*` usa `development` quando o
+`.env` não declara `APP_ENV`, e respeita o valor quando declarado. Demais opções (limites de
+tentativas, proxies confiáveis, tamanho do corpo, fuso da cota): `backend/.env.example` e
+`docs/SEGURANCA.md`.
 
 Desenvolvimento (recarrega ao editar o código): acrescente `--reload`. Não use esse modo
 como caminho de uso.
@@ -84,13 +94,16 @@ e só cria `backend/.env` se o arquivo ainda não existir.
 | `POST /api/draws` | Autenticado; headers `Idempotency-Key` e `X-Bau-Qr` (código do QR **da própria conta**; ausente ou de outra conta → 403); corpo vazio ou `{}` |
 | `GET /api/health` | Consulta ao banco; 503 em falha |
 
-**Sorteio:** o servidor escolhe a carta (`secrets.randbelow`) entre as que a conta ainda não
-tem; o cliente não envia carta nem identidade. A linha do usuário é bloqueada com
-`SELECT ... FOR UPDATE`; carta e registro do sorteio são gravados na mesma transação; as
-constraints `uq_user_legend` e `uq_user_draw_key` impedem duplicação. Repetir a mesma
-`Idempotency-Key` devolve o resultado original (recuperação após resposta perdida). Com a
-coleção completa, uma chave nova devolve `legend=null`, `complete=true`. Não há limite
-diário, XP, ranking nem raridade.
+**Sorteio (desde 01/12/2026):** uma carta nova **por dia** por conta (meia-noite de
+America/Sao_Paulo; `DRAW_TIMEZONE`), escolhida no servidor (`secrets.randbelow`) por
+**raridade**: categoria sorteada com pesos 75/20/5 (comum/rara/lendária) entre as que ainda
+têm cartas que a conta não possui, e carta uniforme dentro dela (`public/raridades.json`). A
+linha do usuário é bloqueada com `SELECT ... FOR UPDATE`; idempotência, verificação do dia,
+escolha e gravação acontecem na mesma transação; `uq_user_legend` e `uq_user_draw_key` impedem
+duplicação. A mesma `Idempotency-Key` devolve o resultado original (mesmo após virar o dia).
+Outra chave no mesmo dia: **409** `daily_draw_limit` com `next_draw_at`, sem gravar nada.
+Coleção completa: `legend=null`, `complete=true`, sem gravar registro. `GET /api/draws/status`
+informa a cota. Detalhes: `docs/SORTEIO-E-RARIDADES.md`.
 
 **RA:** abrir `/ra.html` ou reconhecer o QR não sorteia. Só o toque em **ABRIR BAÚ** faz o
 POST. A chave pendente fica em `sessionStorage` (por conta e aba) apenas para repetir a

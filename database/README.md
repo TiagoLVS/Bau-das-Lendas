@@ -80,6 +80,15 @@ Troque servidor e porta se o PostgreSQL não estiver na mesma máquina ou não u
 Se a senha tiver `@ : / # %`, codifique-a (por exemplo, `@` vira `%40`). Depois siga o
 [guia do backend](../backend/README.md) e teste `http://127.0.0.1:8000/api/health`.
 
+## Etapa de 01/12/2026 (uma carta por dia, raridades, segurança): nada a executar
+
+Esta etapa **não muda a estrutura nem o catálogo do banco**: a cota diária usa a coluna
+`user_cards.collected_at`, que já existia, e as raridades ficam em `public/raridades.json`,
+lidas pela API. **Não há migration nova** (o banco continua na revisão `0001`) e não é preciso
+executar nenhum SQL no pgAdmin. Contas, sessões, cartas e chaves de sorteio antigas ficam
+intactas; cartas recebidas no mesmo dia pela regra antiga contam como a carta daquele dia.
+Reinicie a API para carregar o código novo (o atalho faz isso).
+
 ## Banco já preparado (reutilizar)
 
 Se `bau_das_lendas`, o usuário `bau_app` e o `backend/.env` já funcionam (a validação deu OK

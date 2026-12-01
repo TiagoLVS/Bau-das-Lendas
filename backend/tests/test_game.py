@@ -109,7 +109,9 @@ def test_seed_exact_idempotent_preserves_data_and_migration(engine, client, tmp_
         seed_catalog(db)
         seed_catalog(db)
         assert db.scalar(select(func.count()).select_from(Legend)) == 60
-    assert client.get('/api/legends').json() == sorted(source, key=lambda x: x['numero'])
+    # O catálogo público inclui a raridade (de public/raridades.json), além dos campos originais.
+    raridades = json.loads(get_settings().rarities_path.read_text(encoding='utf-8'))['classificacao']
+    assert client.get('/api/legends').json() == [{**e, 'raridade': raridades[e['id']]} for e in sorted(source, key=lambda x: x['numero'])]
     with engine.connect() as conn:
         assert compare_metadata(MigrationContext.configure(conn), Base.metadata) == []
     invalid = tmp_path / 'invalid.json'
@@ -119,22 +121,26 @@ def test_seed_exact_idempotent_preserves_data_and_migration(engine, client, tmp_
             seed_catalog(db, invalid)
 
 
-def test_first_second_uniform_candidates_and_idempotency(client, monkeypatch):
+def test_first_second_weighted_choice_and_idempotency(client, monkeypatch, relogio):
+    # Antes: sorteio uniforme entre as 60 (counts [60, 59]). Agora: categoria ponderada
+    # (pesos 75+20+5=100) e depois carta uniforme dentro dela; um sorteio por dia.
     register(client)
     counts = []
     def choose(count):
         counts.append(count)
         return count - 1
-    monkeypatch.setattr('app.services.collection.secrets.randbelow', choose)
+    monkeypatch.setattr('app.services.collection.sortear', choose)
     first = draw(client).json()
+    relogio.avancar(days=1)
     second = draw(client, 'second').json()
-    assert counts == [60, 59]
-    assert first['legend']['numero'] == 60
-    assert second['legend']['numero'] == 59
+    # 99 de 100 cai em "lendaria"; dentro dela, a última das 6 (Boitatá, nº 55), depois a nº 54.
+    assert counts == [100, 6, 100, 5]
+    assert (first['legend']['numero'], first['rarity']) == (55, 'lendaria')
+    assert (second['legend']['numero'], second['legend']['raridade']) == (54, 'lendaria')
     assert first['remaining'] == 59
     assert second['progress']['obtained'] == 2
     assert draw(client).json() == first
-    assert counts == [60, 59]
+    assert counts == [100, 6, 100, 5]
     assert client.post('/api/draws').status_code == 422
     assert draw(client, 'invalid key').status_code == 422
     assert draw(client, 'cheat', json={'legend_id': 'loira-do-banheiro'}).status_code == 422
@@ -156,14 +162,20 @@ def test_album_locked_and_independent_users(client):
     assert draw(client).json()['progress']['obtained'] == 1
 
 
-def test_sixty_draws_complete_and_unique(client, engine):
+def test_sixty_draws_complete_and_unique(client, engine, relogio):
     register(client)
-    results = [draw(client, f'draw-{i}').json() for i in range(60)]
+    results = []
+    for i in range(60):                      # um dia simulado por concessão
+        results.append(draw(client, f'draw-{i}').json())
+        relogio.avancar(days=1)
     assert len({r['legend']['id'] for r in results}) == 60
     assert results[-1]['complete'] and results[-1]['remaining'] == 0
     full = draw(client, 'full').json()
     assert full['legend'] is None and full['complete']
     assert draw(client, 'full').json() == full
+    assert draw(client, 'outra-chave-depois-de-completa').json()['complete']
+    with Session(engine) as db:            # coleção completa não grava registros vazios
+        assert db.scalar(select(func.count()).select_from(DrawRequest)) == 60
     assert client.get('/api/album/progress').json() == {
         'total': 60, 'obtained': 60, 'remaining': 0, 'complete': True}
     with Session(engine) as db:
@@ -218,15 +230,20 @@ def test_concurrent_draws_postgresql(client, app, engine, same_key):
         with TestClient(app, headers=HEADERS, cookies=cookies) as independent:
             barrier.wait(timeout=20)
             response = draw(independent, 'shared' if same_key else f'parallel-{index}')
-            assert response.status_code == 200, response.text
-            return response.json()
+            return response.status_code, response.json()
     with ThreadPoolExecutor(max_workers=8) as executor:
         results = list(executor.map(send, range(8)))
-    expected = 1 if same_key else 8
-    assert len({r['legend']['id'] for r in results}) == expected
-    if same_key:
-        assert all(r == results[0] for r in results)
-    assert client.get('/api/album/progress').json()['obtained'] == expected
+    if same_key:   # mesma chave: todos recebem a mesma resposta (uma carta)
+        assert all(status == 200 for status, _ in results)
+        assert all(body == results[0][1] for _, body in results)
+    else:          # chaves diferentes no mesmo dia: só uma concessão; as outras, 409 da cota
+        ok = [body for status, body in results if status == 200]
+        recusas = [body for status, body in results if status == 409]
+        assert len(ok) == 1 and len(recusas) == 7, results
+        assert all(r['code'] == 'daily_draw_limit' for r in recusas)
+    assert client.get('/api/album/progress').json()['obtained'] == 1
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(DrawRequest)) == 1
 
 
 def test_draw_requires_the_qr_of_the_same_account(client, app):

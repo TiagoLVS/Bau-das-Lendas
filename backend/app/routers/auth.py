@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.rate_limit import mensagem_espera
 from app.core.security import COOKIE_NAME, DUMMY_HASH, issue_token, new_id, passwords
 from app.db.session import get_db
 from app.models import AuthSession, User
@@ -23,8 +24,17 @@ def start_session(db, user, response):
     return user
 
 
+def _barrar(*esperas):
+    """429 com Retry-After quando algum limite estourou (antes de qualquer hash de senha)."""
+    espera = max((e for e in esperas if e), default=None)
+    if espera:
+        raise HTTPException(429, mensagem_espera(espera), headers={'Retry-After': str(espera)})
+
+
 @router.post('/register', response_model=UserOut, status_code=201)
-def register(data: Register, response: Response, db: Session = Depends(get_db)):
+def register(data: Register, request: Request, response: Response, db: Session = Depends(get_db)):
+    limites = request.app.state.limites
+    _barrar(limites.cadastro_ip.registrar(limites.ip_do_cliente(request)))
     user = User(username=data.username, email=str(data.email), password_hash=passwords.hash(data.password))
     db.add(user)
     try:
@@ -36,7 +46,11 @@ def register(data: Register, response: Response, db: Session = Depends(get_db)):
 
 
 @router.post('/login', response_model=UserOut)
-def login(data: Login, response: Response, db: Session = Depends(get_db)):
+def login(data: Login, request: Request, response: Response, db: Session = Depends(get_db)):
+    # Por IP e por e-mail normalizado (exista ou não a conta): trocar só um dos dois não contorna.
+    limites = request.app.state.limites
+    _barrar(limites.login_ip.registrar(limites.ip_do_cliente(request)),
+            limites.login_email.registrar(str(data.email)))
     user = db.scalar(select(User).where(User.email == str(data.email)))
     valid = passwords.verify(data.password, user.password_hash if user else DUMMY_HASH)
     if not user or not valid:

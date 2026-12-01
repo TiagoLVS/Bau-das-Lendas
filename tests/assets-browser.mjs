@@ -5,6 +5,14 @@ import { officialArtFiles } from '../public/card-art.js'
 const ARTES = Object.keys(officialArtFiles).length
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
+import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
+
+// Cenário de 59 cartas montado direto no banco de TESTES (backend/conta_teste.py; datadas no
+// passado, não consomem a carta do dia) + 1 sorteio real pela API. Exige BAU_TEST_DATABASE_URL.
+const python = process.env.BAU_PYTHON || ['backend/.venv/bin/python', 'backend/.venv/Scripts/python.exe'].find(existsSync)
+if (!python || !process.env.BAU_TEST_DATABASE_URL) { console.error('Defina BAU_PYTHON e BAU_TEST_DATABASE_URL (banco de testes).'); process.exit(2) }
+const helper = (...args) => execFileSync(python, ['conta_teste.py', ...args], { cwd: 'backend', env: process.env, encoding: 'utf8' })
 
 const origin = process.env.BAU_TEST_ORIGIN || 'http://localhost:5175'
 const headers = { Origin: origin, 'X-Bau-Request': '1' }
@@ -14,22 +22,24 @@ const browser = await chromium.launch({ executablePath: process.env.EDITOR_TEST_
   args: process.env.BAU_TEST_SOFTWARE === '1' ? ['--enable-unsafe-swiftshader'] : ['--use-angle=gl-egl', '--ignore-gpu-blocklist'] })
 try {
   const context = await browser.newContext({ viewport: { width: 1365, height: 900 } })
+  const email = `assets-${randomUUID()}@example.com`
   const response = await context.request.post(`${origin}/api/auth/register`, { headers,
-    data: { username: 'Auditoria de imagens', email: `assets-${randomUUID()}@example.com`, password: randomUUID() } })
+    data: { username: 'Auditoria de imagens', email, password: randomUUID() } })
   assert.equal(response.status(), 201)
   const user = await response.json()
-  let loiraKey
-  const ids = new Set()
-  // O sorteio exige o código do QR da própria conta (X-Bau-Qr).
+  // Uma carta por dia: 59 cartas pelo helper do banco de testes e a última (Loira) pelo sorteio real.
+  const catalogo = await (await context.request.get(`${origin}/api/legends`)).json()
+  helper('conceder', '--email', email, '--ids', catalogo.map(l => l.id).filter(id => id !== 'loira-do-banheiro').join(','))
+  const loiraKey = 'assets-loira'
   const qrHeader = { 'X-Bau-Qr': (await (await context.request.get(`${origin}/api/qr`)).json()).token }
-  for (let i = 0; i < 60; i++) {
-    const response = await context.request.post(`${origin}/api/draws`, { headers: { ...headers, ...qrHeader, 'Idempotency-Key': `assets-${i}` } })
-    assert.equal(response.status(), 200)
-    const draw = await response.json()
-    ids.add(draw.legend.id)
-    if (draw.legend.id === 'loira-do-banheiro') loiraKey = `assets-${i}`
-  }
-  assert.equal(ids.size, 60)
+  const sorteio = await context.request.post(`${origin}/api/draws`, { headers: { ...headers, ...qrHeader, 'Idempotency-Key': loiraKey } })
+  assert.equal(sorteio.status(), 200)
+  const draw = await sorteio.json()
+  assert.equal(draw.legend.id, 'loira-do-banheiro', 'a última carta restante sempre sai')
+  assert.equal(draw.complete, true)
+  // Segunda abertura com outra chave: coleção completa, sem novo registro nem carta.
+  const depois = await (await context.request.post(`${origin}/api/draws`, { headers: { ...headers, ...qrHeader, 'Idempotency-Key': 'assets-depois' } })).json()
+  assert.equal(depois.complete, true); assert.equal(depois.legend, null)
   const page = await context.newPage()
   page.on('pageerror', error => console.error('Erro JavaScript:', error.message))
   page.setDefaultTimeout(20000)

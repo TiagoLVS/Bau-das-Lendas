@@ -6,6 +6,75 @@ mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitH
 ou implantado. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
 
+## Etapa 6 — segurança, uma carta por dia e raridades (01/12/2026)
+
+Feito na branch local `new-implements` (sem criar/trocar branch, sem commit). Detalhes:
+**[SEGURANCA.md](SEGURANCA.md)** e **[SORTEIO-E-RARIDADES.md](SORTEIO-E-RARIDADES.md)**.
+
+**Implementado**
+
+- Limite de tentativas de login (por IP e por e-mail) e cadastro (por IP): 429 + `Retry-After`,
+  antes do hash da senha, contadores com expiração e teto de memória; `X-Forwarded-For` só de
+  `TRUSTED_PROXIES`. O site mostra quando tentar de novo, sem reenviar.
+- `APP_ENV`: o atalho local usa `development` se o `.env` não declarar; produção (padrão)
+  recusa cookie inseguro/origens http; documentação da API só fora de produção (`/api/docs`).
+- Cabeçalhos: CSP (com hash do importmap), `SAMEORIGIN`, `Permissions-Policy` (câmera só da
+  origem, microfone desligado), `Referrer-Policy`, `nosniff`, COOP nas páginas (`vite.config.ts`);
+  cabeçalhos próprios na API. Limite de corpo 16 KiB (413), inclusive sem `Content-Length`.
+- `dnspython` 2.9.1 → 2.9.2 (só essa linha do lock).
+- Quadros da casa: texto escapado e imagem restrita a `/casa/img/cartas/<nome>.jpg|png|webp`.
+- **Uma carta por dia** (meia-noite de Brasília, configurável), 409 `daily_draw_limit` com
+  `next_draw_at`, `GET /api/draws/status`, aviso na câmera; coleção completa sem registros vazios.
+- **Raridades** (pesos 75/20/5 por categoria, normalizados quando uma acaba; carta uniforme na
+  categoria; sem repetidas) em `public/raridades.json` com classificação **provisória** dos 60
+  IDs (36/18/6); raridade gravada no snapshot do sorteio e exibida como texto no Álbum e na
+  câmera.
+- **Banco:** sem mudança de estrutura nem migration; nada a executar no pgAdmin.
+
+**Arquivos alterados/criados:** `backend/app/core/{config,rate_limit}.py`,
+`backend/app/main.py`, `backend/app/routers/{auth,game}.py`, `backend/app/services/{collection,
+catalog,raridade}.py`, `backend/conta_teste.py`, `backend/requirements.lock.txt`,
+`backend/.env.example`, `backend/tests/{conftest,test_game,test_demo,test_seguranca,test_sorteio}.py`,
+`public/raridades.json`, `public/api.js`, `public/ra-leitor.js`, `public/ra.html`,
+`public/casa/js/cartas.js`, `src/Conta.tsx`, `src/Album.tsx`, `vite.config.ts`, `package.json`,
+`scripts/iniciar-local.{sh,ps1}`, `tests/{api-ra.test,ra-browser,assets-browser,visual-browser,
+seguranca-browser}.mjs`, docs (README, LEIA-ME, backend/README, database/README,
+DIVERGENCIAS-PDFS, SEGURANCA, SORTEIO-E-RARIDADES, este arquivo).
+
+**Comandos executados** (ambiente descartável recriado: PostgreSQL 18 em 127.0.0.1:55433
+instalado pelos SQLs de `database/`; venv temporária; API de teste na 8001 com
+`APP_ENV=development` e limites de autenticação altos **só para as suítes de navegador**, que
+criam muitas contas; site por `vite preview` do build; seu banco, seu `.env` e a porta 8000 não
+foram usados):
+
+| Comando | Resultado |
+| --- | --- |
+| `pytest -q` (SQLite) | 44 passaram, 42 ignorados (variantes que exigem PostgreSQL) |
+| `pytest -q` com `TEST_DATABASE_URL` (PostgreSQL) | 84 passaram, 2 ignorados (variantes SQLite da concorrência) |
+| `npm test` | 35/35 |
+| `npm run build` | ok |
+| `node tests/{ra,navegacao,seguranca,interface,world-integration,cards-official,visual,integration,assets,inclinacao}-browser.mjs` | 10 suítes aprovadas (câmera: 13 verificações; segurança: 5; navegação: 15) |
+| `node tests/backend-http-smoke.mjs` | aprovado |
+| `pip-audit 2.10.1 -r backend/requirements.lock.txt` | nenhuma vulnerabilidade conhecida |
+| `npm audit` (npm 11.16.0) | 0 vulnerabilidades |
+| escuta local (`ss -ltn`) | `npm start` e `npm run dev`: só `[::1]`; `BAU_DEV_EXPOR=1 npm run dev`: `*` |
+
+**Ignorado / limitações:** fluxo opcional com vídeo `.y4m` do Chromium (o arquivo foi apagado
+com o diretório temporário; a recusa do QR antigo segue coberta pelos testes Node). Navegador
+só Chromium headless; Firefox, Safari e aparelhos físicos não testados; câmera simulada. A
+lógica do atalho `iniciar-local.sh` que escolhe `APP_ENV` foi testada com `.env` fictícios; o
+atalho completo não foi executado (exige o seu `.env` e banco). Revisão de código + testes
+automatizados não equivalem a teste de invasão.
+
+**Ação sua:** reiniciar a API (o atalho faz isso). Se você inicia a API **sem o atalho**, use
+`APP_ENV=development` no comando (ou declare `APP_ENV=development` no `backend/.env`):
+sem isso, a API agora assume produção e recusa `COOKIE_SECURE=false`. Opcional: atualizar o
+`dnspython` no seu venv (`backend/.venv/bin/python -m pip install -r backend/requirements.lock.txt`,
+uma vez).
+
+**Adiado (não é pendência desta entrega):** modo de testes com vários sorteios por dia —
+desenvolver somente após concluir todas as modificações.
+
 ## Etapa 5 — QR do baú por conta e QR de teste (30/11/2026, noite)
 
 Os dois QR fixos (QR 01 → site; QR 02 → câmera) foram **removidos**. Cada conta tem agora o

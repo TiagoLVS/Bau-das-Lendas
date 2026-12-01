@@ -201,8 +201,27 @@ try {
     await page.screenshot({ path: `${shots}/ra-carta.png` })
     ok(`login pela câmera volta a /ra.html; QR da conta reconhecido em ${deteccao} ms; sorteio sem código ou com código errado = 403; queda de rede + nova tentativa = 1 carta (${nome}), mesma chave`)
 
-    // Logout (sessão encerrada em outra aba): ao voltar o foco, leitura e baú param; vídeo segue.
+    // Raridade como texto fora da arte; cota do dia: outra abertura hoje não é possível.
+    const raridade = await page.locator('#rarityLabel').innerText()
+    assert.match(raridade, /^Carta (comum|rara|lendária)$/)
     await page.locator('#rescanButton').click()
+    await page.evaluate(() => window.__camera.mostrar = false)        // afasta do QR…
+    await page.waitForTimeout(800)
+    await page.evaluate(() => window.__camera.mostrar = true)         // …e volta a apontar
+    await page.locator('#status', { hasText: 'Você já recebeu a carta de hoje' }).waitFor({ timeout: 15000 })
+    const aviso = await page.locator('#status').innerText()
+    assert.match(aviso, /disponível em \d{2}\/\d{2}, às 00:00 \(horário de Brasília\)/)
+    assert.ok(await page.locator('#openChest').isHidden(), 'sem cota: o baú não abre')
+    const status = await (await context.request.get(`${origin}/api/draws/status`)).json()
+    assert.equal(status.available, false); assert.match(status.next_draw_at, /T00:00:00-03:00$/)
+    const segunda = await context.request.post(`${origin}/api/draws`, { headers: { ...headers, 'Idempotency-Key': crypto.randomUUID(), 'X-Bau-Qr': codigoConta } })
+    const corpo = await segunda.json()
+    assert.equal(segunda.status(), 409); assert.equal(corpo.code, 'daily_draw_limit')
+    assert.equal((await (await context.request.get(`${origin}/api/album/progress`)).json()).obtained, 1, 'recusa não concede')
+    await page.screenshot({ path: `${shots}/ra-carta-de-hoje-recebida.png` })
+    ok(`uma carta por dia: "${raridade}" exibida fora da arte; nova abertura hoje → aviso "${aviso.slice(0, 70)}…", botão oculto, API 409 daily_draw_limit sem conceder`)
+
+    // Logout (sessão encerrada em outra aba): ao voltar o foco, leitura e baú param; vídeo segue.
     await context.request.post(`${origin}/api/auth/logout`, { headers })
     await page.waitForTimeout(4100)                                 // intervalo mínimo entre verificações
     await page.evaluate(() => dispatchEvent(new Event('focus')))

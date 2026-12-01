@@ -83,6 +83,8 @@ async function prepareRa({ pending = false, complete = false, unauthorized = fal
   let fail = true, clock = 0
   const storage = new Map(pending ? [['bau-pending-draw:user-1', 'pending-opening']] : [])
   const ui = { statuses: [], lost: 0 }
+  // Estado da cota informado pelo "servidor" (os testes mudam para simular o dia seguinte).
+  const diaServidor = { available: true, complete, next_draw_at: null, timezone: 'America/Sao_Paulo' }
   const context = vm.createContext({ document, THREE, QRTrackerThree: MindARThree, console, crypto, legendImages, AbortController,
     jsQR: () => null, ui,
     window: { addEventListener() {}, location: { reload() {} } },
@@ -92,6 +94,7 @@ async function prepareRa({ pending = false, complete = false, unauthorized = fal
       calls.push({ path, options })
       if (path === '/auth/me') return { id: 'user-1' }
       if (path === '/qr') return { token: 'CodigoDaContaUser1abcd' }
+      if (path === '/draws/status') return { ...diaServidor }
       if (path === '/album/progress') return { total: 60, obtained: complete ? 60 : 0, complete }
       if (unauthorized) throw new ApiError('Entre na sua conta para continuar.', 401)
       if (slowDraw) await slowDraw
@@ -108,11 +111,11 @@ globalThis.ready = criarLeitor({ user: { id: 'user-1' }, video: {}, container: {
   .then(leitor => { leitor.ativar(); return leitor })`, context)
   const leitor = await context.ready
   await new Promise(resolve => setImmediate(resolve)) // progresso carregado em paralelo
-  return { elements, calls, mindar, storage, objects, leitor, ui, setTime: value => { clock = value } }
+  return { elements, calls, mindar, storage, objects, leitor, ui, diaServidor, setTime: value => { clock = value } }
 }
 
 test('RA sorteia só no toque, reutiliza chave no retry e cria outra após escanear novamente', async () => {
-  const { elements: e, calls, mindar, objects, setTime } = await prepareRa()
+  const { elements: e, calls, mindar, objects, setTime, diaServidor, ui } = await prepareRa()
   const click = id => e.get(id).handlers.click()
   assert.equal(mindar.scanning, true, 'ativar() liga a leitura')
   assert.equal(calls.filter(c => c.path === '/auth/me').length, 0, 'o leitor não decide a sessão')
@@ -135,8 +138,21 @@ test('RA sorteia só no toque, reutiliza chave no retry e cria outra após escan
   assert.match(e.get('#flipLabel').textContent, /FACE 2 DE 3/)
   await click('#flipButton')
   assert.match(e.get('#flipLabel').textContent, /FACE 3 DE 3/)
-  await click('#rescanButton')
-  mindar.anchor.onTargetFound()
+  // Mesmo dia: a cota acabou; o toque não chama o servidor. O horário informado já "passou" no
+  // relógio do aparelho (simula relógio adiantado): só 1 reconsulta, sem sequência de pedidos.
+  Object.assign(diaServidor, { available: false, next_draw_at: '2000-01-01T00:00:00-03:00' })
+  await click('#rescanButton'); await new Promise(resolve => setImmediate(resolve))
+  const statusAntes = calls.filter(c => c.path === '/draws/status').length
+  for (let i = 0; i < 5; i++) { mindar.anchor.onTargetLost(); mindar.anchor.onTargetFound(); await new Promise(resolve => setImmediate(resolve)) }
+  assert.ok(calls.filter(c => c.path === '/draws/status').length <= statusAntes + 1, 'no máximo 1 reconsulta automática por minuto')
+  await click('#openChest')
+  assert.equal(calls.filter(c => c.path === '/draws').length, 2, 'sem cota: nenhuma nova abertura enviada')
+  assert.match(ui.statuses.at(-1), /carta de hoje/)
+  // Um minuto depois, já no dia seguinte segundo o servidor: libera e usa chave nova.
+  Object.assign(diaServidor, { available: true, next_draw_at: null })
+  setTime(70000)
+  mindar.anchor.onTargetLost(); mindar.anchor.onTargetFound(); await new Promise(resolve => setImmediate(resolve))
+  mindar.anchor.onTargetLost(); mindar.anchor.onTargetFound()
   await click('#openChest')
   draws = calls.filter(c => c.path === '/draws')
   assert.notEqual(draws[2].options.headers['Idempotency-Key'], first)

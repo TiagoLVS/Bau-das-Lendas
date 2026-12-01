@@ -6,7 +6,7 @@ Site com realidade aumentada no navegador. Ao abrir o site, a pessoa vê uma **t
 leve** e, em **Entrar na casa**, percorre a **casa das lendas** (jardim e corredor
 interativos, carregados por trechos). Qualquer pessoa pode abrir a câmera e ver a imagem;
 com uma conta, aponta para o **QR do baú da própria conta**, toca em **Abrir baú**, recebe uma carta sorteada pelo servidor e a lê no
-**Álbum** (o livro da coleção). São **60 lendas**, sem limite diário, sem quizzes nem
+**Álbum** (o livro da coleção). São **60 lendas**, **uma carta nova por dia** (meia-noite de Brasília; raridades comum/rara/lendária, sem repetidas; ver [sorteio](docs/SORTEIO-E-RARIDADES.md)), sem quizzes nem
 pontuação: a leitura das histórias é a parte educativa.
 
 ## Como o site é organizado
@@ -34,7 +34,7 @@ pontuação: a leitura das histórias é a parte educativa.
 Documentos: [uso local e validação desta etapa](docs/CORRECOES-E-VALIDACAO-LOCAL.md) ·
 [banco pelo pgAdmin](database/README.md) · [backend](backend/README.md) ·
 [desempenho e consumo](docs/DESEMPENHO.md) · [divergências dos PDFs](docs/DIVERGENCIAS-PDFS.md) ·
-[QR por conta](docs/QR-POR-CONTA.md) · [segurança](docs/SEGURANCA.md) · [fontes](docs/FONTES.md) · [artes](docs/IMAGENS.md) · [checklist no celular](docs/CHECKLIST-CELULAR.md).
+[QR por conta](docs/QR-POR-CONTA.md) · [sorteio e raridades](docs/SORTEIO-E-RARIDADES.md) · [segurança](docs/SEGURANCA.md) · [fontes](docs/FONTES.md) · [artes](docs/IMAGENS.md) · [checklist no celular](docs/CHECKLIST-CELULAR.md).
 
 ## Arquitetura
 
@@ -78,8 +78,10 @@ Sem o atalho, em dois terminais:
 
 ```bash
 # Terminal 1 — API (Linux; no Windows: backend\.venv\Scripts\python.exe)
+# APP_ENV=development = uso local por HTTP. Sem APP_ENV (nem no .env), a API assume produção e
+# recusa iniciar com COOKIE_SECURE=false; o atalho acima já escolhe development sozinho.
 cd backend
-.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+APP_ENV=development .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 ```bash

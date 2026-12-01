@@ -7,7 +7,7 @@ históricos do Marco 1 e não foram alterados. Este documento lista onde o siste
 | Tema | Nos PDFs | No sistema atual |
 | --- | --- | --- |
 | Desafio educativo | "Desafio cultural curto" após a leitura, a desenvolver. | **Excluído.** Não há quiz, questionário, perguntas, pontuação por acerto nem desbloqueio condicionado. A leitura das histórias é a parte educativa. |
-| Recompensa | Uma recompensa por usuário/dia (`daily_rewards`, fuso America/Sao_Paulo). | **Sem limite diário.** Cada toque em *Abrir baú* sorteia uma carta ainda não obtida; repetições usam a mesma chave de idempotência. |
+| Recompensa | Uma recompensa por usuário/dia (`daily_rewards`, fuso America/Sao_Paulo). | **Uma carta nova por dia** (desde 01/12/2026; meia-noite de America/Sao_Paulo), sorteio ponderado por raridade (75/20/5 por categoria) entre as cartas ainda não obtidas; repetições usam a mesma chave de idempotência. Antes (29–30/11): sem limite diário. Ver `SORTEIO-E-RARIDADES.md`. |
 | Catálogo | 10 cartas de demonstração com emoji. | **60 lendas** em `public/lendas-ra.json` (IDs e numeração 1–60 preservados). 17 têm arte oficial; 43 ainda não têm (ver `docs/IMAGENS.md`). Saci Pererê é carta de exposição, fora das 60. |
 | Rastreamento | MindAR 1.2.5 com imagem-alvo `.mind`. | **jsQR** lê o QR do baú da conta (um por conta desde 30/11; antes, o QR 02 fixo); a pose vem dos quatro cantos (`public/qr-pose.js`, `public/qr-tracker.js`). Não é rastreamento espacial persistente. |
 | Modelo 3D | Baú geométrico com primitivas Three.js; Blender opcional. | Baú de `bau.blend` exportado para `public/modelos/bau.glb` (tampa e base separadas, animação `OpenChest`). O baú geométrico continua como alternativa se o GLB falhar. |

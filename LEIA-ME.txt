@@ -9,8 +9,9 @@ Etapa atual e validação: docs/CORRECOES-E-VALIDACAO-LOCAL.md
   (por trechos). Cabeçalho: Início · Álbum · Câmera; Entrar/Inscrever-se à direita.
   Álbum e conta descarregam a casa; Início volta à abertura e libera a casa.
 - Álbum: o livro da coleção da conta; a leitura acontece na carta conquistada.
-- Sorteio no servidor somente ao tocar em ABRIR BAÚ, sem limite diário e sem
-  repetir cartas. Navegar na casa ou abrir o álbum não concede cartas.
+- Sorteio no servidor somente ao tocar em ABRIR BAÚ: uma carta nova por dia
+  (vira à meia-noite de Brasília), raridades comum/rara/lendária, sem repetir
+  cartas (docs/SORTEIO-E-RARIDADES.md). Navegar na casa ou abrir o álbum não concede cartas.
 - QR: cada conta tem o próprio QR do baú (Minha conta -> Meu QR do baú, ou /?qr=1),
   e há um QR de teste que só confere a leitura. Os antigos QR 01/QR 02 foram
   removidos. Detalhes: docs/QR-POR-CONTA.md.

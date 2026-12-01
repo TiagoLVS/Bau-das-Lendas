@@ -43,7 +43,14 @@ export default function Conta({ user, carregando, erroSessao, modo, aoTrocarModo
       if (retorno === 'ritual') window.location.assign(CAMINHO_RA)
       else if (retorno === 'cartas') window.location.assign('/casa/cartas.html')
       else if (retorno === 'album') aoAbrirColecao()
-    } catch (error) { setMessage((error as Error).message) }
+    } catch (error) {
+      // 429: mostra quando tentar de novo (Retry-After); nada é reenviado automaticamente.
+      const { message, status, retryAfter } = error as Error & { status?: number; retryAfter?: number | null }
+      const quando = status === 429 && retryAfter
+        ? ` Liberado por volta das ${new Date(Date.now() + retryAfter * 1000).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`
+        : ''
+      setMessage(message + quando)
+    }
     finally { setBusy(false) }
   }
 

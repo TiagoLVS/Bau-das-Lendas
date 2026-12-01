@@ -22,6 +22,14 @@ porta_ocupada() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null && exec 3>&- 3<&
 porta_ocupada "$API_PORT" && falha "a porta $API_PORT já está em uso. Encerre o processo que a usa ou defina BAU_API_PORT."
 porta_ocupada 5175 && falha "a porta 5175 já está em uso. Encerre o processo que a usa (o site precisa dessa porta para login/CSRF)."
 
+# Ambiente: uso local por HTTP = desenvolvimento. Só é escolhido aqui se o backend/.env (e o
+# ambiente do terminal) não declararem APP_ENV; um APP_ENV declarado é respeitado (o script só
+# verifica se a chave existe; não lê nem mostra valores).
+if [ -z "${APP_ENV:-}" ] && ! grep -qE '^[[:space:]]*APP_ENV[[:space:]]*=' backend/.env; then
+  export APP_ENV=development
+  echo "APP_ENV não declarado: usando APP_ENV=development (uso local por HTTP)."
+fi
+
 mkdir -p backend/logs
 API_LOG=backend/logs/api-local.log
 echo "Iniciando a API em http://127.0.0.1:$API_PORT (log: $API_LOG)…"

@@ -10,7 +10,7 @@ from app.models import Legend, User, UserCard
 from app.routers.deps import current_user
 from app.schemas import EmptyDraw
 from app.services.catalog import legend_data
-from app.services.collection import draw, progress
+from app.services.collection import daily_status, draw, progress
 
 router = APIRouter(prefix='/api', tags=['coleção'])
 
@@ -48,6 +48,12 @@ def album(user: User = Depends(current_user), db: Session = Depends(get_db)):
 def my_qr(user: User = Depends(current_user)):
     """Código do QR do baú da conta logada (o site monta o QR com ele)."""
     return {'token': qr_token(user.id)}
+
+
+@router.get('/draws/status')
+def draws_status(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Cota do dia da conta: se pode abrir o baú agora e, se não, quando poderá (servidor decide)."""
+    return daily_status(db, user.id)
 
 
 @router.post('/draws')

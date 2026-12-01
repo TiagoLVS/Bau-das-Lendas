@@ -8,6 +8,8 @@ import IllustratedCard from './IllustratedCard'
 // @ts-expect-error módulo público compartilhado com as páginas estáticas e a RA
 import { anexarInclinacao } from '../public/card-tilt.js'
 
+const RARIDADES: Record<string, string> = { comum: 'Comum', rara: 'Rara', lendaria: 'Lendária' }
+
 const POR_FOLHA = 6
 const FOLHAS = Math.ceil(lendas.length / POR_FOLHA)
 
@@ -362,6 +364,13 @@ export default function Album({ aoFechar, usuario, carta = null, aoEntrar }: Alb
                       <dt>Encontro</dt>
                       <dd>{selecionada.encontro ?? '—'}{selecionada.encontro !== null && <small>/10</small>}</dd>
                     </div>
+                    {/* Raridade do jogo (texto fora da arte; vem da API, public/raridades.json). */}
+                    {RARIDADES[(selecionada as { raridade?: string }).raridade ?? ''] && (
+                      <div className="inspecao-raridade">
+                        <dt>Raridade</dt>
+                        <dd>{RARIDADES[(selecionada as { raridade?: string }).raridade ?? '']}</dd>
+                      </div>
+                    )}
                   </dl>
                 </>
               )}

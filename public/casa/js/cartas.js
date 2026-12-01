@@ -12,10 +12,12 @@
 window.Bau = window.Bau || {};
 
 Bau.cartas = (function () {
-  // Campos do catálogo (vindos da API) entram escapados no HTML: defesa contra conteúdo
-  // inesperado no banco. Imagens só de caminhos locais ("/...").
+  // Campos do catálogo (vindos da API) entram como TEXTO: escapados para HTML (o quadro é montado
+  // como string porque o corredor guarda trechos como receitas HTML; ver corredor.js).
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const caminho = v => (typeof v === 'string' && /^\/[\w./-]+$/.test(v) ? v : '');
+  // Escapar não torna uma URL segura: a arte só é aceita no formato real do catálogo
+  // (/casa/img/cartas/<nome>.jpg|png|webp), sem esquemas (javascript:, data:, http:) nem "..".
+  const caminho = v => (typeof v === 'string' && /^\/casa\/img\/cartas\/[a-z0-9][a-z0-9-]*\.(jpg|png|webp)$/.test(v) ? v : '');
   const NATIVO = { 'BRASIL': 'BRASIL', 'JAPÃO': '日本', 'CHINA': '中国', 'ÍNDIA': 'भारत', 'FILIPINAS': 'PILIPINAS' };
 
   function pais(l) {

@@ -23,6 +23,13 @@ if (-not (Test-Path 'node_modules')) { Falha "node_modules não encontrado. Rode
 if (PortaOcupada $apiPort) { Falha "a porta $apiPort já está em uso. Encerre o processo que a usa ou defina BAU_API_PORT." }
 if (PortaOcupada 5175) { Falha 'a porta 5175 já está em uso. Encerre o processo que a usa (o site precisa dessa porta para login/CSRF).' }
 
+# Ambiente: uso local por HTTP = desenvolvimento, só se backend\.env (e o terminal) não declararem
+# APP_ENV; um APP_ENV declarado é respeitado (só verifica se a chave existe, sem ler valores).
+if (-not $env:APP_ENV -and -not (Select-String -Path 'backend\.env' -Pattern '^\s*APP_ENV\s*=' -Quiet)) {
+  $env:APP_ENV = 'development'
+  Write-Host 'APP_ENV não declarado: usando APP_ENV=development (uso local por HTTP).'
+}
+
 New-Item -ItemType Directory -Force 'backend\logs' | Out-Null
 $log = 'backend\logs\api-local.log'
 Write-Host "Iniciando a API em http://127.0.0.1:$apiPort (log: $log)…"

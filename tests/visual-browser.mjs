@@ -130,18 +130,23 @@ try {
     await page.evaluate(()=>globalThis.__cameraFixture.setVisible(false))
     await page.waitForTimeout(600)
     await page.evaluate(()=>globalThis.__cameraFixture.setVisible(true))
-    await page.getByRole('button', { name: 'ABRIR BAÚ', exact: true }).click()
-    await page.locator('#rewardOverlay:not([hidden])').waitFor()
-    assert.notEqual(drawKeys[2],drawKeys[1],'Outra abertura tem chave nova')
-    await page.getByRole('link', { name: 'Abrir meu grimório' }).click()
-    await page.getByText('2/60', { exact: true }).waitFor()
-    assert.equal(await page.locator('.posicao.revelada').count(), 2)
+    // Uma carta por dia (desde 01/12/2026): antes esperava uma 2ª carta com chave nova; agora o
+    // QR é reconhecido, mas a câmera informa a próxima abertura e não oferece o baú.
+    await page.getByText('Você já recebeu a carta de hoje', { exact: false }).waitFor()
+    assert.ok(await page.locator('#openChest').isHidden(), 'sem cota: ABRIR BAÚ não aparece')
+    assert.equal(drawKeys.length,2,'nenhuma nova abertura enviada no mesmo dia')
+    await page.screenshot({path:`${artifacts}/${mobile ? 'mobile' : 'desktop'}-carta-de-hoje.png`})
+    await page.goto(`${origin}/?album=1`)
+    await page.getByText('1/60', { exact: true }).waitFor()
+    assert.equal(await page.locator('.posicao.revelada').count(), 1)
     const card=page.locator('.posicao.revelada').first()
     for(let i=0;i<10 && !await card.isVisible();i++) {
       await page.getByRole('button',{name:'Próxima folha',exact:true}).click()
       await page.waitForTimeout(1150)
     }
     await card.click()
+    // Raridade do jogo como texto discreto fora da arte.
+    assert.match(await page.locator('.inspecao-raridade').innerText(), /Raridade\s*(Comum|Rara|Lendária)/i)
     await page.getByRole('button',{name:'Virar carta'}).click()
     await page.getByRole('heading',{name:'O relato',exact:true}).waitFor()
     await page.getByRole('button',{name:'Virar carta'}).click()
@@ -156,9 +161,9 @@ try {
     await page.locator('.conta-texto').getByRole('button',{name:'Entrar',exact:true}).click()
     await page.getByText('Bem-vindo, Guardião de teste.',{exact:false}).waitFor()
     await page.getByRole('button',{name:/Abrir minha coleção/}).click()
-    await page.getByText('2/60',{exact:true}).waitFor()
+    await page.getByText('1/60',{exact:true}).waitFor()
     assert.deepEqual(errors, [], 'Nenhum erro JavaScript não tratado')
-    results.push(`${mobile ? 'Mobile emulado' : 'Desktop'}: cadastro/login, scroll 3D, capa/dobra, 60 posições, dois QRs decodificados, câmera sintética, sorteio real/retry/nova chave, três faces e álbum individual passaram.`)
+    results.push(`${mobile ? 'Mobile emulado' : 'Desktop'}: cadastro/login, scroll 3D, capa/dobra, 60 posições, dois QRs decodificados, câmera sintética, sorteio real/retry, cota diária (2ª abertura do dia recusada), três faces e álbum individual passaram.`)
     console.log(results.at(-1))
     await context.close()
   }

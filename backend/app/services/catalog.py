@@ -8,8 +8,11 @@ from app.models import Legend
 
 
 def legend_data(legend):
+    settings = get_settings()
+    from app.services.raridade import carregar_raridades
+    raridade = carregar_raridades(settings.rarities_path, settings.catalog_path).de(legend.id)
     return {**legend.attributes, **{key: getattr(legend, key) for key in
-            ('id', 'numero', 'nome', 'origem', 'historia', 'imagem')}}
+            ('id', 'numero', 'nome', 'origem', 'historia', 'imagem')}, 'raridade': raridade}
 
 
 def seed_catalog(db, path=None):
