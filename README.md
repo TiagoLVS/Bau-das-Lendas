@@ -34,7 +34,7 @@ pontuação: a leitura das histórias é a parte educativa.
 Documentos: [uso local e validação desta etapa](docs/CORRECOES-E-VALIDACAO-LOCAL.md) ·
 [banco pelo pgAdmin](database/README.md) · [backend](backend/README.md) ·
 [desempenho e consumo](docs/DESEMPENHO.md) · [divergências dos PDFs](docs/DIVERGENCIAS-PDFS.md) ·
-[QR por conta](docs/QR-POR-CONTA.md) · [fontes](docs/FONTES.md) · [artes](docs/IMAGENS.md) · [checklist no celular](docs/CHECKLIST-CELULAR.md).
+[QR por conta](docs/QR-POR-CONTA.md) · [segurança](docs/SEGURANCA.md) · [fontes](docs/FONTES.md) · [artes](docs/IMAGENS.md) · [checklist no celular](docs/CHECKLIST-CELULAR.md).
 
 ## Arquitetura
 
@@ -133,7 +133,7 @@ quando o catálogo mudar (ver abaixo).
 
 ### Desenvolvimento
 
-`npm run dev` (Vite com recarga automática) e `uvicorn ... --reload` continuam disponíveis
+`npm run dev` (Vite com recarga automática, só em `localhost`; `BAU_DEV_EXPOR=1 npm run dev` para abrir na rede/túnel) e `uvicorn ... --reload` continuam disponíveis
 para quem altera o código. Não são o caminho de uso: o build servido por `npm start` é o que
 deve ser testado.
 

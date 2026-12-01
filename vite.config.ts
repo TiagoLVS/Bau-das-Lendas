@@ -14,10 +14,12 @@ export default defineConfig({
     include: ['react', 'react-dom', 'react-dom/client', 'qrcode.react', '@gullabs/react-flipbook', 'three'],
   },
 
+  // Desenvolvimento: só neste computador (localhost). Para testar no celular por rede local ou
+  // túnel HTTPS, rode com BAU_DEV_EXPOR=1 (escuta em todas as interfaces e aceita outro Host).
   server: {
     port: 5175,
-    host: true,
-    allowedHosts: true, // permite abrir o servidor local por um túnel HTTPS público
+    host: process.env.BAU_DEV_EXPOR === '1' ? true : 'localhost',
+    allowedHosts: process.env.BAU_DEV_EXPOR === '1' ? true : undefined,
     strictPort: true,
     fs: { deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '**/backend/**', '**/.demo-account.local.json'] },
     proxy: { '^/api/': api },

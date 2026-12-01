@@ -12,6 +12,10 @@
 window.Bau = window.Bau || {};
 
 Bau.cartas = (function () {
+  // Campos do catálogo (vindos da API) entram escapados no HTML: defesa contra conteúdo
+  // inesperado no banco. Imagens só de caminhos locais ("/...").
+  const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const caminho = v => (typeof v === 'string' && /^\/[\w./-]+$/.test(v) ? v : '');
   const NATIVO = { 'BRASIL': 'BRASIL', 'JAPÃO': '日本', 'CHINA': '中国', 'ÍNDIA': 'भारत', 'FILIPINAS': 'PILIPINAS' };
 
   function pais(l) {
@@ -68,22 +72,24 @@ Bau.cartas = (function () {
   let contador = 0;
   function html(l, opcoes) {
     const o = opcoes || {};
-    const uid = 'pad-' + l.id + '-' + (contador++);
+    const uid = 'pad-' + String(l.id).replace(/[^\w-]/g, '') + '-' + (contador++);
     const h = hash(l.id);
     const serie = h.toString(16).toUpperCase().slice(0, 4).padStart(4, '0');
     const p = pais(l);
     const nativo = NATIVO[p] || p;
-    const dots = '●'.repeat(l.intensidade) + '○'.repeat(5 - l.intensidade);
+    const intensidade = Math.max(0, Math.min(5, Math.round(Number(l.intensidade) || 0)));
+    const dots = '●'.repeat(intensidade) + '○'.repeat(5 - intensidade);
+    const imagem = caminho(l.imagem);
     const coletada = o.coletada ? '<div class="abs carta-coletada">NO GRIMÓRIO</div>' : '';
     // Quadro da parede: miniatura de 320 px (≈1/6 dos pixels decodificados) em telas comuns; a
     // arte original só em telas de alta densidade. O livro e a mesa continuam com a arte original.
-    const mini = /\.jpg$/.test(l.imagem || '') ? l.imagem.replace(/\.jpg$/, '-320.webp') : '';
-    const arte = l.imagem && (o.coletada || o.exposicao) ? `<img class="carta-arte-ilustrada" src="${mini || l.imagem}"${mini ? ` srcset="${mini} 320w, ${l.imagem} 768w" sizes="220px"` : ''} alt="Carta ilustrada de ${l.nome}" loading="lazy" decoding="async">` : '';
+    const mini = /\.jpg$/.test(imagem) ? imagem.replace(/\.jpg$/, '-320.webp') : '';
+    const arte = imagem && (o.coletada || o.exposicao) ? `<img class="carta-arte-ilustrada" src="${mini || imagem}"${mini ? ` srcset="${mini} 320w, ${imagem} 768w" sizes="220px"` : ''} alt="Carta ilustrada de ${esc(l.nome)}" loading="lazy" decoding="async">` : '';
     return `
-      <div class="abs carta-detecta">◉ REGISTRO DETECTADO · ${l.num}</div>
+      <div class="abs carta-detecta">◉ REGISTRO DETECTADO · ${esc(l.num)}</div>
       <div class="abs carta-cantos"><i></i><i></i><i></i><i></i></div>
       <div class="carta-in">
-        <div class="carta-topo"><span>${o.exposicao ? 'EXPOSIÇÃO · EXTRA' : `REG. ${l.num}/${Bau.TOTAL_REGISTROS}`}</span><span class="carta-nativo">${nativo}</span></div>
+        <div class="carta-topo"><span>${o.exposicao ? 'EXPOSIÇÃO · EXTRA' : `REG. ${esc(l.num)}/${Bau.TOTAL_REGISTROS}`}</span><span class="carta-nativo">${esc(nativo)}</span></div>
         <div class="carta-janela">
           <svg class="abs carta-padrao" width="100%" height="100%" aria-hidden="true"><defs>${padrao(l, uid)}</defs><rect width="100%" height="100%" fill="url(#${uid})"/></svg>
           ${arte}
@@ -95,10 +101,10 @@ Bau.cartas = (function () {
           <div class="abs carta-lacrada">ARTE LACRADA · USE O QR</div>
           <div class="abs carta-scan"></div>`}
         </div>
-        <div class="carta-nome">${l.nome}</div>
-        <div class="carta-local">${l.local}</div>
+        <div class="carta-nome">${esc(l.nome)}</div>
+        <div class="carta-local">${esc(l.local)}</div>
         <div class="carta-rodape">
-          <span class="carta-dots" aria-label="Intensidade ${l.intensidade} de 5">${dots}</span>
+          <span class="carta-dots" aria-label="Intensidade ${intensidade} de 5">${dots}</span>
           <span class="carta-serie">LOTE 001 · ${serie}</span>
           ${matriz(h)}
         </div>
