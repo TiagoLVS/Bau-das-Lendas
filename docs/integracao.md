@@ -1,3 +1,7 @@
+> **Documento histórico (02/11/2026).** O comando `uvicorn main:app --app-dir backend` e o
+> arquivo `backend/main.py` foram removidos: a API atual é `app.main:app` (ver
+> [README principal](../README.md) e [backend/README.md](../backend/README.md)).
+
 # Integração com a Giovanna
 
 API local: `http://127.0.0.1:8000`, porta `8000`, prefixo `/api`.

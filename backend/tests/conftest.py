@@ -74,3 +74,9 @@ def register(client, email='jogador@example.com'):
         'username': 'Jogador', 'email': email, 'password': 'senha-de-teste-123'})
     assert result.status_code == 201, result.text
     return result.json()
+
+
+def qr(client):
+    """Cabeçalho com o código do QR da conta logada (o sorteio exige o QR da própria conta)."""
+    response = client.get('/api/qr')
+    return {'X-Bau-Qr': response.json()['token']} if response.status_code == 200 else {}

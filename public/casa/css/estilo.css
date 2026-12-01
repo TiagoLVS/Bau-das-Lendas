@@ -716,14 +716,20 @@ body:not(.dentro) #rodape { color: #a69e90; }
 @keyframes j-vaca { 0%, 55% { transform: translateY(0) rotate(0); opacity: 0; } 58% { opacity: 1; } 88% { transform: translateY(-2350px) rotate(-24deg); opacity: 1; } 90%, 100% { transform: translateY(-2350px) rotate(-24deg); opacity: 0; } }
 
 /* animações */
-@keyframes j-vela { 0%,100%{opacity:1} 43%{opacity:1} 44%{opacity:.55} 46%{opacity:.95} 78%{opacity:.82} 79%{opacity:.5} 80%{opacity:1} }
+/* Velas e a moça da janela piscam por fill-opacity (via --chama), não por opacity: medido, a
+   animação de opacity em elementos de SVG virava camada de composição e obrigava cada traço
+   desenhado por cima a virar outra camada do tamanho da fachada (203 → 64 camadas no jardim). */
+@property --chama { syntax: '<number>'; inherits: true; initial-value: 1; }
+@keyframes j-vela { 0%,100%{--chama:1} 43%{--chama:1} 44%{--chama:.55} 46%{--chama:.95} 78%{--chama:.82} 79%{--chama:.5} 80%{--chama:1} }
+.j-vela, .j-vela2, .j-vela > *, .j-loira > * { fill-opacity: calc(var(--a, 1) * var(--chama, 1)); }
+.j-loira > * { stroke-opacity: calc(var(--s, 1) * var(--chama, 1)); }
 @keyframes j-balanca { 0%,100%{transform:rotate(-2deg)} 50%{transform:rotate(2.2deg)} }
 @keyframes j-balanca2 { 0%,100%{transform:rotate(1.6deg)} 50%{transform:rotate(-2.4deg)} }
 @keyframes j-pendulo { 0%,100%{transform:rotate(-7deg)} 50%{transform:rotate(7deg)} }
 @keyframes j-paira { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-40px)} }
 @keyframes j-luzes { 0%,100%{opacity:1} 50%{opacity:.25} }
 @keyframes j-passo { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
-@keyframes j-loira { 0%, 70% { opacity: 0; } 74%, 86% { opacity: 1; } 90%, 100% { opacity: 0; } }
+@keyframes j-loira { 0%, 70% { --chama: 0; } 74%, 86% { --chama: 1; } 90%, 100% { --chama: 0; } }
 .j-vela { animation: j-vela 6s steps(1) infinite; }
 .j-vela2 { animation: j-vela 9s steps(1) infinite; animation-delay: -4s; }
 .j-balanca { transform-origin: 50% 100%; animation: j-balanca 6s ease-in-out infinite; }
@@ -740,3 +746,12 @@ body:not(.dentro) #rodape { color: #a69e90; }
 
 /* Oculta o texto de contagem da entrada */
 #relogio-meianoite { display: none !important; }
+
+/* Embutida no site (/): o cabeçalho Início · Álbum · Câmera e a conta são do site. */
+html.embutida #topo { display: none; }
+/* Embutida em telas baixas (paisagem no celular): entrada compacta, sem sair da área visível. */
+@media (max-height: 480px) {
+  html.embutida #limiar .sobretitulo, html.embutida #limiar .j-legenda, html.embutida #limiar .relogio { display: none; }
+  html.embutida #limiar h1 { margin-top: 0; font-size: clamp(24px, 9vh, 40px); }
+  html.embutida #limiar .acoes { margin-top: 14px; }
+}

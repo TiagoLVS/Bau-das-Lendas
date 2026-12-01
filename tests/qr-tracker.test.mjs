@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import { readFile } from 'node:fs/promises'
 import * as Three from 'three'
-import { estimateQrPose, isRitualQr } from '../public/qr-pose.js'
+import { estimateQrPose, lerQrDoBau } from '../public/qr-pose.js'
 
 async function trackerFixture({ secure = true, denied = false } = {}) {
   let decoded = null, stopped = 0, requests = 0
@@ -15,7 +15,7 @@ async function trackerFixture({ secure = true, denied = false } = {}) {
   const context = { drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }) }
   const document = { hidden: false, addEventListener() {}, removeEventListener() {},
     createElement: type => type === 'video' ? video : { getContext: () => context } }
-  const sandbox = vm.createContext({ THREE: { ...Three, WebGLRenderer: Renderer }, estimateQrPose, isRitualQr,
+  const sandbox = vm.createContext({ THREE: { ...Three, WebGLRenderer: Renderer }, estimateQrPose, lerQrDoBau,
     document, devicePixelRatio: 1, requestAnimationFrame() { return 1 }, cancelAnimationFrame() {},
     window: { isSecureContext: secure, location: { origin: 'http://localhost:5175' }, addEventListener() {}, removeEventListener() {} },
     navigator: { mediaDevices: { async getUserMedia() {
@@ -49,15 +49,22 @@ test('câmera exige contexto seguro, trata negação e libera o stream', async (
   assert.equal(allowed.video.srcObject, null)
 })
 
-test('rastreador rejeita outro QR, tolera perda breve e exige reenquadramento', async () => {
+test('rastreador só aceita o QR da própria conta; teste e outra conta são avisados, nunca abrem o baú', async () => {
   const f = await trackerFixture()
-  let found = 0, lost = 0
+  const MEU = 'http://localhost:5175/ra.html#bau=MeuCodigoDaConta123456'
+  f.tracker.codigo = 'MeuCodigoDaConta123456'
+  let found = 0, lost = 0, testes = 0, outras = 0
   f.tracker.anchor.onTargetFound = () => found++
   f.tracker.anchor.onTargetLost = () => lost++
-  f.qr('http://localhost:5175/')
-  f.tracker.scanFrame(100); f.tracker.scanFrame(200)
-  assert.equal(found, 0)
-  f.qr('http://localhost:5175/ra.html')
+  f.tracker.onTeste = () => testes++
+  f.tracker.onOutraConta = () => outras++
+  for (const valor of ['http://localhost:5175/', 'http://localhost:5175/ra.html', 'http://localhost:5175/ra.html#teste-leitura',
+    'http://localhost:5175/ra.html#bau=CodigoDeOutraConta9876']) {
+    f.qr(valor); f.tracker.scanFrame(100); f.tracker.scanFrame(200)
+  }
+  assert.equal(found, 0, 'QR antigo (site ou /ra.html), de teste e de outra conta não posicionam o baú')
+  assert.deepEqual([testes, outras], [2, 2])
+  f.qr(MEU)
   f.tracker.scanFrame(300); f.tracker.scanFrame(400)
   assert.equal(found, 1)
   assert.equal(f.tracker.anchor.group.visible, true)
@@ -68,7 +75,7 @@ test('rastreador rejeita outro QR, tolera perda breve e exige reenquadramento', 
   f.tracker.scanFrame(800)
   assert.equal(lost, 1)
   assert.equal(f.tracker.anchor.group.visible, false)
-  f.qr('http://localhost:5175/ra.html')
+  f.qr(MEU)
   f.tracker.scanFrame(900); f.tracker.scanFrame(1000)
   assert.equal(found, 2)
   f.document.hidden = true; f.tracker.onVisibility()

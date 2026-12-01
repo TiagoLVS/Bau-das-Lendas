@@ -9,8 +9,8 @@ const headers = { Origin: origin, 'X-Bau-Request': '1' }
 const artifacts = 'tests/artifacts/integration'
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1'
 await mkdir(artifacts, { recursive: true })
-const browser = await chromium.launch({ executablePath: process.env.EDITOR_TEST_BROWSER || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  headless: true, args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch({ executablePath: process.env.EDITOR_TEST_BROWSER || undefined,
+  headless: true, args: process.env.BAU_TEST_SOFTWARE === '1' ? ['--enable-unsafe-swiftshader'] : ['--use-angle=gl-egl', '--ignore-gpu-blocklist'] })
 try {
   for (const mobile of [false, true]) {
     const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1365, height: 900 },
@@ -29,12 +29,15 @@ try {
     await page.getByText('Bem-vindo, Auditoria.', { exact: false }).waitFor()
     const catalog = await (await context.request.get(`${origin}/api/legends`)).json()
     assert.equal(catalog.length, 60)
-    await page.goto(`${origin}/?portais=1`)
+    // QR do baú: o da conta (abre o baú) e o de teste (só confere a leitura).
+    await page.goto(`${origin}/?qr=1`)
+    await page.locator('.portal-conta svg').waitFor() // painel carrega sob demanda
     assert.equal(await page.locator('.portal-qr svg').count(), 2)
-    const qrs = await page.locator('.portal-qr svg').evaluateAll(async elements => {
-      return await Promise.all(elements.map(async svg => {
+    const qrs = await page.locator('.portal-teste svg, .portal-conta svg').evaluateAll(async elements => {
+      const ordem = [elements.find(e => e.closest('.portal-teste')), elements.find(e => e.closest('.portal-conta'))]
+      return await Promise.all(ordem.map(async svg => {
         const image = new Image()
-        image.src = 'data:image/svg+xml;base64,' + btoa(new XMLSerializer().serializeToString(svg))
+        image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg))
         await image.decode()
         const canvas = document.createElement('canvas'); canvas.width = canvas.height = 800
         canvas.getContext('2d').drawImage(image, 0, 0, 800, 800)
@@ -64,7 +67,8 @@ try {
     await page.getByRole('button', { name: 'INICIAR CÂMERA' }).click()
     await page.evaluate(() => auditCamera.marker(0))
     await page.waitForTimeout(700)
-    assert.ok(await page.locator('#openChest').isHidden(), 'QR 01 não abre o baú')
+    assert.ok(await page.locator('#openChest').isHidden(), 'QR de teste não abre o baú')
+    await page.getByText('QR de teste lido', { exact: false }).waitFor()
     await page.evaluate(() => auditCamera.marker(1))
     await page.locator('#openChest:not([hidden])').waitFor()
     assert.equal(draws, 0)
@@ -98,9 +102,9 @@ try {
     await page.goto(`${origin}/?conta=1`)
     await page.getByLabel('E-mail', { exact: true }).fill(email)
     await page.getByLabel('Senha (10 a 128 caracteres)', { exact: true }).fill(password)
-    await page.getByRole('button', { name: 'Entrar', exact: true }).click()
+    await page.locator('.conta-texto').getByRole('button', { name: 'Entrar', exact: true }).click()
     await page.getByText('Bem-vindo, Auditoria.', { exact: false }).waitFor()
-    await page.getByRole('button', { name: 'Abrir meu grimório', exact: true }).click()
+    await page.getByRole('button', { name: /Abrir minha coleção/ }).click()
     await page.getByText('1/60', { exact: true }).waitFor()
     assert.equal((await (await context.request.get(`${origin}/api/album`)).json()).positions.find(p => p.unlocked).legend.id, firstId)
     const other = await browser.newContext()

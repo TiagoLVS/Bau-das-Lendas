@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as THREE from 'three'
-import { estimateQrPose, isRitualQr } from '../public/qr-pose.js'
+import { estimateQrPose, lerQrDoBau } from '../public/qr-pose.js'
 
 for (const [name, rotation, translation] of [
   ['frontal', [0,0,0], [0,0,-3]],
@@ -30,9 +30,12 @@ test('pose rejeita quadriláteros degenerados e coordenadas inválidas', () => {
   assert.equal(estimateQrPose([],640,480),null);
 });
 
-test('somente QR 02 da mesma origem pode posicionar o baú', () => {
-  const origin='https://bau.example';
-  assert.ok(isRitualQr(`${origin}/ra.html`,origin));
-  for (const value of [`${origin}/`,`${origin}/ra.html?lenda=kiyohime`,'https://evil.example/ra.html','javascript:alert(1)','ilegivel'])
-    assert.equal(isRitualQr(value,origin),false);
+test('QR do baú: código da conta ou QR de teste, só da mesma origem; os antigos QR fixos não valem', () => {
+  const origin='https://bau.example', codigo='AbCdEfGhIjKlMnOpQrStUv';
+  assert.deepEqual(lerQrDoBau(`${origin}/ra.html#bau=${codigo}`,origin),{tipo:'conta',codigo});
+  assert.deepEqual(lerQrDoBau(`${origin}/ra.html#teste-leitura`,origin),{tipo:'teste'});
+  for (const value of [`${origin}/`,`${origin}/ra.html`,`${origin}/ra.html?lenda=kiyohime`,`${origin}/ra.html?x=1#bau=${codigo}`,
+    `${origin}/ra.html#bau=curto`,`${origin}/ra.html#bau=${codigo}<script>`,`https://evil.example/ra.html#bau=${codigo}`,
+    `https://evil.example/ra.html#teste-leitura`,'javascript:alert(1)','ilegivel'])
+    assert.equal(lerQrDoBau(value,origin),null,value);
 });

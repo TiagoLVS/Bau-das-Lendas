@@ -1,3 +1,11 @@
+// Composição da interface em várias telas: casa como página inicial, contador de registros,
+// anterior/próximo e teclado na casa, marcadores (QR) e livro. API simulada: este teste
+// não valida persistência (ver navegacao-browser.mjs e integration-browser.mjs).
+//
+// Histórico: até 29/11/2026 este teste percorria a "travessia" React (World3D) com o
+// contador "Percurso pelas lendas". Essa cena deixou de ser a entrada (a main já levava
+// para /casa/ ao rolar) e a casa da main foi restaurada como experiência principal; os
+// mesmos comportamentos são verificados agora na casa.
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
 import { mkdir, readFile } from 'node:fs/promises'
@@ -8,95 +16,100 @@ const catalog = JSON.parse(await readFile('public/lendas-ra.json', 'utf8'))
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1'
 await mkdir(destination, { recursive: true })
 const browser = await chromium.launch({
-  executablePath: process.env.EDITOR_TEST_BROWSER || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  headless: true, args: ['--enable-unsafe-swiftshader'],
+  executablePath: process.env.EDITOR_TEST_BROWSER || undefined,
+  headless: true,
+  // A casa (CSS 3D, ~7 mil nós) precisa de GPU para rodar em tempo real; sem GPU (SwiftShader) cai
+  // para 2–3 fps e os testes expiram. BAU_TEST_SOFTWARE=1 força a renderização por software.
+  args: process.env.BAU_TEST_SOFTWARE === '1' ? ['--enable-unsafe-swiftshader'] : ['--use-angle=gl-egl', '--ignore-gpu-blocklist'],
 })
 const requested = process.argv.slice(2)
-const sizes = [[1440,900],[1024,768],[390,844],[360,740],[844,390],[667,375]]
-  .filter(([width,height]) => !requested.length || requested.includes(`${width}x${height}`))
+const sizes = [[1440, 900], [1024, 768], [390, 844], [360, 740], [844, 390], [667, 375]]
+  .filter(([width, height]) => !requested.length || requested.includes(`${width}x${height}`))
 
-function intersects(a,b) {
-  return a.x < b.x+b.width && a.x+a.width > b.x && a.y < b.y+b.height && a.y+a.height > b.y
+function intersects(a, b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y
 }
-async function boxOnScreen(page,selector,width,height) {
-  const box=await page.locator(selector).boundingBox()
-  assert.ok(box,selector)
-  assert.ok(box.x>=-1 && box.y>=-1 && box.x+box.width<=width+1 && box.y+box.height<=height+1,`${selector} fora da tela: ${JSON.stringify(box)}`)
+async function boxOnScreen(locator, width, height, name) {
+  const box = await locator.boundingBox()
+  assert.ok(box, name)
+  assert.ok(box.x >= -1 && box.y >= -1 && box.x + box.width <= width + 1 && box.y + box.height <= height + 1,
+    `${name} fora da tela: ${JSON.stringify(box)}`)
   return box
 }
 try {
-  for (const [width,height] of sizes) {
-    const label=`${width}x${height}`
-    const context=await browser.newContext({viewport:{width,height},isMobile:width<760,hasTouch:width<760,reducedMotion:'no-preference'})
+  for (const [width, height] of sizes) {
+    const label = `${width}x${height}`
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 760, hasTouch: width < 760, reducedMotion: 'no-preference' })
     // Fixture só para a revisão de interface: estes testes não validam persistência.
-    await context.route('**/api/**',route=>route.fulfill({json: route.request().url().endsWith('/album') ? {
-      positions:catalog.map(l=>({numero:l.numero,unlocked:false,legend:null,collected_at:null})),
-      progress:{total:60,obtained:0,remaining:60,complete:false},
-    } : {detail:'Entre na sua conta.'},status:route.request().url().endsWith('/album') ? 200 : 401}))
-    const page=await context.newPage()
-    const errors=[]
-    page.on('pageerror',error=>errors.push(error.message))
-    page.setDefaultTimeout(20000)
+    await context.route('**/api/**', route => {
+      const url = route.request().url()
+      if (url.endsWith('/album')) return route.fulfill({ json: {
+        positions: catalog.map(l => ({ numero: l.numero, unlocked: false, legend: null, collected_at: null })),
+        progress: { total: 60, obtained: 0, remaining: 60, complete: false } } })
+      if (url.endsWith('/legends')) return route.fulfill({ json: catalog })
+      return route.fulfill({ status: 401, json: { detail: 'Entre na sua conta.' } })
+    })
+    const page = await context.newPage()
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.setDefaultTimeout(60000)
     await page.goto(origin)
-    await page.locator('.world3d canvas').waitFor().catch(error=>{ console.error('Erros da página:',errors); throw error })
-    await page.waitForTimeout(700)
-    await boxOnScreen(page,'.limiar',width,height)
-    const brand=await boxOnScreen(page,'.marca',width,height)
-    if(width>1050) {
-      const nav=await boxOnScreen(page,'#menu-principal',width,height)
-      assert.ok(!intersects(brand,nav),'Marca e navegação se sobrepõem')
-    }
-    await page.screenshot({path:`${destination}/${label}-entrada.png`})
-    await page.locator('.botao-explorar').click()
-    await page.locator('.site.cena-travessia').waitFor()
-    const meter=page.getByRole('progressbar',{name:'Percurso pelas lendas'})
-    assert.equal(await meter.getAttribute('aria-valuenow'),'1')
-    assert.ok(await page.getByRole('button',{name:'Lenda anterior',exact:true}).isDisabled())
-    await page.getByRole('button',{name:'Próxima lenda',exact:true}).click()
-    assert.equal(await meter.getAttribute('aria-valuenow'),'2')
+    // Tela inicial leve; a casa só é criada depois de "Entrar na casa".
+    await page.locator('.limiar .botao-entrar').waitFor()
+    assert.equal(await page.locator('iframe').count(), 0, 'Sem casa na tela inicial')
+    await page.screenshot({ path: `${destination}/${label}-inicio.png` })
+    await page.getByRole('button', { name: 'Entrar na casa' }).click()
+    await page.waitForFunction(() => !!document.querySelector('.casa-moldura')?.contentWindow?.Bau?.corredor?.kit)
+    await page.locator('.casa-aviso').waitFor({ state: 'detached' })
+    const house = page.frame({ url: /\/casa\/index\.html/ })
+    const frame = await boxOnScreen(page.locator('.casa-moldura'), width, height, 'casa')
+    const menu = await boxOnScreen(page.locator('.menu'), width, height, 'cabeçalho')
+    assert.ok(frame.y >= menu.y + menu.height - 1, 'A casa começa abaixo do cabeçalho')
+    const brand = await boxOnScreen(page.locator('.marca'), width, height, 'marca')
+    const nav = await boxOnScreen(page.locator('.menu-principal'), width, height, 'menu')
+    assert.ok(!intersects(brand, nav), 'Marca e navegação se sobrepõem')
+    await page.screenshot({ path: `${destination}/${label}-entrada.png` })
+    // Entrada da casa (a mesma do antigo "Explorar"): o corredor com a ficha do registro 1.
+    await house.evaluate(() => Bau.corredor.entrar())
+    await house.waitForFunction(() => Bau.corredor.estado.dentro && getComputedStyle(document.getElementById('ficha')).opacity === '1')
+    const counter = house.locator('#ficha-num')
+    // Espera a câmera chegar ao destino antes da próxima ação (como uma pessoa faria).
+    const settle = () => house.waitForFunction(() => Math.abs(Bau.corredor.estado.camZ - Bau.corredor.estado.alvoZ) < 1 && !Bau.corredor.estado.auto)
+    await house.waitForFunction(() => document.getElementById('ficha-num').textContent === 'REGISTRO 01 / 60')
+    await settle()
+    assert.ok(await house.locator('#btn-ant').isDisabled(), 'Anterior desativado no primeiro registro')
+    await house.locator('#btn-prox').click()
+    await house.waitForFunction(() => document.getElementById('ficha-num').textContent === 'REGISTRO 02 / 60')
+    await settle()
+    await page.locator('.casa-moldura').focus()
     await page.keyboard.press('ArrowDown')
-    assert.equal(await meter.getAttribute('aria-valuenow'),'3')
-    await page.getByRole('button',{name:'Lenda anterior',exact:true}).click()
-    assert.equal(await meter.getAttribute('aria-valuenow'),'2')
-    const marker=await boxOnScreen(page,'.passos',width,height)
-    const book=await boxOnScreen(page,'.grimorio-botao',width,height)
-    assert.ok(!intersects(marker,book),'Percurso e grimório se sobrepõem')
-    if(width<=1050) {
-      await page.getByRole('button',{name:'Menu',exact:true}).click()
-      await boxOnScreen(page,'#menu-principal',width,height)
-      await page.mouse.wheel(0,220)
-      assert.equal(await meter.getAttribute('aria-valuenow'),'2','Menu aberto deve suspender a navegação da cena')
-      await page.waitForTimeout(450)
-      await page.screenshot({path:`${destination}/${label}-menu.png`})
-      await page.keyboard.press('Escape')
-      assert.equal(await page.locator('.menu-alternar').getAttribute('aria-expanded'),'false')
-      assert.ok(await page.locator('.menu-alternar').evaluate(el=>el===document.activeElement))
-      await page.getByRole('button',{name:'Menu',exact:true}).click()
-    }
-    await page.getByRole('button',{name:'Lendas',exact:true}).click()
-    const longest=catalog.reduce((a,b)=>a.nome.length>b.nome.length?a:b)
-    await page.locator('.indice-lendas li').nth(catalog.findIndex(l=>l.id===longest.id)).getByRole('button').click()
-    await page.waitForTimeout(900)
-    const presence=await boxOnScreen(page,'.presenca',width,height)
-    assert.ok(!intersects(presence,marker),'Título e percurso se sobrepõem')
-    await page.screenshot({path:`${destination}/${label}-exploracao.png`})
-    await page.getByRole('button',{name:'Investigar este registro',exact:false}).click()
-    await page.getByRole('dialog',{name:`Dossiê de ${longest.nome}`}).waitFor()
-    await page.waitForTimeout(600)
-    await page.screenshot({path:`${destination}/${label}-dossie.png`})
-    await page.keyboard.press('Escape')
-    if(width<=1050) await page.getByRole('button',{name:'Menu',exact:true}).click()
-    await page.getByRole('button',{name:'Portais',exact:true}).click()
-    assert.equal(await page.locator('.portal-qr svg').count(),2)
-    await page.waitForTimeout(650)
-    await page.screenshot({path:`${destination}/${label}-portais.png`})
-    await page.getByRole('button',{name:'Fechar',exact:false}).first().click()
-    await page.getByRole('button',{name:'Meu Grimório',exact:false}).click()
-    await page.getByText('0/60',{exact:true}).waitFor()
-    assert.equal(await page.locator('.posicao').count(),60)
+    await house.waitForFunction(() => document.getElementById('ficha-num').textContent === 'REGISTRO 03 / 60')
+    await settle()
+    await house.locator('#btn-ant').click()
+    await settle()
+    await house.waitForFunction(() => document.getElementById('ficha-num').textContent === 'REGISTRO 02 / 60')
+    assert.match(await counter.textContent(), /02 \/ 60/)
+    // Ficha e rodapé da casa visíveis e sem colisão entre si (coordenadas da casa).
+    const [ficha, rodape, vw, vh] = await house.evaluate(() => [
+      document.getElementById('ficha').getBoundingClientRect().toJSON(),
+      document.querySelector('#rodape .rodape-esq').getBoundingClientRect().toJSON(), innerWidth, innerHeight])
+    assert.ok(ficha.y >= 0 && ficha.x + ficha.width <= vw + 1 && ficha.y + ficha.height <= vh + 1, `Ficha fora da casa ${JSON.stringify(ficha)}`)
+    assert.ok(!intersects(ficha, rodape), 'Ficha e rodapé da casa se sobrepõem')
+    await page.waitForTimeout(500)
+    await page.screenshot({ path: `${destination}/${label}-corredor.png` })
+    // QR do baú sem sessão: só o QR de teste; o da conta pede para entrar.
+    await page.goto(`${origin}/?qr=1`)
+    await page.locator('.portal-teste svg').waitFor()
+    assert.equal(await page.locator('.portal-qr svg').count(), 1)
+    await page.locator('.portal-conta', { hasText: 'Entre para ver o seu' }).waitFor()
+    await page.getByRole('button', { name: 'Fechar', exact: false }).first().click()
+    // Álbum: o livro abre direto, com as 60 posições.
+    await page.locator('.menu-principal').getByRole('button', { name: 'Álbum' }).click()
+    await page.getByText('0/60', { exact: true }).waitFor()
+    assert.equal(await page.locator('.posicao').count(), 60)
     await page.locator('.grimorio-fechar').click()
-    assert.deepEqual(errors,[])
-    console.log(`${label}: composição sem colisões, contador/setas/teclado, menu, dossiê, dois QRs e grimório aprovados.`)
+    assert.deepEqual(errors, [])
+    console.log(`${label}: casa abaixo do cabeçalho, contador/anterior/próximo/teclado, dois QRs e livro aprovados.`)
     await context.close()
   }
 } finally { await browser.close() }

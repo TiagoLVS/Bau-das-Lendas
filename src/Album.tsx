@@ -1,10 +1,12 @@
 import { memo, useCallback, useEffect, type ComponentProps, type Ref, useMemo, useRef, useState } from 'react'
-import HTMLFlipBook, { type BookSnapshot } from '@gullabs/react-flipbook'
+import HTMLFlipBook, { type BookSnapshot, type FlipBookHandle } from '@gullabs/react-flipbook'
 import { lendas, type Lenda } from './data/lendas'
 import './album.css'
-import { api, type AlbumResult } from './api'
+import { api, type AlbumResult, type User } from './api'
 import LegendImage from './LegendImage'
 import IllustratedCard from './IllustratedCard'
+// @ts-expect-error módulo público compartilhado com as páginas estáticas e a RA
+import { anexarInclinacao } from '../public/card-tilt.js'
 
 const POR_FOLHA = 6
 const FOLHAS = Math.ceil(lendas.length / POR_FOLHA)
@@ -75,12 +77,19 @@ function Posicao({ encontrada, children, ...props }: ComponentProps<'button'> & 
     : <div className={props.className} data-posicao={props['data-posicao']} aria-label={props['aria-label']} aria-disabled="true">{children}</div>
 }
 
-type AlbumProps = { aoFechar: () => void }
+type AlbumProps = {
+  aoFechar: () => void
+  usuario?: User | null
+  // Carta pedida pela casa (quadro ou "VER NO ÁLBUM"): abre a leitura se já foi conquistada.
+  carta?: string | null
+  aoEntrar?: (modo: 'entrar' | 'inscrever') => void
+}
 
-export default function Album({ aoFechar }: AlbumProps) {
+export default function Album({ aoFechar, usuario, carta = null, aoEntrar }: AlbumProps) {
   const [coletadas, setColetadas] = useState<Set<string>>(() => new Set())
   const [descobertas, setDescobertas] = useState<Map<string, Lenda>>(() => new Map())
   const [mensagem, setMensagem] = useState('Consultando sua coleção…')
+  const [semSessao, setSemSessao] = useState(false)
   const [progresso, setProgresso] = useState<AlbumResult['progress'] | null>(null)
   const [selecionada, setSelecionada] = useState<Lenda | null>(null)
   const [face, setFace] = useState(0)
@@ -90,6 +99,20 @@ export default function Album({ aoFechar }: AlbumProps) {
   const [larguraMinima, setLarguraMinima] = useState(230)
   const selecionadaRef = useRef<Lenda | null>(null)
   selecionadaRef.current = selecionada
+  const inclinacaoRef = useRef<HTMLDivElement>(null)
+  const controleInclinacaoRef = useRef<HTMLDivElement>(null)
+  const idSelecionada = selecionada?.id
+  const livroRef = useRef<FlipBookHandle | null>(null)
+  const [livroPronto, setLivroPronto] = useState(false)
+  const [avisoCarta, setAvisoCarta] = useState('')
+  const cartaAplicada = useRef<string | null>(null)
+
+  // Inclinação só na carta em foco; listeners removidos ao fechar ou trocar de carta.
+  useEffect(() => {
+    if (!idSelecionada || !inclinacaoRef.current || !controleInclinacaoRef.current) return
+    const inclinacao = anexarInclinacao(inclinacaoRef.current, controleInclinacaoRef.current)
+    return () => inclinacao.destruir()
+  }, [idSelecionada])
 
   useEffect(() => {
     const mesa = mesaRef.current
@@ -115,11 +138,12 @@ export default function Album({ aoFechar }: AlbumProps) {
         setColetadas(new Set(cards.map(c => c.id)))
         setDescobertas(new Map(cards.map(c => [c.id, c])))
         setProgresso(album.progress)
-        setMensagem('')
+        setMensagem(''); setSemSessao(false)
       } catch (error) {
         if (!active || current !== version) return
         setColetadas(new Set()); setDescobertas(new Map()); setSelecionada(null)
         setProgresso(null)
+        setSemSessao((error as { status?: number }).status === 401)
         setMensagem((error as Error).message)
       }
     }
@@ -191,6 +215,24 @@ export default function Album({ aoFechar }: AlbumProps) {
     </div></div>,
   ], [folhas])
   const sincronizar = useCallback((s: BookSnapshot) => setVisiveis(s.visiblePages), [])
+  const aoCarregar = useCallback((s: BookSnapshot) => { setVisiveis(s.visiblePages); setLivroPronto(true) }, [])
+
+  // Carta vinda da casa: conquistada → leitura no livro; ainda não → folha da posição lacrada.
+  // Nunca concede carta: apenas consulta a coleção já carregada da API.
+  useEffect(() => {
+    if (!carta || !livroPronto || (!progresso && !semSessao) || cartaAplicada.current === carta) return
+    const lenda = lendas.find(l => l.id === carta)
+    cartaAplicada.current = carta
+    if (!lenda) return
+    livroRef.current?.turnToPage(Math.floor((lenda.numero - 1) / POR_FOLHA) + 1)
+    if (!progresso) {
+      setAvisoCarta(`${lenda.nome}: posição ${tres(lenda.numero)}. Entre na sua conta para ver se esta carta já está na sua coleção.`)
+      return
+    }
+    const obtida = descobertas.get(lenda.id)
+    if (obtida) { setSelecionada(obtida); setFace(0); setAvisoCarta('') }
+    else setAvisoCarta(`${lenda.nome} ainda não está na sua coleção: a posição ${tres(lenda.numero)} continua lacrada. Abra o baú pela câmera para descobrir cartas.`)
+  }, [carta, livroPronto, progresso, semSessao, descobertas])
   const ultima = FOLHAS + 1
   const onde = visiveis.includes(0)
     ? 'Capa'
@@ -224,11 +266,29 @@ export default function Album({ aoFechar }: AlbumProps) {
         </span>
         <span>{total === 0 ? 'Nenhum registro descoberto' : `${total === 1 ? 'registro descoberto' : 'registros descobertos'}`}</span>
       </div>
-      {mensagem && <p className="grimorio-aviso" role="status">{mensagem} <a href="/?conta=1&retorno=album">Conta</a></p>}
+      {mensagem && (
+        <p className="grimorio-aviso" role="status">
+          {semSessao && !usuario ? 'Entre na sua conta para ver as cartas que você conquistou.' : mensagem}{' '}
+          {semSessao && aoEntrar ? (
+            <>
+              <button type="button" className="grimorio-acao" onClick={() => aoEntrar('entrar')}>Entrar</button>
+              {' · '}
+              <button type="button" className="grimorio-acao" onClick={() => aoEntrar('inscrever')}>Inscrever-se</button>
+            </>
+          ) : semSessao ? (
+            <a href="/?conta=1&retorno=album">Entrar</a>
+          ) : mensagem !== 'Consultando sua coleção…' ? (
+            <button type="button" className="grimorio-acao" onClick={() => window.dispatchEvent(new Event('bau-auth-change'))}>Tentar novamente</button>
+          ) : null}
+        </p>
+      )}
+
+      {avisoCarta && <p className="grimorio-aviso" role="status">{avisoCarta}</p>}
 
       <div className="grimorio-mesa" ref={mesaRef}>
         <div className="grimorio-livro">
           <HTMLFlipBook
+            ref={livroRef}
             width={360}
             height={520}
             sizing="responsive"
@@ -249,7 +309,7 @@ export default function Album({ aoFechar }: AlbumProps) {
             controlLabels={{ previous: 'Folha anterior', next: 'Próxima folha' }}
             aria-label="Grimório dos Esquecidos"
             roleDescription="livro"
-            onLoaded={sincronizar}
+            onLoaded={aoCarregar}
             onPageChange={sincronizar}
           >
             {paginas}
@@ -280,6 +340,7 @@ export default function Album({ aoFechar }: AlbumProps) {
               </button>
             </div>
 
+            <div className="inspecao-inclinacao" ref={inclinacaoRef}>
             <div className="inspecao-face" key={`${selecionada.id}-${face}`}>
               {face === 0 && (
                 <>
@@ -312,6 +373,18 @@ export default function Album({ aoFechar }: AlbumProps) {
                     {selecionada.historia.split(/\n\n+/).map((p, i) => (
                       <p key={i}>{p}</p>
                     ))}
+                    {selecionada.fontes && selecionada.fontes.length > 0 && (
+                      <div className="inspecao-fontes">
+                        <span>Fontes</span>
+                        <ul>
+                          {selecionada.fontes.map((fonte, i) => (
+                            <li key={i}>
+                              {fonte.url ? <a href={fonte.url} target="_blank" rel="noreferrer">{fonte.titulo}</a> : fonte.titulo}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
@@ -327,6 +400,7 @@ export default function Album({ aoFechar }: AlbumProps) {
                   <p>O esquecimento é a última morte.</p>
                 </div>
               )}
+            </div>
             </div>
 
             <div className="inspecao-controles">
@@ -346,6 +420,7 @@ export default function Album({ aoFechar }: AlbumProps) {
                 Virar carta ↻
               </button>
             </div>
+            <div className="inspecao-movimento" ref={controleInclinacaoRef} />
           </div>
         </div>
       )}

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.security import qr_token, qr_token_valid
 from app.db.session import get_db
 from app.models import Legend, User, UserCard
 from app.routers.deps import current_user
@@ -43,9 +44,19 @@ def album(user: User = Depends(current_user), db: Session = Depends(get_db)):
                      'complete': len(rows) == 60 and obtained == 60}}
 
 
+@router.get('/qr')
+def my_qr(user: User = Depends(current_user)):
+    """Código do QR do baú da conta logada (o site monta o QR com ele)."""
+    return {'token': qr_token(user.id)}
+
+
 @router.post('/draws')
 def create_draw(idempotency_key: Annotated[str, Header(min_length=1, max_length=128, pattern=r'^[A-Za-z0-9._:-]+$')],
-                body: EmptyDraw | None = None, user: User = Depends(current_user), db: Session = Depends(get_db)):
+                body: EmptyDraw | None = None, user: User = Depends(current_user), db: Session = Depends(get_db),
+                x_bau_qr: Annotated[str | None, Header(max_length=64)] = None):
+    # O baú só abre com o QR da própria conta (lido pela câmera) e a sessão dessa conta.
+    if not qr_token_valid(user.id, x_bau_qr):
+        raise HTTPException(403, 'Aponte a câmera para o QR da sua conta para abrir o baú.')
     result = draw(db, user.id, idempotency_key)
     db.commit()
     return result

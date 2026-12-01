@@ -31,7 +31,7 @@ Bau.eggs = (function () {
     setTimeout(() => caixa.remove(), (9 + atraso) * 1000 + 200);
   }
   function chapeuzinho() {
-    if (!Bau.corredor.estado.dentro || reduzido || document.hidden) return;
+    if (!Bau.corredor.estado.dentro || reduzido || !Bau.livre()) return;
     atravessar('svg-chapeuzinho', 80, 140, '0 0 30 52', 0);
     atravessar('svg-lobo', 210, 126, '0 0 100 60', 4.5);
   }
@@ -78,7 +78,7 @@ Bau.eggs = (function () {
   function hachishakusama() {
     // sem monstro: só o som "po… po… po…" e pegadas ENORMES (ela tem 2,4 m) passando
     const C = Bau.corredor;
-    if (!C.estado.dentro || hachiAtiva || document.hidden) return;
+    if (!C.estado.dentro || hachiAtiva || !Bau.livre()) return;
     if (performance.now() - ultimoMovimento < 30000) return;
     hachiAtiva = true;
     Bau.som.popopo();

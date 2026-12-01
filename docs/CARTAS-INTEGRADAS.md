@@ -1,3 +1,5 @@
+> **Registro histórico.** Comandos, Docker, portas fixas, conta de demonstração e resultados abaixo descrevem etapas anteriores e não são instruções atuais. Uso local atual: [README](../README.md) e [CORRECOES-E-VALIDACAO-LOCAL.md](CORRECOES-E-VALIDACAO-LOCAL.md).
+
 # Cartas ilustradas, flip e demonstração — 05/11/2026
 
 Integração realizada na pasta oficial. **Oito cartas integram a coleção PostgreSQL; Saci Pererê fica em exposição**, conforme escolha da usuária. Os 60 IDs, números, histórias e atributos oficiais foram preservados. Boitatá continua na posição 55, com espaço para sua futura imagem. Nenhum push ou deploy foi realizado.

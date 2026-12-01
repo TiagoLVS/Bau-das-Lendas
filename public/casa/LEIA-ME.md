@@ -1,3 +1,5 @@
+> **Atualização de 30/11/2026:** esta casa é aberta pelo botão **Entrar na casa** da tela inicial do site (`/`) e fica embutida sob o cabeçalho Início · Álbum · Câmera; Álbum/conta e Início a descarregam. Aberta sozinha, `index.html` redireciona para `/`. O corredor é montado por trechos perto da câmera (`js/corredor.js`, constantes no topo) e as animações ambientes andam no ritmo do laço da casa (`Bau.animacoes`, `js/config.js`); ver `docs/DESEMPENHO.md`. O antigo dossiê da casa foi substituído pelo livro do site: quadros e "VER NO ÁLBUM" abrem a carta no Álbum. As instruções abaixo sobre Live Server são históricas; use `npm start` (README da raiz).
+
 # Baú das Lendas: corredor imersivo
 
 O site é feito só com HTML, CSS e JavaScript, sem instalar nada.
@@ -66,5 +68,5 @@ O site é feito só com HTML, CSS e JavaScript, sem instalar nada.
 
 ## Ligar no seu projeto (React + Vite)
 - **Grimório**: em `js/main.js`, o botão salva no `localStorage` e dispara o evento `bau:grimorio`. Troque pela chamada da sua API.
-- **RA**: os botões e a porta "Sala do Baú" apontam para `/ra.html`, igual ao seu QR 02.
+- **RA**: os botões e a porta "Sala do Baú" apontam para `/ra.html` (a câmera; o baú abre com o QR da conta, ver `docs/QR-POR-CONTA.md`).
 - **Lendas da API**: troque o array de `js/lendas.js` pela resposta do backend, com os mesmos campos.

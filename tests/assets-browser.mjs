@@ -1,6 +1,8 @@
 // Descobertas e imagens reais, sem respostas de API simuladas.
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
+import { officialArtFiles } from '../public/card-art.js'
+const ARTES = Object.keys(officialArtFiles).length
 import { randomUUID } from 'node:crypto'
 import { mkdir } from 'node:fs/promises'
 
@@ -8,8 +10,8 @@ const origin = process.env.BAU_TEST_ORIGIN || 'http://localhost:5175'
 const headers = { Origin: origin, 'X-Bau-Request': '1' }
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1'
 await mkdir('tests/artifacts/integration', { recursive: true })
-const browser = await chromium.launch({ executablePath: process.env.EDITOR_TEST_BROWSER || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true,
-  args: ['--enable-unsafe-swiftshader'] })
+const browser = await chromium.launch({ executablePath: process.env.EDITOR_TEST_BROWSER || undefined, headless: true,
+  args: process.env.BAU_TEST_SOFTWARE === '1' ? ['--enable-unsafe-swiftshader'] : ['--use-angle=gl-egl', '--ignore-gpu-blocklist'] })
 try {
   const context = await browser.newContext({ viewport: { width: 1365, height: 900 } })
   const response = await context.request.post(`${origin}/api/auth/register`, { headers,
@@ -18,8 +20,10 @@ try {
   const user = await response.json()
   let loiraKey
   const ids = new Set()
+  // O sorteio exige o código do QR da própria conta (X-Bau-Qr).
+  const qrHeader = { 'X-Bau-Qr': (await (await context.request.get(`${origin}/api/qr`)).json()).token }
   for (let i = 0; i < 60; i++) {
-    const response = await context.request.post(`${origin}/api/draws`, { headers: { ...headers, 'Idempotency-Key': `assets-${i}` } })
+    const response = await context.request.post(`${origin}/api/draws`, { headers: { ...headers, ...qrHeader, 'Idempotency-Key': `assets-${i}` } })
     assert.equal(response.status(), 200)
     const draw = await response.json()
     ids.add(draw.legend.id)
@@ -46,14 +50,23 @@ try {
   await page.getByRole('button', { name: 'Virar carta' }).click()
   await page.locator('.inspecao-verso').waitFor()
   await page.goto(origin)
-  await page.getByRole('button', { name: 'Lendas', exact: true }).click()
-  assert.equal(await page.locator('.indice-lendas li').count(), 60)
-  assert.equal(await page.locator('.indice-lendas img').count(), 8)
-  await page.waitForFunction(() => [...document.querySelectorAll('.indice-lendas img')].every(img => img.naturalWidth > 0))
+  // O índice do dossiê foi removido (navegação de 30/11/2026); a mesma cobertura agora é
+  // no livro: 60 posições reveladas, 8 com arte oficial, e cada arte carrega de fato.
+  await page.locator('.menu-principal').getByRole('button', { name: 'Álbum', exact: true }).click()
+  await page.getByText('60/60', { exact: true }).waitFor()
+  assert.equal(await page.locator('.posicao.revelada').count(), 60)
+  assert.equal(await page.locator('.posicao img').count(), ARTES)
+  for (const src of await page.locator('.posicao img').evaluateAll(images => images.map(img => img.getAttribute('src')))) {
+    const response = await page.request.get(`${origin}${src}`)
+    assert.equal(response.status(), 200, src)
+    assert.match(response.headers()['content-type'], /^image\//)
+  }
+  await page.locator('.grimorio-fechar').click()
   // Recupera na RA o sorteio real da Loira pela mesma chave, sem alterar a coleção.
-  await page.goto(`${origin}/?portais=1`)
-  const qr = await page.locator('.portal-qr svg').nth(1).evaluate(async svg => {
-    const image = new Image(); image.src = 'data:image/svg+xml;base64,' + btoa(new XMLSerializer().serializeToString(svg))
+  await page.goto(`${origin}/?qr=1`)
+  await page.locator('.portal-conta svg').waitFor()
+  const qr = await page.locator('.portal-conta svg').evaluate(async svg => {
+    const image = new Image(); image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg))
     await image.decode()
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 800
     canvas.getContext('2d').drawImage(image, 0, 0, 800, 800)
@@ -80,7 +93,8 @@ try {
   assert.match(await page.locator('#faceA img').getAttribute('src'), /loira\.jpg/)
   await page.screenshot({ path: 'tests/artifacts/integration/loira-ra.png', animations: 'disabled' })
   // Falha de transporte da imagem, mantendo a API e a coleção reais.
-  await context.route('**/casa/img/cartas/*.jpg', route => route.abort())
+  // Simula arte ausente em todos os formatos servidos (JPG original e variante WebP do srcset).
+  await context.route(/\/casa\/img\/cartas\/[^/]+\.(jpg|webp)$/, route => route.abort())
   await page.goto(`${origin}/?album=1`)
   await page.getByText('60/60', { exact: true }).waitFor().catch(async error => {
     console.error('Aviso do álbum:', await page.locator('.grimorio-aviso').allTextContents())
@@ -94,15 +108,22 @@ try {
   await page.screenshot({ path: 'tests/artifacts/integration/loira-fallback.png', animations: 'disabled' })
   await page.goto(`${origin}/casa/cartas.html`)
   await page.waitForFunction(() => document.getElementById('contagem')?.textContent === '60')
-  assert.equal(await page.locator('#mesa [data-unlocked="true"]').count(), 8, 'O progresso inclui as 60 cartas, mesmo que só oito tenham arte')
+  // Antes esperava 8 desbloqueadas, mas esta conta tem as 60: a expectativa contradizia a
+  // própria mensagem. O correto: 60 desbloqueadas, ARTES com arte oficial, as demais sem arte.
+  assert.equal(await page.locator('#mesa .carta-x[data-unlocked="true"]').count(), 60, 'O progresso inclui as 60 cartas')
+  // Neste ponto as imagens estão bloqueadas pela simulação de falha acima: as cartas com arte
+  // mostram o aviso de imagem indisponível, sem tela quebrada.
+  assert.equal(await page.locator('#mesa .carta-x[data-unlocked="true"] .cx-frente').filter({ has: page.locator('img, .cx-ausente:text("Imagem indisponível")') }).count(), ARTES, 'só as cartas com arte oficial')
+  assert.equal(await page.locator('#mesa .carta-x[data-unlocked="true"] .cx-ausente', { hasText: 'Arte ainda não fornecida' }).count(), 60 - ARTES)
   await context.close()
 
   const anonymous = await browser.newContext()
   const unauthPage = await anonymous.newPage()
   await unauthPage.goto(`${origin}/ra.html`)
-  const loginLink = unauthPage.getByRole('link', { name: 'Entrar na conta', exact: true })
+  // Sem conta a câmera abre em prévia; a leitura do QR pede login (com retorno à câmera).
+  const loginLink = unauthPage.getByRole('link', { name: 'Entrar para ler o QR', exact: true })
   await loginLink.click()
   await unauthPage.getByLabel('E-mail', { exact: true }).waitFor()
   await anonymous.close()
-  console.log('APROVADO: 60 cartas únicas persistidas; artes responsivas no catálogo/Grimório/RA; recuperação idempotente da Loira; três faces; fallback em falha de imagem; link de login da RA clicável. Câmera sintética.')
+  console.log('APROVADO: 60 cartas únicas persistidas; artes responsivas no catálogo/Grimório/RA; recuperação idempotente da Loira; três faces; fallback em falha de imagem; link "Entrar para ler o QR" da câmera clicável. Câmera sintética.')
 } finally { await browser.close() }

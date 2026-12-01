@@ -72,13 +72,14 @@ export function mountCard(legend, { unlocked = false, extra = false, preview = f
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); el.virar() }
     })
     el.addEventListener('pointermove', event => {
-      if (event.pointerType === 'touch' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      // O sensor de movimento (card-tilt.js), quando ativo, tem prioridade sobre o ponteiro.
+      if (event.pointerType === 'touch' || el.classList.contains('inclinando') || matchMedia('(prefers-reduced-motion: reduce)').matches) return
       el.classList.add('ativa')
       const r = el.getBoundingClientRect(), x = (event.clientX-r.left)/r.width, y = (event.clientY-r.top)/r.height
       el.style.setProperty('--rx', `${(.5-y)*10}deg`); el.style.setProperty('--ry', `${(x-.5)*12}deg`)
       el.style.setProperty('--gx', `${x*100}%`); el.style.setProperty('--gy', `${y*100}%`)
     })
-    el.addEventListener('pointerleave', () => { el.classList.remove('ativa'); el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg') })
+    el.addEventListener('pointerleave', () => { if (el.classList.contains('inclinando')) return; el.classList.remove('ativa'); el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg') })
   }
   update()
   return el

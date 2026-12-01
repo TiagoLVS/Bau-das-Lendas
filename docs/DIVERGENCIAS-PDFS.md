@@ -1,0 +1,23 @@
+# Divergências entre os PDFs do planejamento e o sistema atual
+
+Os PDFs *One Page*, *Plano de Projeto* e *XRD* (versão 2.0, 14/10/2026) são registros
+históricos do Marco 1 e não foram alterados. Este documento lista onde o sistema atual
+(branch `main`) difere deles. Em caso de conflito, vale o sistema atual.
+
+| Tema | Nos PDFs | No sistema atual |
+| --- | --- | --- |
+| Desafio educativo | "Desafio cultural curto" após a leitura, a desenvolver. | **Excluído.** Não há quiz, questionário, perguntas, pontuação por acerto nem desbloqueio condicionado. A leitura das histórias é a parte educativa. |
+| Recompensa | Uma recompensa por usuário/dia (`daily_rewards`, fuso America/Sao_Paulo). | **Sem limite diário.** Cada toque em *Abrir baú* sorteia uma carta ainda não obtida; repetições usam a mesma chave de idempotência. |
+| Catálogo | 10 cartas de demonstração com emoji. | **60 lendas** em `public/lendas-ra.json` (IDs e numeração 1–60 preservados). 17 têm arte oficial; 43 ainda não têm (ver `docs/IMAGENS.md`). Saci Pererê é carta de exposição, fora das 60. |
+| Rastreamento | MindAR 1.2.5 com imagem-alvo `.mind`. | **jsQR** lê o QR do baú da conta (um por conta desde 30/11; antes, o QR 02 fixo); a pose vem dos quatro cantos (`public/qr-pose.js`, `public/qr-tracker.js`). Não é rastreamento espacial persistente. |
+| Modelo 3D | Baú geométrico com primitivas Three.js; Blender opcional. | Baú de `bau.blend` exportado para `public/modelos/bau.glb` (tampa e base separadas, animação `OpenChest`). O baú geométrico continua como alternativa se o GLB falhar. |
+| Banco | 4 tabelas: `users`, `cards`, `user_cards`, `daily_rewards`. | 5 tabelas de domínio — `users`, `legends`, `user_cards`, `draw_requests`, `auth_sessions` — e `alembic_version` (controle de migrations). IDs são texto (UUID/slug), datas com fuso, resultados de sorteio em JSON. |
+| Sessão | JWT em cookie HttpOnly. | JWT em cookie HttpOnly **mais** sessões revogáveis no banco (`auth_sessions`) e proteção CSRF por origem + header. |
+| Rota de recompensa | `POST /api/rewards/open`. | `POST /api/draws` com `Idempotency-Key`; álbum em `/api/album` e `/api/album/progress`. |
+| Execução | PostgreSQL via Docker; SQLite em testes. | **Sem Docker.** Uso local por `npm start` (build obrigatório e depois `vite preview` em `localhost:5175`) com a API em venv. PostgreSQL instalado normalmente (instalação por SQL no pgAdmin, pasta `database/`), backend Python em venv e frontend Vite/React. SQLite só na variante rápida dos testes. |
+| Frontend | TypeScript + Vite sem framework definido. | React 19 + TypeScript + Vite para o site; a RA é uma página estática (`public/ra.html`). |
+| Navegação | Login → explorar → álbum. | Desde 30/11/2026: o site abre numa **tela inicial leve** e **Entrar na casa** carrega a **casa** da `main` (jardim e corredor em CSS 3D, montados por trechos); cabeçalho **Início · Álbum · Câmera** com a conta à direita; o **Álbum** abre direto o livro da coleção; a leitura acontece na carta conquistada, dentro do livro. (Substitui a navegação de 29/11 com Dossiê das Lendas e abas.) |
+| Fontes culturais | Cada carta com fontes verificadas. | 4 lendas com fontes conferidas (exibidas no relato da carta); as demais pendentes — ver [FONTES.md](FONTES.md). |
+
+Pendências reais continuam as mesmas do planejamento: publicação HTTPS, teste com câmera
+em celulares físicos, testes com usuários e curadoria das fontes culturais.

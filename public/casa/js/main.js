@@ -4,9 +4,11 @@
    ========================================================= */
 import { api } from '../../api.js';
 import { collection } from './colecao.js';
-import { mountCard } from './card-view.js';
 import { houseCatalog } from './house-catalog.js';
 import { exhibitCards } from '../../card-art.js';
+
+// Aberta fora do site, config.js já redirecionou para "/": não monta a casa à toa.
+if (!Bau.embutida) await new Promise(() => {});
 
 const decorations = Bau.lendas;
 try {
@@ -22,6 +24,7 @@ try {
   Bau.exposicao = exhibitCards.map(extra => ({ ...decorations.find(l => l.id === extra.id), ...extra }));
 } catch {
   document.getElementById('dica').textContent = 'Não foi possível carregar as lendas oficiais. Atualize a página.';
+  window.parent.postMessage({ bau: true, tipo: 'erro' }, location.origin);   // o site oferece tentar de novo
   throw Error('Catálogo oficial indisponível.');
 }
 
@@ -64,7 +67,7 @@ try {
   }
   function entrouNaCasa(dentro) {
     body.classList.toggle('dentro', dentro);           // painel da lenda, planta etc.
-    $('nav-corredor').classList.toggle('ativo', dentro);
+    $('nav-corredor')?.classList.toggle('ativo', dentro);
     $('dica').textContent = dentro ? 'MOVA O MOUSE PARA OLHAR · ROLE PARA CAMINHAR' : 'MOVA O MOUSE PARA OLHAR · ROLE PARA ATRAVESSAR O JARDIM';
     if (!dentro) $('rodape-cam').textContent = 'CAM 01 — JARDIM';
   }
@@ -80,8 +83,27 @@ try {
   function voltarAoPortao() { C.sair(); }
 
   $('btn-entrar').addEventListener('click', seguirPegadas);
-  $('nav-corredor').addEventListener('click', function (ev) { ev.preventDefault(); entrarDireto(); });
-  $('marca').addEventListener('click', function (ev) { ev.preventDefault(); voltarAoPortao(); });
+  $('nav-corredor')?.addEventListener('click', function (ev) { ev.preventDefault(); entrarDireto(); });
+  $('marca')?.addEventListener('click', function (ev) { ev.preventDefault(); voltarAoPortao(); });
+
+  /* ---------- conversa com o site (cabeçalho Início · Álbum · Câmera) ---------- */
+  let somAntesDaPausa = false;
+  window.addEventListener('message', function (ev) {
+    if (ev.origin !== location.origin || ev.source !== window.parent || !ev.data?.bau) return;
+    if (ev.data.tipo === 'pausar') {
+      const pausar = Boolean(ev.data.valor);
+      if (pausar === Bau.pausado) return;
+      Bau.pausado = pausar;
+      if (pausar) { somAntesDaPausa = Bau.som.ligado; if (somAntesDaPausa) alternarSom(false); }
+      else { if (somAntesDaPausa) alternarSom(true); Bau.retomar(); }
+    }
+    if (ev.data.tipo === 'portao') voltarAoPortao();
+  });
+  // Pede ao site para abrir o livro (Álbum) nesta carta. Não concede nada: o livro só
+  // mostra a leitura se a carta já estiver na coleção da conta.
+  function abrirNoAlbum(id) {
+    window.parent.postMessage({ bau: true, tipo: 'abrir-album', carta: id }, location.origin);
+  }
 
   /* ---------- mouse: olhar + lanterna ---------- */
   window.addEventListener('pointermove', function (ev) {
@@ -93,9 +115,9 @@ try {
     body.style.setProperty('--mx', ev.clientX + 'px');
     body.style.setProperty('--my', ev.clientY + 'px');
   });
-  // no celular: girar o aparelho também olha em volta
+  // no celular: girar o aparelho também olha em volta (exceto com movimento reduzido)
   window.addEventListener('deviceorientation', function (ev) {
-    if (ev.gamma == null) return;
+    if (ev.gamma == null || Bau.movimentoReduzido || Bau.pausado) return;
     C.olhar(Math.max(-1, Math.min(1, ev.gamma / 30)), Math.max(-1, Math.min(1, (ev.beta - 60) / 30)));
   });
 
@@ -103,7 +125,6 @@ try {
   // roda do mouse: anda direto (sem travar), mais rápido no jardim
   const RODA_FORA = 3.2, RODA_DENTRO = 2.2;
   window.addEventListener('wheel', function (ev) {
-    if (!$('dossie').hidden) return;
     let d = ev.deltaY * (ev.deltaMode === 1 ? 40 : 1);  // alguns mouses mandam "linhas"
     d = Math.max(-160, Math.min(160, d));
     C.andar(d * (C.estado.dentro ? RODA_DENTRO : RODA_FORA));
@@ -119,7 +140,6 @@ try {
   }
 
   window.addEventListener('keydown', function (ev) {
-    if (!$('dossie').hidden) { if (ev.key === 'Escape') fecharDossie(); return; }
     if (['ArrowDown', 'ArrowRight', 'PageDown'].includes(ev.key)) { ev.preventDefault(); passo(1); }
     if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(ev.key)) { ev.preventDefault(); passo(-1); }
     // atalhos de apresentação: a s d f g h j k l ç
@@ -136,7 +156,7 @@ try {
   let toqueY = null;
   window.addEventListener('touchstart', (ev) => { toqueY = ev.touches[0].clientY; }, { passive: true });
   window.addEventListener('touchend', function (ev) {
-    if (toqueY === null || !$('dossie').hidden) return;
+    if (toqueY === null) return;
     const dy = toqueY - ev.changedTouches[0].clientY;
     if (Math.abs(dy) > 30) C.andar(dy * (C.estado.dentro ? 3 : 5));
     toqueY = null;
@@ -146,78 +166,15 @@ try {
   $('btn-ant').addEventListener('click', () => C.irPara(C.estado.i - 1));
   $('btn-dossie').addEventListener('click', () => abrirDossie(C.estado.i));
 
-  /* ---------- dossiê ---------- */
-  let dossieAtual = 0;
-  function abrirDossie(i) {
-    const l = L[i];
-    dossieAtual = i;
-    mostrarCarta(l);
-    $('dossie-prancha-num').textContent = 'CARTA ' + l.num + ' · ' + (noGrimorio(l.id) ? 'NO GRIMÓRIO' : 'LACRADA');
-    $('dossie-parede').textContent = `${l.ala} · PAREDE ${l.lado === 'E' ? 'ESQ.' : 'DIR.'}`;
-    $('dossie-num').textContent = `REGISTRO ${l.num} / ${Bau.TOTAL_REGISTROS}`;
-    $('dossie-ala').textContent = l.ala;
-    $('dossie-nome').textContent = l.nome;
-    $('dossie-original').textContent = l.original;
-    $('dossie-frase').textContent = l.frase;
-    const bolinhas = '●'.repeat(l.intensidade) + '○'.repeat(5 - l.intensidade);
-    $('dossie-dados').innerHTML =
-      `<div><dt>ORIGEM</dt><dd>${l.local}</dd></div>` +
-      `<div><dt>PERÍODO</dt><dd>${l.periodo}</dd></div>` +
-      `<div><dt>TIPO</dt><dd>${l.tipo}</dd></div>` +
-      `<div><dt>INTENSIDADE</dt><dd class="intensidade" aria-label="${l.intensidade} de 5">${bolinhas}</dd></div>`;
-    $('dossie-relato').innerHTML = l.relato.map((p) => `<p>${p}</p>`).join('');
-    $('dossie-fonte').textContent = 'FONTE: ' + l.fonte;
-    $('btn-grimorio').textContent = noGrimorio(l.id) ? 'ABRIR MEU GRIMÓRIO' : 'DESCOBRIR NO BAÚ EM RA';
-    document.querySelector('.dossie-surpresa').textContent = collection.error || (noGrimorio(l.id) ? 'Carta salva na sua conta. Clique na ilustração para virar.' : 'Descubra esta carta no baú em RA para adicioná-la à sua conta.');
-    $('dossie').hidden = false;
-    $('dossie').scrollTop = 0;
-    $('btn-fechar').focus();
-  }
-  function fecharDossie() {
-    $('dossie').hidden = true;
-    $('btn-dossie').focus();
-  }
+  /* ---------- leitura no livro ---------- */
+  // O dossiê próprio da casa foi substituído pelo livro do site (Álbum): quadros, Enter e
+  // "VER NO ÁLBUM" abrem a carta lá. A exposição do Saci continua na mesa de cartas.
+  function abrirDossie(i) { abrirNoAlbum(L[i].id); }
   Bau.abrirDossie = abrirDossie;
-  $('btn-fechar').addEventListener('click', fecharDossie);
-
-  function noGrimorio(id) { return collection.has(id); }
-  function mostrarCarta(l, extra = false) {
-    const slot = $('dossie-carta');
-    const illustrated = Boolean(l.imagem && (extra || noGrimorio(l.id)));
-    slot.classList.toggle('ilustrada', illustrated);
-    if (illustrated) slot.replaceChildren(mountCard(l, { unlocked: noGrimorio(l.id), extra }));
-    else slot.innerHTML = Bau.cartas.html(l, { coletada: noGrimorio(l.id) });
-  }
   Bau.abrirExposicao = function (id) {
-    const l = Bau.exposicao.find(c => c.id === id);
-    if (!l) return;
-    dossieAtual = -1;
-    mostrarCarta(l, true);
-    $('dossie-prancha-num').textContent = 'EXPOSIÇÃO · FORA DA COLEÇÃO';
-    $('dossie-parede').textContent = 'ACERVO EXTRA';
-    $('dossie-num').textContent = 'CARTA EXTRA · SEM NÚMERO OFICIAL';
-    $('dossie-ala').textContent = 'EXPOSIÇÃO';
-    $('dossie-nome').textContent = l.nome;
-    $('dossie-original').textContent = l.original || '';
-    $('dossie-frase').textContent = l.frase || '';
-    $('dossie-dados').replaceChildren();
-    $('dossie-relato').replaceChildren(...(l.relato || []).map(text => { const p = document.createElement('p'); p.textContent = text; return p; }));
-    $('dossie-fonte').textContent = l.fonte || '';
-    document.querySelector('.dossie-surpresa').textContent = 'Saci Pererê é uma carta de exposição. Não integra o progresso das 60 lendas.';
-    $('btn-grimorio').textContent = 'ABRIR MEU GRIMÓRIO';
-    $('dossie').hidden = false; $('dossie').scrollTop = 0; $('btn-fechar').focus();
+    window.top.location.assign('/casa/cartas.html?carta=' + encodeURIComponent(id));
   };
-  collection.addEventListener('change', function () {
-    C.atualizarColecao();
-    if (!$('dossie').hidden && dossieAtual >= 0) {
-      const active = document.activeElement;
-      abrirDossie(dossieAtual);
-      if (active?.isConnected) active.focus();
-    }
-  });
-  $('btn-grimorio').addEventListener('click', function () {
-    window.location.assign(dossieAtual < 0 || noGrimorio(L[dossieAtual].id) ? '/?album=1' : collection.user ? '/ra.html' : '/?conta=1&retorno=ritual');
-  });
+  collection.addEventListener('change', function () { C.atualizarColecao(); });
 
   /* ---------- som ---------- */
   function alternarSom(forcar) {
@@ -257,6 +214,20 @@ try {
 
   /* ---------- começar ---------- */
   C.iniciar(L, atualizarFicha, { dentro: entrouNaCasa, saiu: saiuDoPortao });
+
+  /* ---------- estado leve para o site ----------
+     Ao abrir o Álbum/conta, o site descarrega esta casa e guarda só a posição da câmera;
+     ao voltar, a casa é recriada nesse ponto (?z=). Nada da coleção fica aqui. */
+  const retomar = new URLSearchParams(location.search).get('z');
+  if (retomar !== null && retomar !== '') C.posicionar(retomar);
+  let zEnviado = NaN;
+  setInterval(function () {
+    const z = Math.round(C.estado.camZ);
+    if (Math.abs(z - zEnviado) < 20) return;
+    zEnviado = z;
+    window.parent.postMessage({ bau: true, tipo: 'estado', camZ: z }, location.origin);
+  }, 700);
+  window.parent.postMessage({ bau: true, tipo: 'pronta' }, location.origin);
   entrouNaCasa(false);
   Bau.planta.montar();
   Bau.eggs.iniciar();

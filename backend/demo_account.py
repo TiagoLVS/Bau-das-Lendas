@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.db.session import get_engine
 from app.models import Legend, User, UserCard
+from local_postgres import PORT as LOCAL_PORT
 
 ROOT = Path(__file__).resolve().parent
 CREDENTIALS = ROOT / '.demo-account.local.json'
@@ -32,7 +33,7 @@ def require_development(settings, enabled):
 
 
 def verify_database(engine):
-    if (engine.dialect.name, engine.url.host, engine.url.port, engine.url.database) != ('postgresql', '127.0.0.1', 55432, 'bau'):
+    if (engine.dialect.name, engine.url.host, engine.url.port, engine.url.database) != ('postgresql', '127.0.0.1', LOCAL_PORT, 'bau'):
         raise RuntimeError('Bloqueado: somente o PostgreSQL local de desenvolvimento deste projeto é permitido.')
     with engine.connect() as conn:
         directory = conn.execute(text('SHOW data_directory')).scalar()
@@ -43,8 +44,8 @@ def verify_database(engine):
 def illustrated_ids():
     manifest = json.loads((ROOT.parent / 'public/lendas/manifest.json').read_text(encoding='utf-8'))
     ids = [row['id'] for row in manifest if row['src']]
-    if len(ids) != 8 or len(set(ids)) != 8 or 'saci-perere' in ids:
-        raise RuntimeError('O manifesto precisa conter exatamente as oito cartas oficiais ilustradas.')
+    if not ids or len(ids) != len(set(ids)) or 'saci-perere' in ids:
+        raise RuntimeError('O manifesto precisa conter as cartas oficiais ilustradas, sem repetição nem a exposição.')
     return ids
 
 
@@ -63,7 +64,7 @@ def grant_demo_cards(db, user_id, ids):
 
 
 def save(credentials):
-    # Arquivo secreto local ignorado pelo Git/Docker; nunca vai para public/.
+    # Arquivo secreto local ignorado pelo Git; nunca vai para public/.
     CREDENTIALS.write_text(json.dumps(credentials, indent=2) + '\n', encoding='utf-8')
 
 
@@ -123,10 +124,10 @@ def main():
                 added = grant_demo_cards(db, user_id, ids)
             album = client.get('/api/album')
             if album.status_code != 200 or not set(ids).issubset({p['legend']['id'] for p in album.json()['positions'] if p['unlocked']}):
-                raise RuntimeError('A API não confirmou as oito cartas da demonstração.')
+                raise RuntimeError('A API não confirmou as cartas ilustradas da demonstração.')
         finally:
             client.post('/api/auth/logout')
-    print(f'Conta de demonstração confirmada no PostgreSQL. Cartas oficiais: 8; novas concessões: {added}. Saci: exposição.')
+    print(f'Conta de demonstração confirmada no PostgreSQL. Cartas oficiais: {len(ids)}; novas concessões: {added}. Saci: exposição.')
     show(credentials)
 
 

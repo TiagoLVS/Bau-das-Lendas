@@ -1,0 +1,384 @@
+# Desempenho, consumo de GPU/memória, aparelhos antigos e baú 3D
+
+Atualizado em 30/11/2026 (noite, etapas 3 e 4): **tela inicial leve** com a entrada e as velas, casa aberta só por **Entrar na
+casa** e corredor **carregado por trechos** perto da câmera. Medições feitas no **build
+servido** (`vite preview` do `dist/`, o mesmo de `npm start`), nesta máquina: Linux,
+16 threads, GPU integrada AMD Radeon (Barcelo, memória compartilhada), Chromium 156 do
+Playwright em modo headless **com a GPU real** (`--use-angle=gl-egl`). **Nenhum celular
+físico e nenhum Firefox foram medidos**; "celular" abaixo é **emulação** no desktop (tela
+390×844 com toque) e "CPU 4×" é a desaceleração de CPU do DevTools.
+
+## Etapa 4 (30/11, noite): entrada com velas, câmera pública e medição final
+
+**Ambiente desta medição:** mesma máquina (Ryzen 7 5825U, Radeon integrada, 16 GB), porém
+**na bateria com o perfil "power-saver"** (CPU a ~840 MHz em média). As medições das seções
+seguintes (etapa 3) foram feitas antes, em outra condição de energia: **GPU, GTT, camadas e
+contagens são comparáveis; CPU e fps não**. Duas execuções por cenário; a primeira coincidiu
+com o Firefox aberto e ativo (GPU de repouso 10%), a segunda com a máquina calma (0%).
+
+**Entrada restaurada.** A referência (sua captura das 14:48) é a entrada da `main` com a cena
+WebGL `World3D`: corredor de painéis em perspectiva, tapete, portal de madeira com folhas de
+ripas de ferro e lâmpada quente. A cena foi **renderizada uma vez** a partir da própria `main`
+(commit 89485a0, 7 s após abrir, textos ocultos) e salva em `public/entrada/` (WebP: 1920×1080
+23 kB, 1280×720 13 kB, retrato 860×1864 18 kB). A tela inicial mostra essa imagem com o mesmo
+enquadramento "cover" e **dois castiçais com velas** em CSS/SVG presos às paredes laterais
+(desktop/paisagem) ou de pé nos cantos inferiores (retrato). O código da `main` não tem velas:
+as luzes quentes verticais da referência são as ripas iluminadas da porta; os castiçais foram
+acrescentados conforme o pedido. Luz das velas estática; só as duas chamas oscilam
+(`transform` em 2 elementos pequenos), paradas com movimento reduzido. Sem WebGL, iframe,
+áudio ou laço da casa em `/`.
+
+| Tela inicial | GPU (base) | GTT acima da base | CPU da página | Nós DOM |
+| --- | --- | --- | --- | --- |
+| Antes desta etapa (gradientes CSS, etapa 3) | 8,2% (base 7,3%) | +47 MB | 0,7% | 94 |
+| Com a entrada e as velas (2 execuções) | 11,3% (base 10%) · 0% (base 0%) | +28 MB | 3,2–3,9% | 136 |
+| Chamas animadas × paradas (3 rodadas alternadas) | 10,3–10,8% × 10,3–11,7% (base 11–12%) | +45–55 × +52–65 MB | +1,5 ponto com as chamas | — |
+
+**Câmera.** Antes: sem conta, nenhum vídeo (botão desabilitado e erro fatal). Depois:
+
+| Cenário (desktop) | GPU (base) | GTT acima da base | CPU | WebGL / leitor |
+| --- | --- | --- | --- | --- |
+| Visitante, só prévia (câmera simulada) | 12,2% (base 10%) · 1% (base 0%) | +37–47 MB | 2,1–2,9% | nenhum canvas; jsQR/Three.js/baú não baixados |
+| Com conta, leitor ativo | 14% (base 10%) · 4,3% (base 0%) | +120–129 MB | 35% | WebGL sob demanda + leitura a até 10 Hz |
+
+**Casa e Álbum (mesmo código da etapa 3; desktop, máquina calma):** portão/jardim 29% de GPU,
+GTT +984 MB, 64 camadas; corredor parado 38%, +887 MB; corredor andando 62%, +1.077 MB;
+Álbum aberto 0,2% (casa descarregada); retorno à tela inicial 0%. Celular emulado com CPU 4×
+na bateria: **o corredor fica limitado pela CPU** (98%): 33 fps parado, 22 fps andando;
+jardim 59 fps; GPU 20%. Na etapa 3 (outra condição de energia) o mesmo cenário dava 51–60 fps.
+Esse é o ponto mais fraco para um celular antigo e precisa ser confirmado num aparelho real.
+
+**Quadros da parede:** com carta conquistada, a arte usa a miniatura `-320.webp` já existente
+(`srcset` com o original de 768 px só em telas de alta densidade); o livro e a mesa continuam
+com a arte original. Ganho estimado: ~1/6 dos pixels decodificados por quadro (não medido em
+conta com cartas).
+
+## O que cada número significa
+
+| Medida | O que é | O que **não** é |
+| --- | --- | --- |
+| GPU (%) | ocupação da GPU **inteira** (`gpu_busy_percent`): inclui a área de trabalho e o que mais estiver aberto | consumo só do site |
+| GTT (MB) | memória do sistema mapeada para a GPU (numa APU é onde ficam texturas e camadas). Mostrada como **acréscimo sobre a linha de base sem navegador** | "VRAM" dedicada (a VRAM fixa da APU quase não variou: 416–473 MB) |
+| PSS (MB) | memória real (PSS) somada de **todos os processos do navegador** (inclui o processo de GPU) | memória só da página |
+| Heap JS (MB) | objetos JavaScript da página (DevTools) | memória do processo: aqui fica em 3–10 MB, o peso real é DOM, camadas e GPU |
+| CPU (%) | tempo da thread principal da página na janela de 8 s | uso de todos os núcleos |
+| Camadas | camadas de composição (DevTools LayerTree) | — |
+| fps | quadros entregues pela página; o **laço da casa atualiza a ~30/s de propósito** | — |
+
+Ruído: a máquina estava em uso durante as medições (linha de base da GPU variou de 2 a 8%
+entre execuções). Por isso cada causa foi confirmada por contrastes grandes ou por rodadas
+**alternadas** (com/sem a mudança, 3 vezes cada).
+
+## Causas encontradas (com evidência)
+
+1. **A casa inteira carregava em `/`**, mesmo para quem só queria o Álbum ou a câmera:
+   ~6.950 nós no iframe, 124 animações infinitas, 208 camadas. Tela inicial parada:
+   GPU 36%, +1,26 GB de GTT, 500 MB de PSS.
+2. **Animações CSS infinitas** (lâmpadas, pêndulos, olhos, velas…) faziam o navegador
+   recompor a cena 3D inteira a 60 quadros/s com a câmera parada. Corredor parado: GPU
+   **99%**; com essas animações pausadas, **14%** (mesma cena, mesma execução).
+3. **Todos os elementos do corredor montados ao mesmo tempo** (231 pedaços; 94 visíveis
+   pelo recorte antigo). A memória da GPU acompanha o número de elementos visíveis:
+   204 elementos → +1.026 MB; 113 → +869; 78 → +730; 40 → +578; corredor oculto → +377.
+4. **Velas e a moça da janela do jardim** piscavam por `opacity` dentro de SVGs: cada uma
+   virava camada própria e obrigava cada traço desenhado por cima a virar outra camada do
+   tamanho da fachada (até 3320×3300 px). Jardim: **203 camadas**.
+5. **Marcas de sangue aleatórias** (`gore.js`) viravam imagens SVG `data:` diferentes a cada
+   visita; o navegador guarda cada SVG distinto como um documento no cache de imagens, então
+   cada entrada na casa somava ~60 documentos novos.
+6. **Laços sem parada:** os laços de câmera, planta e aparições continuavam pedindo quadros
+   com a aba oculta ou sob o Álbum.
+
+## O que mudou
+
+| Onde | Mudança |
+| --- | --- |
+| Tela inicial (`src/App.tsx`, `src/style.css`) | Abertura leve: título, "Entre devagar…", **Entrar na casa** e link da câmera, com fundo **estático em CSS** (na etapa 4, a imagem da entrada original com as velas). Em `/` não há iframe, personagens, áudio, canvas nem animações contínuas. Sem seletor de qualidade. |
+| Ciclo de vida da casa (`src/App.tsx`) | O iframe só é criado em **Entrar na casa**; aviso "Abrindo a casa…" e, em falha (catálogo indisponível ou 25 s sem resposta), **Tentar novamente** / **Voltar ao início**. Álbum e conta **removem** o iframe (nada da casa fica na memória) e guardam a posição da câmera; ao fechar, a casa volta no mesmo ponto (`&z=`). **Início** e recarregar voltam à abertura. Foco: Enter em "Entrar na casa" leva o foco à casa; Início devolve o foco ao botão. |
+| Trechos (`public/casa/js/corredor.js`) | O corredor vira 27 trechos de 800 px de profundidade. Cada trecho é guardado como **receita** (HTML) e montado/desmontado **de verdade** conforme a câmera, com histerese e cache limitado (tabela abaixo). Cliques delegados no `#mundo` (sem listeners por quadro). |
+| Laço da casa (`corredor.js`, `planta.js`, `config.js`) | ~30 atualizações/s; escreve no DOM só quando algo muda; **para** (sem `requestAnimationFrame`) com a aba oculta ou a casa pausada e volta por `Bau.retomar`. Ao ocultar, também pausa animações recém-criadas. |
+| Animações ambientes (`config.js`, `Bau.animacoes`) | As animações infinitas ficam pausadas e são avançadas pelo laço (~30 Hz), **só** nos trechos entre 600 px atrás e 2.400 px à frente da câmera. Animações finitas (aparições, portas) não são tocadas. Movimento reduzido continua desligando as animações do jardim. |
+| Jardim (`jardim.js`, `estilo.css`) | Os palcos do jardim saem do DOM quando a câmera está no corredor e voltam ao sair. Velas e moça da janela piscam por `fill-opacity` (propriedade `--chama`), sem virar camada: **203 → 64 camadas**. |
+| Marcas (`gore.js`) | Desenho interno das marcas com **4 variantes fixas** por forma e tamanhos arredondados (posições e rotações continuam aleatórias): as mesmas imagens são reaproveitadas entre visitas. |
+| Portas (`decor.js`) | Portas encontradas pelo `data-porta`, sem guardar referência a nós que podem ser desmontados. |
+
+### Parâmetros dos trechos (ajustáveis no topo de `public/casa/js/corredor.js`)
+
+| Constante | Valor | Efeito |
+| --- | --- | --- |
+| `TRECHO` | 800 px | profundidade de cada trecho (27 no corredor) |
+| `CARREGAR_ATRAS` / `CARREGAR_FRENTE` | 900 / 2.800 px | monta trechos que entram nesta faixa em volta da câmera |
+| `DESCARREGAR_ATRAS` / `DESCARREGAR_FRENTE` | 1.700 / 3.600 px | desmonta só fora desta faixa maior (histerese: ir e voltar não monta/desmonta repetidamente) |
+| `CACHE_TRECHOS` | 4 | trechos desmontados mantidos prontos (LRU); além disso voltam a ser só receita |
+| `ANIMAR_ATRAS` / `ANIMAR_FRENTE` | 600 / 2.400 px | faixa em que as animações ambientes andam |
+| `QUADRO_MS` | 1000/30 | ritmo do laço da casa |
+| névoa | planos a 1.800, 2.300 e 2.800 px | o último coincide com `CARREGAR_FRENTE`, escondendo o limite de carga |
+
+A checagem só roda quando a câmera anda ≥ 40 px (nunca reconstrói a cada quadro).
+Medido: 5 a 10 trechos montados no corredor, cache sempre ≤ 4; no portão, 0 trechos.
+
+### O que é suspenso ou descartado a cada troca de tela
+
+| Tela / evento | Casa | Laços e animações | Memória |
+| --- | --- | --- | --- |
+| `/` (tela inicial), recarregar | não existe | nenhum | só o site (94 nós) |
+| `/?album=1`, `/?lendas=1` | não existe | — | livro carregado sob demanda |
+| Entrar na casa | iframe criado | laço a ~30/s; animações só perto da câmera | trechos perto da câmera |
+| Andar no corredor | trechos entram/saem | animações fora da faixa param | ≤ ~10 trechos montados + 4 em cache |
+| Álbum ou conta aberta | **iframe removido** (DOM, áudio, timers) | nenhum | posição guardada para voltar |
+| Aba oculta | continua carregada | laços sem rAF, animações pausadas | — |
+| Início | **iframe removido** | nenhum | volta ao nível da tela inicial (ver limitação do GTT) |
+| Câmera (`/ra.html`) | outra página | — | câmera só liga nesta página e é liberada ao sair (`pagehide`) |
+
+## Antes × depois (desktop 1366×768, build servido)
+
+"Antes" = casa aberta direto em `/` (versão do início da etapa). GTT como acréscimo sobre a
+base sem navegador (antes: base 1.164 MB e GPU 6,7%; depois: base 450 MB e GPU 7,3%).
+Janela de 8 s após 3 s de aquecimento. Comando: `scripts/medir-consumo.mjs` (abaixo).
+
+| Cenário | GPU antes → depois | GTT antes → depois | PSS antes → depois | CPU antes → depois | Camadas | Nós DOM (casa) / animações infinitas |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tela inicial parada | 36,4% → **8,2%** (≈ base) | +1.263 → **+47 MB** | 500 → **255 MB** | 21,9% → **0,7%** | 208 → 0 | 6.957 / 124 → **sem casa** |
+| Jardim (Chapeuzinho e lobo) | 32,9% → **22,0%** | +1.251 → **+944 MB** | 498 → 455 MB | 19,8% → 13,3% | 208 → **64** | 6.957 / 124 → 1.705 / 76 |
+| Corredor parado | **99%** (saturada) → **34,8%** | +1.260 → **+870 MB** | 558 → 516 MB | 55,1% → **18,8%** | 360 → 287 | 7.013 / 73 → 2.194 / 57 |
+| Corredor em deslocamento | **99%** → **60%** | +1.350 → **+1.063 MB** | 562 → 560 MB | 80,2% → **27,5%** | 364 → 186 | 6.973 / 75 → 1.873 / 26 |
+| Álbum aberto | 7,5% → 7,3% | +735 → **+464 MB** | 547 → **417 MB** | 11,8% → 1,3% | — | casa carregada → **casa descarregada** |
+| Volta à casa (fechar o Álbum) | 92,5% → **52%** (inclui recriar a casa) | +669 → +677 MB | 573 → 514 MB | 57,4% → 16,1% | 380 → 161 | 7.047 / 79 → 1.691 / 22 |
+| Câmera/RA (câmera falsa) | 10% → 11% | +159 → +116 MB | 565 → 515 MB | 13,2% → 13,1% | 11 → 11 | — |
+| Retorno à tela inicial | 35,6% → **9%** | +1.254 → **+61 MB** | 577 → 491 MB | 20% → 0,7% | 208 → 0 | 7.014 / 127 → **sem casa** |
+
+fps da página: 60 em todos os cenários, antes e depois (o gargalo era GPU/energia, não
+quadros perdidos nesta máquina). Heap JS: 1–10 MB em todos os cenários.
+
+**Celular emulado (390×844, toque, CPU 4× mais lenta), depois:**
+
+| Cenário | GPU | GTT | PSS | CPU (thread principal) | fps |
+| --- | --- | --- | --- | --- | --- |
+| Tela inicial | 7,4% (≈ base 7,8%) | +44 MB | 254 MB | 1% | 60 |
+| Jardim | 10,6% | +535 MB | 425 MB | 40,2% | 60 |
+| Corredor parado | 21,6% | +769 MB | 487 MB | 58,9% | 60 |
+| Corredor em deslocamento | 26,9% | +822 MB | 519 MB | 84,8% | **51** |
+| Álbum | 8,3% | +529 MB | 414 MB | 3% | 60 |
+
+"Antes" nesta emulação com o mesmo método: **não medido**. Referência anterior (mesma tela e
+CPU 4×, manhã de 30/11, casa inteira montada): portão 39 fps, corredor 35 fps (p95 67 ms).
+
+### Experimentos medidos e **não adotados**
+
+| Tentativa | Resultado | Decisão |
+| --- | --- | --- |
+| `will-change: transform` nos filhos dos planos | mais camadas, GTT igual | descartado |
+| Textura do chão do jardim (2800×2400) reduzida a 2000×1714 em aparelhos "leves" | −20 MB de GTT, GPU igual (3 rodadas alternadas) | descartado: perda visual sem ganho |
+| Pausar também Chapeuzinho/lobo e demais animações do jardim | jardim 23% → 8% de GPU | não adotado: personagens e interações devem continuar |
+
+Repartição do jardim (mesma execução): normal 23%; animações CSS pausadas 13%; tudo pausado
+8%. O restante do GTT do jardim é estático (palco "longe" com ~1.200 nós e a textura do chão).
+
+### Repetição: 6 ciclos completos sem acúmulo
+
+Cada ciclo: Entrar na casa → corredor → 5 saltos (25, 55, 10, 40, 0) → Álbum → Fechar (volta
+no mesmo ponto) → Início. Leitura depois de cada ciclo, na tela inicial, após coleta de lixo
+forçada **pela ferramenta de medição** (a aplicação nunca força coleta):
+
+| Após o ciclo | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Nós DOM | 1.119 | 1.834 | 1.118 | 1.207 | 1.830 | 1.824 |
+| Listeners | 183 | 183 | 183 | 183 | 183 | 183 |
+| Heap JS (MB) | 3,5 | 3,7 | 3,9 | 3,9 | 4,0 | 4,0 |
+| Documentos (imagens SVG em cache) | 24 | 41 | 24 | 26 | 41 | 41 |
+
+Dentro da casa, ciclo 1 × ciclo 6: 8.340 × 8.315 nós; 329 × 331 listeners; 7/27 trechos e
+cache 4 em todos. Antes da correção das marcas, cada visita somava ~60 documentos.
+
+**Atenção para quem medir:** `page.waitForFunction(() => …Bau.algumObjeto)` no Playwright
+devolve um *handle* que mantém o iframe removido vivo (parecia um vazamento de ~12 mil nós
+por ciclo). Os testes e o script usam `!!` para devolver só verdadeiro/falso.
+
+**Limitação do GTT:** depois de sair da casa, o GTT do Chromium não volta à base enquanto o
+navegador estiver aberto (casa → Início: 515 → 1.660 → ~1.220 MB; até em `about:blank`
+fica em 1.183 MB; só volta a 457 MB ao fechar o navegador). É reserva do processo de GPU
+do navegador, não memória da página; a página não consegue liberá-la.
+
+## Medir no seu navegador (Firefox) e no celular
+
+1. `npm start` (ou o atalho) e abra <http://localhost:5175>. Anote se o notebook está **na
+   tomada ou na bateria** e o perfil de energia (`powerprofilesctl get`): no power-saver a CPU
+   cai para ~840 MHz e a casa fica bem mais lenta.
+2. Vá à tela que quer medir (inicial, jardim, corredor, Álbum). Abra o console
+   (F12 → Console), cole o conteúdo de **`scripts/medir-casa-console.js`** e aguarde 10 s:
+   ele mostra quadros/s do site e da casa, pior quadro, nós, trechos montados, animações e
+   se há iframe/áudio/canvas. Não altera nada.
+3. Memória e GPU, à parte: Firefox → `about:processes` (memória e CPU por processo; anote a
+   linha do `localhost:5175`) e `about:memory` → *Measure*; Chrome/Edge → Gerenciador de
+   tarefas do navegador (Shift+Esc). No Linux, a ocupação da GPU pode ser lida com
+   `cat /sys/class/drm/card*/device/gpu_busy_percent` (AMD) ou `intel_gpu_top`/`nvidia-smi`.
+4. Câmera no Firefox com a webcam do notebook: sem conta, INICIAR CÂMERA → permitir → o
+   vídeo aparece e nada é lido (no console, `typeof jsQR` deve dar `"undefined"`); fechar a aba
+   deve apagar a luz da webcam. Depois, com conta, o QR de teste mostra "QR de teste lido ✓" e o QR da sua conta (Meu QR do baú) em outra tela abre o ABRIR BAÚ.
+5. Celular Android: Chrome no aparelho + `chrome://inspect` no computador (depuração USB)
+   para colar o mesmo script; Firefox Android pela depuração remota do `about:debugging`.
+   iPhone: Safari → Desenvolver (Mac). Anote aparelho, aquecimento e bateria em
+   `docs/CHECKLIST-CELULAR.md`.
+
+Repetir as medições desta tabela (Linux, GPU AMD; em outra GPU as colunas de GPU saem como
+"não medido"):
+
+```bash
+npm start                                              # outro terminal; API ligada a banco de TESTES
+node scripts/medir-consumo.mjs http://localhost:5175 DEPOIS > medicao.jsonl
+TELA=390x844 MOVEL=1 CPU=4 node scripts/medir-consumo.mjs http://localhost:5175 CELULAR > celular.jsonl
+# BAU_MEDIR_CONTA=1 cria uma conta descartável para o cenário da câmera (só com banco de testes)
+```
+
+## Limitações
+
+- Medido em Chromium headless; **Firefox e Safari não medidos** (o script de console serve
+  para isso). Nenhum aparelho físico; a emulação não reproduz GPU, temperatura nem bateria
+  de celular.
+- A GPU é compartilhada com a área de trabalho em uso: diferenças de poucos pontos estão
+  dentro do ruído.
+- A casa continua sendo CSS 3D com milhares de nós: no corredor em movimento a GPU desta
+  APU ainda fica em ~60% (era 99%). Sem GPU (renderização por software) ela segue lenta.
+- Não há perfil automático que reduza efeitos por aparelho: o único candidato medido (textura
+  do chão) não trouxe ganho. Movimento reduzido do sistema desliga animações do jardim, o
+  balanço da câmera, o giroscópio e a inclinação das cartas.
+- A primeira entrada na casa baixa ~550 kB (servidor local sem compressão); voltar do Álbum
+  recria a casa (rápido pelo cache, mas não instantâneo).
+
+## Câmera (`/ra.html`): prévia pública, leitura e baú com conta (etapa 4, 30/11 noite)
+
+**Causa confirmada do bloqueio:** `startExperience()` em `public/ra.js` aguardava `/auth/me`
+e `/album/progress` antes de habilitar o botão. Sem sessão, o 401 caía no `catch` final, que
+deixava **INICIAR CÂMERA** desabilitado, escrevia "Não foi possível preparar a RA" e mantinha
+"CARREGANDO 60 REGISTROS…" para sempre. Além disso, `QRTrackerThree.start()` abria o vídeo
+**e** a leitura juntos, e `jsQR` + Three.js eram baixados antes de qualquer coisa.
+
+**Agora (três partes separadas):**
+
+| Parte | Arquivo | Quando existe |
+| --- | --- | --- |
+| Prévia de vídeo | `public/ra-camera.js` | após o toque em INICIAR CÂMERA e a permissão do navegador; para qualquer pessoa |
+| Sessão | `public/ra.js` (`/auth/me` em paralelo) | 200 = conta; 401 = visitante (normal); outro erro = API indisponível. Revalida ao voltar o foco/aba (no máximo a cada 4 s; sem polling) |
+| Leitor de QR + baú + sorteio | `public/ra-leitor.js` (importado sob demanda) | só com sessão confirmada; lê o QR só com a câmera ativa e a aba visível |
+
+| Estado | Vídeo | Ler QR | Abrir baú / carta |
+| --- | --- | --- | --- |
+| Visitante (401) | sim, após o toque e a permissão | não (jsQR, Three.js e baú nem são baixados) | não; convite "Entrar para ler o QR" (`/?conta=1&retorno=ritual`) |
+| Conta válida | sim | sim | só no toque em ABRIR BAÚ, validado pelo servidor (`POST /api/draws`) |
+| Sessão encerrada/expirada | continua | leitor destruído (cena, listeners, timers) | bloqueado até novo login |
+| API indisponível | continua | desligado; mensagem "servidor indisponível" + VERIFICAR A CONTA DE NOVO | indisponível |
+
+Detalhes: `getUserMedia` sem áudio, câmera traseira preferida (`ideal`) e, se a restrição for
+impossível, qualquer câmera; um único pedido em andamento; estados distintos para permissão
+negada, câmera ausente, ocupada, restrição incompatível e contexto inseguro; "Aguardando você
+permitir…" enquanto o navegador pergunta. Ao sair (`pagehide`): trilhas paradas, vídeo
+desligado, leitor destruído; um stream concedido **depois** da saída é parado na hora.
+Respostas atrasadas (sorteio, progresso, baú) de um leitor já destruído são ignoradas; a chave
+da abertura pendente é por conta. O servidor continua recusando sorteio sem sessão (401).
+
+Diagnóstico para testes e suporte: `<html data-sessao data-camera data-leitura data-erro-camera>`.
+
+## RA: custo de leitura e renderização
+
+> Medições desta seção e da seguinte (baú): **29/11/2026**; o rastreador e o modelo só mudaram na separação vídeo/leitura (a leitura e o desenho são os mesmos). Revalidação funcional no build (etapa 4): QR 02 reconhecido em ~340–440 ms com câmera simulada, um toque = um sorteio gravado, repetição após queda de rede com a mesma chave = uma carta.
+
+| Item | Antes | Agora |
+| --- | --- | --- |
+| Three.js servido | `three.module.js` 1,27 MB (256 kB gzip) | `three.module.min.js` 0,67 MB (166 kB gzip), mesma versão 0.160 |
+| Baú | geométrico (primitivas) | `bau.glb` 358 kB (59 kB gzip) + GLTFLoader 140 kB (30 kB gzip), baixados só na RA |
+| Renderização | todo quadro (≈60 fps) | só quando há pose nova do QR, animação ou mudança de visibilidade |
+| Leitura do QR | a cada 100 ms | 100 ms; sobe para 150/200 ms se a leitura custar >45/>70 ms (média móvel) |
+| Pixel ratio / antialias | até 1,5 / ligado | até 1,5 / ligado; **1 / desligado** com `deviceMemory ≤ 2` ou `hardwareConcurrency ≤ 4` |
+
+Transferência típica com gzip: antes ≈ 256 + 57 (jsQR) kB; agora ≈ 166 + 57 + 30 + 59 kB.
+Ou seja, o GLB e o carregador cabem na economia obtida com o build minificado.
+
+**Por que a resolução de análise do QR não foi reduzida.** O rastreador analisa o vídeo com
+o lado maior reduzido a 720 px. Medição com jsQR 1.4.0 em quadros sintéticos com o QR 02
+real (desfoque leve), 30 leituras por caso:
+
+| QR na imagem 1280 px | 720×405 (atual) | 560×315 |
+| --- | --- | --- |
+| 360 px (perto) | 10,9 ms · 30/30 | 5,3 ms · 30/30 |
+| 150 px | 7,9 ms · 30/30 | 5,1 ms · **0/30** |
+| 120 px | 8,7 ms · 30/30 | 4,8 ms · **0/30** |
+| 90 px (longe) | 7,4 ms · 0/30 | 4,4 ms · 0/30 |
+
+Reduzir para 560 px cortaria o custo pela metade, mas perderia o QR a distâncias médias.
+Por isso a qualidade foi mantida e apenas a **frequência** se adapta em aparelhos lentos.
+
+Outras proteções: câmera e listeners liberados ao sair (`pagehide`), vídeo pausado com a aba
+oculta, mensagens para câmera negada/ausente/ocupada, WebGL indisponível (aviso com link para
+o Álbum; a prévia do vídeo continua) e perda de contexto. Com movimento reduzido, a abertura do baú é 3× mais curta.
+
+## Baú (`bau.blend` → `public/modelos/bau.glb`)
+
+As ferramentas MCP de Blender **não estavam disponíveis** nesta sessão. A análise e a
+exportação foram feitas com o **Blender 5.3.0 local em modo background** (CLI), sobre uma
+cópia; o original não foi alterado (SHA-256 `8e507ccc…4cbe` antes e depois). O arquivo está
+versionado em `assets/modelos/bau.blend` e a exportação é reproduzível:
+
+```bash
+blender -b assets/modelos/bau.blend --python scripts/exportar-bau-glb.py -- public/modelos/bau.glb
+```
+
+Inspeção confirmada: vazio `BauDasLendas` com `Base` (2.308 vértices, 4.144 triângulos) e
+`Tampa` (1.484 v, 2.428 tri); 7 slots de material por malha, todos usados; materiais
+Principled sem texturas nem UV (conversão direta para glTF PBR); `Azul MCP` e `Vermelho MCP`
+sem uso (não exportados); câmera e luz fora do grupo (não exportadas); escala 1 (largura
+1,57 m), pivô da tampa na borda traseira superior (0; 0,463; 0,775); ações `Idle` (constante,
+descartada pelo exportador), `OpenChest` e `CloseChest` (rotação X da tampa 0 → −105°,
+49 quadros a 24 fps, uma o inverso da outra).
+
+| Comparação | Resultado |
+| --- | --- |
+| GLB sem compressão | 358 kB (59 kB gzip); 12.812 vértices após separar normais/materiais; 14 primitivas (draw calls) |
+| GLB com Draco (nível 6) | 50 kB, mas exige decodificador Draco (JS+WASM) maior que a economia — **não adotado** |
+| Decimação | não aplicada: 6,6 mil triângulos é custo baixo; não há medição que justifique perda de forma |
+| Reduzir materiais | não aplicado: 14 draw calls é pouco, e unir madeiras/bronzes mudaria a aparência |
+| Carregamento no GLTFLoader 0.160 | ok em Node e no Chromium; base e tampa separadas; tampa abre para trás e para cima |
+| Adaptação de material | sem mapa de ambiente (caro em aparelhos antigos), metais a 0,68–0,72 ficariam quase pretos; no carregamento a metalicidade é limitada a 0,35 |
+
+Na RA, o modelo é escalado para a largura do baú geométrico (0,8) e a abertura usa o clipe
+`OpenChest` comprimido em 850 ms (mesmo tempo da animação anterior). Se o GLB ou o
+carregador falharem, o baú geométrico continua sendo usado (`<html data-bau="geometrico">`).
+Capturas da câmera simulada: `tests/artifacts/ra/` (geradas pelo teste).
+
+## O que foi testado (30/11/2026, noite, etapa 4, contra o build)
+
+Detalhes e comandos: [CORRECOES-E-VALIDACAO-LOCAL.md](CORRECOES-E-VALIDACAO-LOCAL.md).
+
+- **Automatizado:** 35 testes Node (2 novos casos da RA: 401 no sorteio e resposta atrasada
+  após sair); build; backend 39 testes em PostgreSQL 18 descartável (2 ignorados) e 17 em SQLite.
+- **Navegador (Chromium headless com GPU real; câmera e sensores simulados):** as 9 suítes
+  passam. `navegacao` (15 verificações: entrada com as duas velas e sem iframe/canvas/áudio,
+  8 tamanhos incluindo 320×568 e 3 em paisagem, movimento reduzido sem chamas animadas, ciclo
+  de vida da casa) e `ra` (12 verificações: visitante, API fora do ar, login com retorno,
+  repetição idempotente, logout, troca de conta, sessão expirada, sorteio anônimo 401,
+  permissão negada, câmera ausente/ocupada/incompatível, toques repetidos, saída da página,
+  WebGL indisponível e câmera falsa `.y4m` do Chromium), além de `inclinacao`, `interface`,
+  `world-integration`, `cards-official`, `assets`, `integration` e `visual`.
+- **Webcam física, Firefox e celular físico:** não testados. A câmera foi simulada (stream de
+  canvas com os QR do site e o dispositivo falso do Chromium). Desde a mudança para QR por conta, ver [QR-POR-CONTA.md](QR-POR-CONTA.md).
+
+## Requisitos mínimos para a RA
+
+HTTPS (ou `localhost`), navegador com `getUserMedia`, câmera traseira, WebGL 1, ES modules
+com *import maps* (Chrome/Edge 89+, Firefox 108+, Safari 16.4+) e JavaScript habilitado.
+Leitura das lendas, cadastro e coleção funcionam sem câmera e sem WebGL nos mesmos
+navegadores. Não há garantia para todos os aparelhos.
+
+## Roteiro manual curto (celular)
+
+1. Abrir o site por HTTPS: aparece a tela inicial (título e **Entrar na casa**); Início · Álbum · Câmera e Inscrever-se legíveis, sem rolagem lateral, em retrato e paisagem.
+2. Tocar **Entrar na casa**; deslizar pelo jardim até o corredor; anotar se a imagem trava, se o aparelho esquenta e a bateria. Tocar "VER NO ÁLBUM" e fechar o livro (a casa volta no mesmo ponto). Colar `scripts/medir-casa-console.js` pela depuração remota, se possível.
+3. Inscrever-se, recarregar e conferir o nome no cabeçalho; Álbum mostra 0/60 e a capa legível.
+4. Câmera **sem conta** → INICIAR CÂMERA → negar a permissão uma vez (mensagem e TENTAR NOVAMENTE) → permitir: o vídeo aparece, o QR não é lido e há "Entrar para ler o QR". Entrar (volta à câmera) → apontar para o QR 02 impresso; medir o tempo até "ABRIR BAÚ".
+5. Tocar "ABRIR BAÚ" duas vezes rápido → uma única carta; girar a carta.
+6. "Ativar movimento" → aceitar (iPhone) → inclinar → "Desativar movimento".
+7. Álbum → a carta aparece; ler o relato. Com movimento reduzido ligado no sistema, repetir o passo 6 (deve recusar).
+8. Anotar aparelho, sistema, navegador e problemas em `docs/CHECKLIST-CELULAR.md`.
+
+## Como repetir os testes
+
+Ver [CORRECOES-E-VALIDACAO-LOCAL.md](CORRECOES-E-VALIDACAO-LOCAL.md#como-repetir-os-testes).

@@ -210,7 +210,7 @@ Bau.jardim = (function () {
       const dentro = o.arco
         ? [[x + m, y + h - m], [x + m, y + w / 2]].concat(arcoPts(x + w / 2, y + w / 2, w / 2 - m, w / 2 - m, Math.PI, Math.PI * 2, 10), [[x + w - m, y + h - m]])
         : [[x + m, y + m], [x + w - m, y + m], [x + w - m, y + h - m], [x + m, y + h - m]];
-      c.extra += `<path class="j-vela" style="animation-delay:${r(-6, 0).toFixed(1)}s" d="M${dentro.map((p) => q(p[0]) + ' ' + q(p[1])).join('L')}Z" fill="${LUZ}" fill-opacity="${o.acesa}"/>`;
+      c.extra += `<path class="j-vela" style="animation-delay:${r(-6, 0).toFixed(1)}s;--a:${o.acesa}" d="M${dentro.map((p) => q(p[0]) + ' ' + q(p[1])).join('L')}Z" fill="${LUZ}" fill-opacity="${o.acesa}"/>`;
     }
     c.poli(caixa, true, 2.5);
     // moldura dupla, parapeito e cruz
@@ -256,7 +256,7 @@ Bau.jardim = (function () {
     }
     // janela redonda do sótão (olho da casa)
     te.encher(arcoPts(1800, 1080, 140, 140, 0, Math.PI * 2, 24));
-    te.extra += `<circle class="j-vela2" cx="1800" cy="1080" r="118" fill="${LUZ}" fill-opacity=".8"/>`;
+    te.extra += `<circle class="j-vela2" style="--a:.8" cx="1800" cy="1080" r="118" fill="${LUZ}" fill-opacity=".8"/>`;
     te.poli(arcoPts(1800, 1080, 140, 140, 0, Math.PI * 2, 18), true, 2).poli(arcoPts(1800, 1080, 160, 160, 0, Math.PI * 2, 18), true, 3);
     te.extra += `<path d="M1800 962 V1198 M1682 1080 H1918" stroke="${BREU}" stroke-width="12"/>`;
 
@@ -304,7 +304,7 @@ Bau.jardim = (function () {
     janela(ja, 2840, 1600, 220, 380, { acesa: 0.75 });
     // a Loira na janela do meio (silhueta que aparece e some)
     ja.extra += `<g class="j-loira"><path d="M1800 1700 C1760 1700 1748 1740 1752 1780 C1740 1830 1730 1900 1722 1965 L1878 1965 C1870 1900 1860 1830 1848 1780 C1852 1740 1840 1700 1800 1700Z" fill="${BREU}"/>` +
-      `<path d="M1760 1760 C1752 1830 1740 1900 1734 1960 M1840 1760 C1848 1830 1860 1900 1866 1960" stroke="${LUZ}" stroke-width="3" stroke-opacity=".5" fill="none"/></g>`;
+      `<path d="M1760 1760 C1752 1830 1740 1900 1734 1960 M1840 1760 C1848 1830 1860 1900 1866 1960" stroke="${LUZ}" stroke-width="3" stroke-opacity=".5" style="--s:.5" fill="none"/></g>`;
 
     // moldura da porta (o buraco da porta é um recorte de verdade)
     const portaArco = arcoPts(1800, 2740, 290, 290, Math.PI, Math.PI * 2, 14);
@@ -367,7 +367,7 @@ Bau.jardim = (function () {
     for (let x = 40; x < 1180; x += 60) tv.poli(arcoPts(x + 30, 360, 30, 22, 0, Math.PI, 5), false, 1, 'fina'); // rendinha
     [180, 1020].forEach(function (x) { // lampiões pendurados
       tv.linha(x, 360, x, 470, 1).poli([[x - 32, 470], [x + 32, 470], [x + 26, 580], [x - 26, 580]], true, 1.5).linha(x - 40, 470, x + 40, 470, 1);
-      tv.extra += `<g class="j-vela" style="animation-delay:-${x / 400}s"><circle cx="${x}" cy="525" r="90" fill="${LUZ}" fill-opacity=".1"/><path d="M${x - 22} 480 H${x + 22} L${x + 18} 572 H${x - 18}Z" fill="${LUZ}" fill-opacity=".9"/></g>`;
+      tv.extra += `<g class="j-vela" style="animation-delay:-${x / 400}s"><circle style="--a:.1" cx="${x}" cy="525" r="90" fill="${LUZ}" fill-opacity=".1"/><path style="--a:.9" d="M${x - 22} 480 H${x + 22} L${x + 18} 572 H${x - 18}Z" fill="${LUZ}" fill-opacity=".9"/></g>`;
     });
     el.telhado = cartaz(720, pv, 1200, 640, tv.svg(5), { base: 80, classe: 'j-varanda' });
   }
@@ -406,7 +406,7 @@ Bau.jardim = (function () {
     const c = new Camada();
     c.linha(60, 900, 60, 140, 2).linha(50, 900, 50, 150, 1).linha(20, 900, 100, 900, 1);
     c.linha(60, 160, 110, 120, 1).poli([[28, 60], [92, 60], [84, 150], [36, 150]], true, 1.5).poli([[20, 60], [60, 22], [100, 60]], true, 1.5);
-    c.extra += `<g class="j-vela"><path d="M38 66 H82 L76 144 H44Z" fill="${LUZ}" fill-opacity=".9"/></g>`;
+    c.extra += `<g class="j-vela"><path style="--a:.9" d="M38 66 H82 L76 144 H44Z" fill="${LUZ}" fill-opacity=".9"/></g>`;
     return c.svg(5);
   }
 
@@ -525,7 +525,14 @@ Bau.jardim = (function () {
     const fora = e.camZ < FACHADA - 30;
     if (fora !== el.fora) {
       el.fora = fora;
-      Object.keys(P).forEach(function (k) { P[k].style.display = fora ? '' : 'none'; });
+      // Dentro da casa o jardim (Chapeuzinho, lobo, fachada…) sai do documento de verdade:
+      // sem layout, pintura nem camadas. Volta inteiro, igual, quando a câmera sai de novo.
+      const cena = el.mundo.parentNode;
+      Object.keys(P).forEach(function (k) {
+        if (fora && !P[k].isConnected) { if (k === 'chao') cena.insertBefore(P[k], el.mundo); else cena.appendChild(P[k]); }
+        else if (!fora && P[k].isConnected) P[k].remove();
+      });
+      Bau.animacoes?.revisar();
     }
     // o corredor só é desenhado quando você chega perto da porta (mais leve)
     const verCorredor = e.camZ > -2600;

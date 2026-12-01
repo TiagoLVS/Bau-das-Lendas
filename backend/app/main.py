@@ -48,7 +48,7 @@ def create_app():
     app.include_router(game.router)
     app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_credentials=True,
                        allow_methods=['GET', 'POST'],
-                       allow_headers=['Content-Type', 'Idempotency-Key', 'X-Bau-Request'])
+                       allow_headers=['Content-Type', 'Idempotency-Key', 'X-Bau-Request', 'X-Bau-Qr'])
     return app
 
 

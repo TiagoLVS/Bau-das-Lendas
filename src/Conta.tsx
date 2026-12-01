@@ -1,17 +1,33 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { api, notifyAuth, type User } from './api'
+import { useState, type FormEvent } from 'react'
+import { api, type User } from './api'
+import { CAMINHO_RA } from './urls'
 
-export default function Conta({ aoExplorar, aoAbrirAlbum }: { aoExplorar: () => void; aoAbrirAlbum: () => void }) {
-  const [user, setUser] = useState<User | null>(null)
-  const [register, setRegister] = useState(false)
-  const [busy, setBusy] = useState(true)
+export type ModoConta = 'entrar' | 'inscrever'
+
+type Props = {
+  user: User | null
+  carregando: boolean
+  erroSessao: string
+  modo: ModoConta
+  aoTrocarModo: (modo: ModoConta) => void
+  aoAutenticar: (user: User) => void
+  aoSair: () => Promise<string | null>
+  aoAbrirColecao: () => void
+  aoAbrirQr: () => void
+}
+
+// Para onde voltar depois do login (links da RA, das cartas e da coleção).
+function destinoRetorno() {
+  const retorno = new URLSearchParams(window.location.search).get('retorno')
+  return retorno === 'ritual' || retorno === 'cartas' || retorno === 'album' ? retorno : null
+}
+
+export default function Conta({ user, carregando, erroSessao, modo, aoTrocarModo, aoAutenticar, aoSair,
+  aoAbrirColecao, aoAbrirQr }: Props) {
+  const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
-
-  useEffect(() => {
-    api<User>('/auth/me').then(setUser).catch(error => {
-      if (error.status !== 401) setMessage(error.message)
-    }).finally(() => setBusy(false))
-  }, [])
+  const register = modo === 'inscrever'
+  const retorno = destinoRetorno()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -20,41 +36,40 @@ export default function Conta({ aoExplorar, aoAbrirAlbum }: { aoExplorar: () => 
       ...(register ? { username: data.get('username') } : {}) }
     setBusy(true); setMessage('')
     try {
-      setUser(await api<User>(`/auth/${register ? 'register' : 'login'}`, {
+      const autenticado = await api<User>(`/auth/${register ? 'register' : 'login'}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-      }))
-      notifyAuth()
-      const retorno = new URLSearchParams(window.location.search).get('retorno')
-      if (retorno === 'ritual') window.location.assign('/ra.html')
+      })
+      aoAutenticar(autenticado)
+      if (retorno === 'ritual') window.location.assign(CAMINHO_RA)
       else if (retorno === 'cartas') window.location.assign('/casa/cartas.html')
-      else if (retorno === 'album') aoAbrirAlbum()
+      else if (retorno === 'album') aoAbrirColecao()
     } catch (error) { setMessage((error as Error).message) }
     finally { setBusy(false) }
   }
 
   async function logout() {
     setBusy(true); setMessage('')
-    try {
-      await api('/auth/logout', { method: 'POST' })
-      setUser(null); notifyAuth()
-    } catch (error) { setMessage((error as Error).message) }
-    finally { setBusy(false) }
+    setMessage((await aoSair()) ?? '')
+    setBusy(false)
   }
+
+  if (carregando) return <div className="conta-texto"><p role="status">Consultando sua sessão…</p></div>
 
   return <div className="conta-texto">
     {user ? <>
       <p>Bem-vindo, {user.username}. Sua coleção está salva na sua conta.</p>
-      <p><button type="button" className="botao-ritual" onClick={aoExplorar}>Explorar as lendas →</button></p>
-      <p><button type="button" className="botao-discreto" onClick={aoAbrirAlbum}>Abrir meu grimório</button></p>
-      <p><a className="botao-discreto" href="/ra.html">Invocar o baú em RA →</a></p>
-      <p><a className="botao-discreto" href="/casa/cartas.html">Ver cartas ilustradas →</a></p>
+      <p><button type="button" className="botao-ritual" onClick={aoAbrirColecao}>Abrir minha coleção →</button></p>
+      <p><button type="button" className="botao-discreto" onClick={aoAbrirQr}>Meu QR do baú →</button></p>
+      <p><a className="botao-discreto" href={CAMINHO_RA}>Abrir a câmera e o baú →</a></p>
       <button type="button" className="botao-discreto" disabled={busy} onClick={logout}>Sair da conta</button>
-    </> : <form onSubmit={submit}>
-      {register && <p><label>Nome<br /><input name="username" autoComplete="nickname" minLength={2} maxLength={80} required /></label></p>}
-      <p><label>E-mail<br /><input name="email" type="email" autoComplete="email" maxLength={254} required /></label></p>
+    </> : <form onSubmit={submit} key={modo}>
+      {retorno === 'ritual' && <p className="conta-retorno">Entre ou inscreva-se para abrir o baú. Depois, você volta para a câmera.</p>}
+      {erroSessao && <p className="conta-retorno" role="status">{erroSessao}</p>}
+      {register && <p><label>Nome<br /><input name="username" autoComplete="nickname" minLength={2} maxLength={80} required autoFocus /></label></p>}
+      <p><label>E-mail<br /><input name="email" type="email" autoComplete="email" maxLength={254} required autoFocus={!register} /></label></p>
       <p><label>Senha (10 a 128 caracteres)<br /><input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} minLength={10} maxLength={128} required /></label></p>
       <button className="botao-ritual" disabled={busy}>{busy ? 'Aguarde…' : register ? 'Criar conta' : 'Entrar'}</button>
-      <p><button type="button" className="botao-discreto" disabled={busy} onClick={() => { setRegister(!register); setMessage('') }}>
+      <p><button type="button" className="botao-discreto" disabled={busy} onClick={() => { aoTrocarModo(register ? 'entrar' : 'inscrever'); setMessage('') }}>
         {register ? 'Já tenho conta' : 'Criar uma conta'}
       </button></p>
     </form>}

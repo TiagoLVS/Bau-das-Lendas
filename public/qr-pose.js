@@ -46,7 +46,16 @@ export function estimateQrPose(corners, width, height, fov = 60) {
           c[0],-c[1],-c[2],0, t[0],-t[1],-t[2],1];
 }
 
-export function isRitualQr(value, origin) {
-  try { return new URL(value).href === new URL('/ra.html', origin).href; }
-  catch { return false; }
+// QR do baú: `<origem>/ra.html#bau=<código da conta>` (um por conta, gerado pelo servidor) ou o
+// QR de teste `<origem>/ra.html#teste-leitura`. Os antigos QR fixos (site e /ra.html sem código)
+// não são mais aceitos. Devolve { tipo: 'conta', codigo } | { tipo: 'teste' } | null.
+export const QR_TESTE = 'teste-leitura';
+export function lerQrDoBau(value, origin) {
+  let url;
+  try { url = new URL(value); } catch { return null; }
+  if (url.origin !== new URL(origin).origin || url.pathname !== '/ra.html' || url.search) return null;
+  const hash = url.hash.replace(/^#/, '');
+  if (hash === QR_TESTE) return { tipo: 'teste' };
+  const conta = /^bau=([A-Za-z0-9_-]{16,64})$/.exec(hash);
+  return conta ? { tipo: 'conta', codigo: conta[1] } : null;
 }

@@ -1,3 +1,5 @@
+> **Registro histórico.** Comandos, Docker, portas fixas, conta de demonstração e resultados abaixo descrevem etapas anteriores e não são instruções atuais. Uso local atual: [README](../README.md) e [CORRECOES-E-VALIDACAO-LOCAL.md](CORRECOES-E-VALIDACAO-LOCAL.md).
+
 # Auditoria técnica — Baú das Lendas
 
 > Atualização de 05/11/2026: veja [Cartas ilustradas e conta de demonstração](CARTAS-INTEGRADAS.md). Abaixo permanece o registro histórico da auditoria anterior.

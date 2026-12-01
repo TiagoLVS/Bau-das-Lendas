@@ -4,19 +4,19 @@
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from 'react'
 
-import World3D, { type FaseMundo } from './experience/World3D'
-import { lendas } from './data/lendas'
-import Portais, { URL_RA } from './Portais'
-import Conta from './Conta'
-import LegendImage from './LegendImage'
+import Conta, { type ModoConta } from './Conta'
+import { api, notifyAuth, type User } from './api'
+import { CAMINHO_RA } from './urls'
 
+// O livro e os marcadores só carregam quando forem abertos.
 const Album = lazy(() => import('./Album'))
+const Portais = lazy(() => import('./Portais'))
 
 const Laboratorio =
   import.meta.env.DEV &&
@@ -24,12 +24,11 @@ const Laboratorio =
     ? lazy(() => import('./experience/hauntings/HauntingPanel'))
     : null
 
-type Painel = 'lendas' | 'portais' | 'conta' | null
-type Cena = 'entrada' | 'cruzando' | 'travessia'
+type Painel = 'album' | 'portais' | 'conta' | null
 
-const numero = (valor: number) => String(valor).padStart(2, '0')
-
-const CHAVE_MOVIMENTO = 'bau-das-lendas-movimento-reduzido'
+// Preferência salva pelo antigo botão de ondas (modo econômico). O botão foi removido e
+// esse estado herdado não pode mais esconder a casa nem desligar efeitos: é descartado.
+const CHAVE_LEGADA_MOVIMENTO = 'bau-das-lendas-movimento-reduzido'
 
 class Contencao extends Component<
   { children: ReactNode; aoFalhar: () => void },
@@ -50,289 +49,253 @@ class Contencao extends Component<
   }
 }
 
-function movimentoInicial() {
-  try {
-    const salvo = localStorage.getItem(CHAVE_MOVIMENTO)
-
-    if (salvo !== null) {
-      return salvo === 'true'
-    }
-  } catch {
-    // Armazenamento indisponível.
-  }
-
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+// Entrada leve: o corredor e o portal da cena 3D original da main (World3D), renderizados uma
+// vez em imagem (public/entrada/), e dois castiçais com velas nas laterais em CSS/SVG.
+// Nada de WebGL, iframe, áudio ou laço da casa nesta tela.
+function Castical({ lado }: { lado: 'esquerda' | 'direita' }) {
+  return (
+    <div className={`castical castical-${lado}`}>
+      <span className="castical-halo" />
+      <span className="vela-chama" />
+      <svg viewBox="0 0 60 160" className="castical-peca" focusable="false">
+        <defs>
+          <linearGradient id={`cera-${lado}`} x1="0" x2="1">
+            <stop offset="0" stopColor="#7d6f5c" /><stop offset=".45" stopColor="#e9dcc0" /><stop offset="1" stopColor="#5e5244" />
+          </linearGradient>
+          <linearGradient id={`bronze-${lado}`} x1="0" x2="1">
+            <stop offset="0" stopColor="#2c2016" /><stop offset=".5" stopColor="#8a6a3f" /><stop offset="1" stopColor="#24190f" />
+          </linearGradient>
+        </defs>
+        <path d="M30 18 v-5" stroke="#1d1712" strokeWidth="1.4" />
+        <path d="M23 20 Q30 16 37 20 V70 H23 Z" fill={`url(#cera-${lado})`} />
+        <path d="M35 21 q2 9 0 14 q-2 3 -1 7" stroke="#f2e7cf" strokeWidth="2" fill="none" opacity=".7" />
+        <ellipse cx="30" cy="72" rx="17" ry="4.5" fill={`url(#bronze-${lado})`} />
+        <path d="M27 75 h6 l2 48 h-10 z" fill={`url(#bronze-${lado})`} />
+        <ellipse cx="30" cy="98" rx="6" ry="3" fill={`url(#bronze-${lado})`} />
+        <path d="M14 152 Q30 126 46 152 Z" fill={`url(#bronze-${lado})`} />
+        <ellipse cx="30" cy="152" rx="17" ry="4" fill="#1a130d" />
+      </svg>
+    </div>
+  )
 }
 
-export default function App() {
-  const [cena, setCena] = useState<Cena>('entrada')
-  const [indice, setIndice] = useState(0)
-  const [dossieAberto, setDossieAberto] = useState(false)
-
-  const [painel, setPainel] = useState<Painel>(() => {
-    const query = new URLSearchParams(window.location.search)
-
-    return query.has('conta')
-      ? 'conta'
-      : query.has('portais')
-        ? 'portais'
-        : query.has('lendas')
-          ? 'lendas'
-          : null
-  })
-
-  const [grimorio, setGrimorio] = useState(
-    () => new URLSearchParams(window.location.search).has('album'),
+function EntradaComVelas() {
+  return (
+    <div className="entrada-cena" aria-hidden="true">
+      <div className="entrada-quadro">
+        <Castical lado="esquerda" />
+        <Castical lado="direita" />
+      </div>
+    </div>
   )
+}
 
-  const [menuAberto, setMenuAberto] = useState(false)
-  const [reduzir, setReduzir] = useState(movimentoInicial)
-  const [buscaLendas, setBuscaLendas] = useState('')
+function estadoInicial(): { painel: Painel; modo: ModoConta; carta: string | null } {
+  const query = new URLSearchParams(window.location.search)
+  const modo: ModoConta = query.get('modo') === 'inscrever' ? 'inscrever' : 'entrar'
+  const carta = query.get('carta')
+  if (query.has('conta')) return { painel: 'conta', modo, carta }
+  // ?lendas era o dossiê independente, removido: o destino compatível é o próprio livro.
+  if (query.has('album') || query.has('lendas')) return { painel: 'album', modo, carta }
+  // QR do baú (um por conta + QR de teste); ?portais é o endereço antigo da mesma área.
+  if (query.has('qr') || query.has('portais')) return { painel: 'portais', modo, carta }
+  return { painel: null, modo, carta }
+}
 
-  const toqueInicial = useRef<number | null>(null)
-  const toqueAnterior = useRef<number | null>(null)
-  const deslocamentoRef = useRef(0)
-  const indiceRef = useRef(0)
+function useSessao() {
+  const [estado, setEstado] = useState<{ user: User | null; carregando: boolean; erro: string }>(
+    { user: null, carregando: true, erro: '' })
 
-  const [deslocamento, setDeslocamento] = useState(0)
-
-  const temporizador = useRef<number>(0)
-  const menuRef = useRef<HTMLButtonElement>(null)
-
-  const lenda = lendas[indice]
-
-  const demonstracao =
-    new URLSearchParams(window.location.search).get('demonstracao') === '1' &&
-    new URLSearchParams(window.location.search).get('apresentacao') === '1'
-
-  const travessia = cena === 'travessia'
-
-  const sobreposto =
-    dossieAberto || painel !== null || grimorio || menuAberto
-
-  useEffect(() => {
-    document.documentElement.dataset.reduzir = String(reduzir)
-
+  const carregar = useCallback(async () => {
     try {
-      localStorage.setItem(CHAVE_MOVIMENTO, String(reduzir))
-    } catch {
-      // Armazenamento indisponível.
+      const user = await api<User>('/auth/me')
+      setEstado({ user, carregando: false, erro: '' })
+    } catch (error) {
+      const status = (error as { status?: number }).status
+      setEstado({ user: null, carregando: false, erro: status === 401 ? '' : (error as Error).message })
     }
-  }, [reduzir])
+  }, [])
 
   useEffect(() => {
-    return () => window.clearTimeout(temporizador.current)
+    void carregar()
+    const aoMudar = () => void carregar()
+    const aoVoltar = (evento: PageTransitionEvent) => { if (evento.persisted) void carregar() }
+    window.addEventListener('bau-auth-change', aoMudar)
+    window.addEventListener('pageshow', aoVoltar)
+    return () => {
+      window.removeEventListener('bau-auth-change', aoMudar)
+      window.removeEventListener('pageshow', aoVoltar)
+    }
+  }, [carregar])
+
+  const definir = useCallback((user: User | null) => setEstado({ user, carregando: false, erro: '' }), [])
+  return { ...estado, definir }
+}
+
+// Endereço da casa da main (public/casa/), em modo embutido: o cabeçalho é o deste app.
+// z: posição da câmera virtual a retomar (estado leve guardado ao abrir o Álbum/conta).
+function enderecoCasa(z: number | null) {
+  const query = new URLSearchParams(window.location.search)
+  const destino = new URLSearchParams({ embutido: '1' })
+  const brilho = query.get('brilho') // modo projetor da casa
+  if (brilho) destino.set('brilho', brilho)
+  if (z !== null) destino.set('z', String(z))
+  return `/casa/index.html?${destino}`
+}
+
+type EstadoCasa = 'carregando' | 'pronta' | 'erro'
+const LIMITE_CARGA_MS = 25000
+
+export default function App() {
+  const inicial = useRef(estadoInicial()).current
+  const [painel, setPainel] = useState<Painel>(inicial.painel)
+  const [modoConta, setModoConta] = useState<ModoConta>(inicial.modo)
+  const [cartaAlbum, setCartaAlbum] = useState<string | null>(inicial.carta)
+  const [aviso, setAviso] = useState('')
+  const sessao = useSessao()
+
+  const menuRef = useRef<HTMLElement>(null)
+  const siteRef = useRef<HTMLElement>(null)
+  const casaRef = useRef<HTMLIFrameElement>(null)
+  const entrarRef = useRef<HTMLButtonElement>(null)
+  const retornoFoco = useRef<HTMLElement | null>(null)
+  // A casa só existe depois de "Entrar na casa". Com um painel aberto ela é descarregada
+  // (iframe removido) e volta, ao fechar, na mesma posição da câmera (zCasa).
+  const [casaAberta, setCasaAberta] = useState(false)
+  const [estadoCasa, setEstadoCasa] = useState<EstadoCasa>('carregando')
+  const [tentativaCasa, setTentativaCasa] = useState(0)
+  const zCasa = useRef<number | null>(null)
+  const casaMontada = casaAberta && painel === null
+
+  useEffect(() => {
+    try { localStorage.removeItem(CHAVE_LEGADA_MOVIMENTO) } catch { /* armazenamento indisponível */ }
+    delete document.documentElement.dataset.reduzir
   }, [])
 
-  const definirDeslocamento = useCallback((valor: number) => {
-    const proximo = Math.max(
-      0,
-      Math.min(lendas.length - 1, valor),
-    )
-
-    deslocamentoRef.current = proximo
-    indiceRef.current = Math.round(proximo)
-
-    setDeslocamento(proximo)
-    setIndice(indiceRef.current)
+  // Painéis e livro começam abaixo do cabeçalho, que continua sempre utilizável.
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    const site = siteRef.current
+    if (!menu || !site) return
+    const medir = () => site.style.setProperty('--altura-menu', `${Math.ceil(menu.getBoundingClientRect().height)}px`)
+    medir()
+    const observador = new ResizeObserver(medir)
+    observador.observe(menu)
+    return () => observador.disconnect()
   }, [])
 
-  const moverTravessia = useCallback(
-    (delta: number) => {
-      definirDeslocamento(deslocamentoRef.current + delta)
-    },
-    [definirDeslocamento],
-  )
+  // Carregando a casa: indicador e, se nada responder a tempo, opção de tentar de novo.
+  useEffect(() => {
+    if (!casaMontada) return
+    setEstadoCasa('carregando')
+    const limite = window.setTimeout(() => setEstadoCasa(atual => (atual === 'carregando' ? 'erro' : atual)), LIMITE_CARGA_MS)
+    return () => window.clearTimeout(limite)
+  }, [casaMontada, tentativaCasa])
 
-  const mudarLenda = useCallback(
-    (direcao: number) => {
-      definirDeslocamento(indiceRef.current + direcao)
-    },
-    [definirDeslocamento],
-  )
+  // A casa tem a própria coleção (selos "no Grimório"); avisa quando a conta muda.
+  useEffect(() => {
+    const repassar = () => {
+      try { casaRef.current?.contentWindow?.dispatchEvent(new Event('bau-auth-change')) } catch { /* casa indisponível */ }
+    }
+    window.addEventListener('bau-auth-change', repassar)
+    return () => window.removeEventListener('bau-auth-change', repassar)
+  }, [])
 
-  const abrirDossieDoRegistro = useCallback(
-    (destino: number) => {
-      definirDeslocamento(destino)
-      setDossieAberto(true)
-      setPainel(null)
-      setMenuAberto(false)
-      setGrimorio(false)
-    },
-    [definirDeslocamento],
-  )
-
-  // NOVA CASA OFICIAL
-  const atravessar = useCallback(
-    (_destino?: number) => {
-      window.location.assign('/casa/index.html')
-    },
-    [],
-  )
-
-  const retornar = () => {
-    window.clearTimeout(temporizador.current)
-
-    setCena('entrada')
-    definirDeslocamento(0)
-    setDossieAberto(false)
-    setPainel(null)
-    setMenuAberto(false)
+  // Posição da casa no instante em que ela vai ser descarregada (o aviso periódico de 700 ms
+  // pode estar atrasado). Com a câmera em movimento, guarda o destino do movimento.
+  const lembrarCasa = () => {
+    try {
+      const estado = (casaRef.current?.contentWindow as { Bau?: { corredor?: { estado?: { camZ?: number; alvoZ?: number } } } } | null)
+        ?.Bau?.corredor?.estado
+      const z = typeof estado?.alvoZ === 'number' ? estado.alvoZ : estado?.camZ
+      if (typeof z === 'number' && Number.isFinite(z)) zCasa.current = z
+    } catch { /* casa ainda carregando */ }
   }
 
-  useEffect(() => {
-    if (sobreposto || menuAberto) return
-
-    const aoRolar = (evento: WheelEvent) => {
-      if (Math.abs(evento.deltaY) < 1) return
-
-      const pixels =
-        evento.deltaMode === WheelEvent.DOM_DELTA_LINE
-          ? evento.deltaY * 16
-          : evento.deltaMode === WheelEvent.DOM_DELTA_PAGE
-            ? evento.deltaY * window.innerHeight
-            : evento.deltaY
-
-      evento.preventDefault()
-
-      if (cena === 'entrada') {
-        if (pixels > 0) atravessar()
-        return
-      }
-
-      if (cena === 'cruzando') return
-
-      moverTravessia(
-        Math.sign(pixels) *
-          Math.min(0.42, Math.abs(pixels) / 760),
-      )
-    }
-
-    const aoTeclar = (evento: KeyboardEvent) => {
-      if (
-        ['ArrowDown', 'PageDown', 'ArrowUp', 'PageUp'].includes(evento.key)
-      ) {
-        evento.preventDefault()
-
-        if (cena === 'entrada') {
-          if (['ArrowDown', 'PageDown'].includes(evento.key)) {
-            atravessar()
-          }
-          return
-        }
-
-        if (cena === 'cruzando') return
-
-        mudarLenda(
-          ['ArrowDown', 'PageDown'].includes(evento.key) ? 1 : -1,
-        )
-      }
-    }
-
-    window.addEventListener('wheel', aoRolar, { passive: false })
-    window.addEventListener('keydown', aoTeclar)
-
-    return () => {
-      window.removeEventListener('wheel', aoRolar)
-      window.removeEventListener('keydown', aoTeclar)
-    }
-  }, [
-    cena,
-    sobreposto,
-    menuAberto,
-    atravessar,
-    moverTravessia,
-    mudarLenda,
-  ])
-
-  useEffect(() => {
-    const aoEscapar = (evento: KeyboardEvent) => {
-      if (evento.key !== 'Escape' || grimorio) return
-      if (painel) return
-
-      setDossieAberto(false)
-
-      if (menuAberto) {
-        menuRef.current?.focus()
-      }
-
-      setMenuAberto(false)
-    }
-
-    window.addEventListener('keydown', aoEscapar)
-
-    return () => {
-      window.removeEventListener('keydown', aoEscapar)
-    }
-  }, [grimorio, painel, menuAberto])
-
-  const fecharPainel = useCallback(() => setPainel(null), [])
-  const fecharGrimorio = useCallback(() => setGrimorio(false), [])
-
-  const abrirGrimorio = useCallback(() => {
-    setPainel(null)
-    setDossieAberto(false)
-    setMenuAberto(false)
-    setGrimorio(true)
-  }, [])
-
-  const abrirPainel = (alvo: Exclude<Painel, null>) => {
-    setPainel(alvo)
-    setDossieAberto(false)
-    setMenuAberto(false)
+  const lembrarFoco = () => {
+    const ativo = document.activeElement
+    retornoFoco.current = ativo instanceof HTMLElement && ativo !== document.body ? ativo : null
   }
 
-  const fase: FaseMundo =
-    cena === 'entrada' ? 'entrada' : 'travessia'
-  const termoLendas = buscaLendas.trim().toLocaleLowerCase('pt-BR')
-  const lendasVisiveis = lendas
-    .map((item, i) => ({ item, i }))
-    .filter(({ item }) =>
-      `${item.nome} ${item.origem}`.toLocaleLowerCase('pt-BR').includes(termoLendas),
-    )
+  const fecharPainel = useCallback(() => {
+    setPainel(null)
+    const alvo = retornoFoco.current
+    retornoFoco.current = null
+    window.requestAnimationFrame(() => {
+      if (alvo && alvo.isConnected) alvo.focus()
+      else (casaRef.current ?? entrarRef.current)?.focus()
+    })
+  }, [])
+
+  const entrarNaCasa = () => {
+    zCasa.current = null
+    setTentativaCasa(n => n + 1)
+    setCasaAberta(true)
+  }
+  const tentarCasaDeNovo = () => setTentativaCasa(n => n + 1)
+
+  const abrirAlbum = useCallback((carta: string | null = null) => {
+    if (painel === null) { lembrarFoco(); lembrarCasa() }
+    setCartaAlbum(carta)
+    setPainel('album')
+  }, [painel])
+
+  const abrirConta = useCallback((modo?: ModoConta) => {
+    if (painel === null) { lembrarFoco(); lembrarCasa() }
+    if (modo) setModoConta(modo)
+    setPainel('conta')
+  }, [painel])
+
+  // Início: fecha painéis, descarrega a casa e volta à abertura leve.
+  const inicio = () => {
+    setPainel(null)
+    setCasaAberta(false)
+    zCasa.current = null
+    retornoFoco.current = null
+    window.requestAnimationFrame(() => entrarRef.current?.focus())
+  }
+
+  // Pedidos vindos da casa (mesma origem): abrir o livro numa carta, a conta ou a câmera.
+  useEffect(() => {
+    const aoReceber = (evento: MessageEvent) => {
+      if (evento.origin !== window.location.origin || evento.source !== casaRef.current?.contentWindow) return
+      const dados = evento.data as { bau?: boolean; tipo?: string; carta?: string; camZ?: number } | null
+      if (!dados?.bau) return
+      if (dados.tipo === 'estado' && typeof dados.camZ === 'number') zCasa.current = dados.camZ
+      if (dados.tipo === 'pronta') { setEstadoCasa('pronta'); window.requestAnimationFrame(() => casaRef.current?.focus()) }
+      if (dados.tipo === 'erro') setEstadoCasa('erro')
+      if (dados.tipo === 'abrir-album') abrirAlbum(typeof dados.carta === 'string' ? dados.carta : null)
+      if (dados.tipo === 'abrir-conta') abrirConta('entrar')
+    }
+    window.addEventListener('message', aoReceber)
+    return () => window.removeEventListener('message', aoReceber)
+  }, [abrirAlbum, abrirConta])
+
+  const sair = useCallback(async () => {
+    try {
+      await api('/auth/logout', { method: 'POST' })
+      sessao.definir(null)
+      notifyAuth()
+      setAviso('')
+      return null
+    } catch (error) {
+      const mensagem = (error as Error).message
+      setAviso(mensagem)
+      return mensagem
+    }
+  }, [sessao])
+
+  const autenticar = useCallback((user: User) => {
+    sessao.definir(user)
+    notifyAuth()
+  }, [sessao])
+
+  const naInicio = painel === null && !casaAberta
 
   return (
     <main
-      className={`site cena-${cena}${
-        demonstracao ? ' demonstracao-assombrada' : ''
-      }`}
-      onTouchStart={(evento) => {
-        toqueInicial.current = evento.touches[0]?.clientY ?? null
-        toqueAnterior.current = toqueInicial.current
-      }}
-      onTouchMove={(evento) => {
-        if (
-          sobreposto ||
-          menuAberto ||
-          toqueAnterior.current === null
-        ) {
-          return
-        }
-
-        const atual = evento.touches[0]?.clientY
-
-        if (atual === undefined) return
-
-        const diferenca = toqueAnterior.current - atual
-        toqueAnterior.current = atual
-
-        if (Math.abs(diferenca) < 1) return
-
-        if (cena === 'entrada' && diferenca < 0) return
-
-        if (cena === 'entrada') {
-          atravessar()
-          return
-        }
-
-        if (cena === 'cruzando') return
-
-        moverTravessia(diferenca / 400)
-      }}
-      onTouchEnd={() => {
-        toqueInicial.current = null
-        toqueAnterior.current = null
-      }}
+      ref={siteRef}
+      className={`site${painel ? ' com-painel' : ''}`}
     >
       {Laboratorio && (
         <Suspense fallback={null}>
@@ -340,458 +303,139 @@ export default function App() {
         </Suspense>
       )}
 
-      <div className="world-layer">
-        <World3D
-          indiceAtivo={indice}
-          deslocamento={deslocamento}
-          fase={fase}
-          reduzirMovimento={reduzir}
-          pausado={sobreposto}
-          aoNavegar={definirDeslocamento}
-          aoAbrirDossie={abrirDossieDoRegistro}
+      {/* Abertura leve: fundo estático em CSS, sem casa, personagens, áudio ou laços. */}
+      {!casaAberta && (
+        <>
+          <EntradaComVelas />
+          <section className="limiar" aria-hidden={painel ? true : undefined}>
+            <p className="rotulo">A casa das lendas · sessenta registros</p>
+            <h1>Esta casa guarda histórias que não querem ser encontradas.</h1>
+            <p className="limiar-texto">Entre devagar. A casa se lembra de quem passa.</p>
+            <button
+              type="button"
+              ref={entrarRef}
+              className="botao-ritual botao-entrar"
+              onClick={entrarNaCasa}
+              tabIndex={painel ? -1 : undefined}
+            >
+              Entrar na casa <span aria-hidden="true">→</span>
+            </button>
+            <a className="limiar-camera" href={CAMINHO_RA} tabIndex={painel ? -1 : undefined}>
+              Abrir o baú pela câmera <span aria-hidden="true">↗</span>
+            </a>
+          </section>
+        </>
+      )}
+
+      {/* A casa da main: criada só depois de "Entrar na casa" e descarregada sob painéis. */}
+      {casaMontada && (
+        <iframe
+          key={tentativaCasa}
+          ref={casaRef}
+          className="casa-moldura"
+          src={enderecoCasa(zCasa.current)}
+          title="Casa das lendas: jardim e corredor interativos"
         />
-      </div>
+      )}
+      {casaMontada && estadoCasa !== 'pronta' && (
+        <div className="casa-aviso" role="status" aria-live="polite">
+          {estadoCasa === 'carregando' ? (
+            <p>Abrindo a casa…</p>
+          ) : (
+            <>
+              <p>Não foi possível abrir a casa. Confira a conexão e tente de novo.</p>
+              <p>
+                <button type="button" className="botao-ritual" onClick={tentarCasaDeNovo}>Tentar novamente</button>{' '}
+                <button type="button" className="botao-discreto" onClick={inicio}>Voltar ao início</button>
+              </p>
+            </>
+          )}
+        </div>
+      )}
 
-      <div className="veu-escuro" aria-hidden="true" />
-      <div className="veu-nevoa" aria-hidden="true" />
-      <div className="film-grain" aria-hidden="true" />
-      <div className="travessia-veu" aria-hidden="true" />
-
-      <header className="menu">
+      <header className="menu" ref={menuRef}>
         <button
           type="button"
           className="marca"
-          onClick={retornar}
-          aria-label="Baú das Lendas — voltar ao limiar"
+          onClick={inicio}
+          aria-label="Baú das Lendas — voltar ao início"
         >
           Baú das Lendas
         </button>
 
-        <button
-          type="button"
-          ref={menuRef}
-          className="menu-alternar"
-          aria-expanded={menuAberto}
-          aria-controls="menu-principal"
-          onClick={() => setMenuAberto((valor) => !valor)}
-        >
-          {menuAberto ? 'Fechar' : 'Menu'}
-
-          <span className="menu-tracos" aria-hidden="true">
-            <i />
-            <i />
-          </span>
-        </button>
-
-        <nav
-          id="menu-principal"
-          className={menuAberto ? 'aberto' : ''}
-          aria-label="Principal"
-        >
+        <nav className="menu-principal" aria-label="Principal">
           <button
             type="button"
-            aria-current={
-              travessia && !painel && !grimorio
-                ? 'page'
-                : undefined
-            }
-            onClick={() => atravessar()}
+            aria-current={naInicio ? 'page' : undefined}
+            onClick={inicio}
           >
-            Explorar
+            Início
           </button>
-
           <button
             type="button"
-            aria-current={painel === 'lendas' ? 'page' : undefined}
-            onClick={() => abrirPainel('lendas')}
+            aria-current={painel === 'album' ? 'page' : undefined}
+            onClick={() => abrirAlbum()}
           >
-            Lendas
+            Álbum
           </button>
-
-          <button
-            type="button"
-            aria-current={grimorio ? 'page' : undefined}
-            onClick={abrirGrimorio}
-          >
-            Grimório
-          </button>
-
-          <a href="/casa/cartas.html">
-            Cartas
-          </a>
-
-          <button
-            type="button"
-            aria-current={painel === 'portais' ? 'page' : undefined}
-            onClick={() => abrirPainel('portais')}
-          >
-            Portais
-          </button>
-
-          <button
-            type="button"
-            aria-current={painel === 'conta' ? 'page' : undefined}
-            onClick={() => abrirPainel('conta')}
-          >
-            Minha conta
-          </button>
-
-          <a className="menu-ra" href={URL_RA}>
-            Invocar em RA <span aria-hidden="true">↗</span>
-          </a>
-
-          <button
-            type="button"
-            className="menu-movimento"
-            aria-pressed={reduzir}
-            title={`Movimento reduzido: ${reduzir ? 'sim' : 'não'}`}
-            onClick={() => setReduzir((valor) => !valor)}
-          >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M3 9c3-5 6 5 9 0s6 5 9 0M3 15c3-5 6 5 9 0s6 5 9 0" />
-              {reduzir && <path d="m5 21 14-18" />}
-            </svg>
-
-            <span className="sr-only">
-              Movimento reduzido: {reduzir ? 'sim' : 'não'}
-            </span>
-          </button>
+          <a href={CAMINHO_RA}>Câmera</a>
         </nav>
+
+        <div className="menu-conta">
+          {sessao.carregando ? (
+            <span className="menu-conta-carregando" aria-hidden="true">···</span>
+          ) : sessao.user ? (
+            <>
+              <button
+                type="button"
+                className="menu-usuario"
+                aria-current={painel === 'conta' ? 'page' : undefined}
+                onClick={() => abrirConta()}
+                title={`Minha conta · ${sessao.user.username}`}
+              >
+                <span className="menu-usuario-nome">{sessao.user.username}</span>
+                <small>Minha conta</small>
+              </button>
+              <button type="button" className="menu-sair" onClick={() => void sair()}>
+                Sair
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="menu-entrar"
+                aria-current={painel === 'conta' && modoConta === 'entrar' ? 'page' : undefined}
+                onClick={() => abrirConta('entrar')}
+              >
+                Entrar
+              </button>
+              <button
+                type="button"
+                className="menu-inscrever"
+                aria-current={painel === 'conta' && modoConta === 'inscrever' ? 'page' : undefined}
+                onClick={() => abrirConta('inscrever')}
+              >
+                Inscrever-se
+              </button>
+            </>
+          )}
+        </div>
+        {aviso && <p className="menu-aviso" role="status">{aviso}</p>}
       </header>
 
-      {cena !== 'travessia' && (
-        <section
-          className="limiar"
-          aria-hidden={cena === 'cruzando'}
-        >
-          <p className="rotulo">
-            A casa das lendas · sessenta registros
-          </p>
-
-          <h1>
-            Esta casa guarda histórias que não querem ser encontradas.
-          </h1>
-
-          <p className="limiar-texto">
-            Entre devagar. A casa se lembra de quem passa.
-          </p>
-
-          <a className="botao-ritual botao-ra" href={URL_RA}>
-            Invocar o baú em RA <span aria-hidden="true">↗</span>
-          </a>
-
-          <p className="sussurro" aria-hidden="true">
-            Alguns nunca saíram.
-          </p>
-
-          <p className="entrada-scroll">
-            <span aria-hidden="true">↓</span>
-            Role para abrir a porta
-          </p>
-
-          <button
-            type="button"
-            className="botao-explorar"
-            onClick={() => atravessar()}
-            disabled={cena === 'cruzando'}
-          >
-            Entrar na casa
-          </button>
-        </section>
-      )}
-
-      {travessia && (
-        <>
-          <button
-            type="button"
-            className="voltar"
-            onClick={retornar}
-          >
-            ← Retornar ao limiar
-          </button>
-
-          <section className="presenca" aria-live="polite">
-            <p className="presenca-id">
-              Registro {numero(indice + 1)}
-              <span> / {numero(lendas.length)}</span>
-            </p>
-
-            <h2 key={lenda.id}>{lenda.nome}</h2>
-
-            <p className="presenca-sub">
-              {lenda.subtitulo || lenda.origem}
-            </p>
-
-            <button
-              type="button"
-              className="botao-ritual"
-              onClick={() => setDossieAberto(true)}
-            >
-              Investigar este registro
-              <span aria-hidden="true">↗</span>
-            </button>
-          </section>
-
-          <nav
-            className="passos"
-            aria-label="Navegação entre lendas"
-            style={
-              {
-                '--percurso': `${
-                  (indice / (lendas.length - 1)) * 100
-                }%`,
-              } as CSSProperties
-            }
-          >
-            <button
-              type="button"
-              aria-label="Lenda anterior"
-              onClick={() => mudarLenda(-1)}
-              disabled={indice === 0}
-            >
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="m7 14 5-5 5 5" />
-              </svg>
-            </button>
-
-            <span className="passos-contagem" aria-hidden="true">
-              <strong key={indice}>
-                {numero(indice + 1)}
-              </strong>
-              <span>/ {numero(lendas.length)}</span>
-            </span>
-
-            <span
-              className="passos-eixo"
-              role="progressbar"
-              aria-label="Percurso pelas lendas"
-              aria-valuemin={1}
-              aria-valuemax={lendas.length}
-              aria-valuenow={indice + 1}
-            >
-              <i className="passos-rastro" />
-              <i className="passos-cursor" />
-            </span>
-
-            <button
-              type="button"
-              aria-label="Próxima lenda"
-              onClick={() => mudarLenda(1)}
-              disabled={indice === lendas.length - 1}
-            >
-              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="m7 10 5 5 5-5" />
-              </svg>
-            </button>
-          </nav>
-
-          <p className="instrucao">
-            <span
-              className="instrucao-linha"
-              aria-hidden="true"
-            />
-            Role ou deslize para avançar pelas lendas
-          </p>
-        </>
-      )}
-
-      <button
-        type="button"
-        className="grimorio-botao"
-        onClick={abrirGrimorio}
-      >
-        <span aria-hidden="true">✦</span> Meu Grimório
-      </button>
-            {dossieAberto && (
-        <div
-          className="dossie-veu"
-          onClick={() => setDossieAberto(false)}
-        >
-          <article
-            className="dossie"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Dossiê de ${lenda.nome}`}
-            onClick={(evento) => evento.stopPropagation()}
-          >
-            <div className="dossie-topo">
-              <span>
-                Arquivo das Sombras · {numero(indice + 1)}
-              </span>
-
-              <button
-                type="button"
-                className="botao-discreto"
-                onClick={() => setDossieAberto(false)}
-                autoFocus
-              >
-                Fechar <span aria-hidden="true">×</span>
-              </button>
-            </div>
-
-            <p className="rotulo">Documento recuperado</p>
-
-            <h2>{lenda.nome}</h2>
-
-            <p className="dossie-origem">
-              {lenda.origem}
-            </p>
-
-            {lenda.imagem && (
-              <LegendImage
-                id={lenda.id}
-                className="dossie-imagem"
-                src={lenda.imagem}
-                alt={`Ilustração de ${lenda.nome}`}
-              />
-            )}
-
-            <dl className="dossie-atributos">
-              {lenda.ameaca !== null && (
-                <div>
-                  <dt>Ameaça</dt>
-                  <dd>
-                    {lenda.ameaca}
-                    <small>/100</small>
-                  </dd>
-                </div>
-              )}
-
-              {lenda.encontro !== null && (
-                <div>
-                  <dt>Encontro</dt>
-                  <dd>
-                    {lenda.encontro}
-                    <small>/10</small>
-                  </dd>
-                </div>
-              )}
-
-              {lenda.categoria && (
-                <div>
-                  <dt>Categoria</dt>
-                  <dd className="texto">
-                    {lenda.categoria}
-                  </dd>
-                </div>
-              )}
-            </dl>
-
-            <div className="dossie-historia">
-              {lenda.historia
-                .split(/\n\n+/)
-                .map((paragrafo, i) => (
-                  <p key={i}>{paragrafo}</p>
-                ))}
-            </div>
-
-            {lenda.notaEncontro && (
-              <p className="dossie-nota">
-                <span>
-                  Como o encontro costuma acontecer
-                </span>
-                {lenda.notaEncontro}
-              </p>
-            )}
-
-            <div className="dossie-fim">
-              <span>Fim do registro</span>
-
-              <button
-                type="button"
-                className="botao-ritual"
-                onClick={() => setDossieAberto(false)}
-              >
-                Continuar a travessia →
-              </button>
-            </div>
-          </article>
-        </div>
-      )}
-
-      {painel === 'lendas' && (
-        <section
-          className="painel"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Lendas"
-        >
-          <PainelTeclado aoFechar={fecharPainel} />
-
-          <div className="painel-interno">
-            <header className="painel-topo">
-              <div>
-                <p className="painel-sobre">
-                  O arquivo completo
-                </p>
-                <h2>Lendas</h2>
-              </div>
-
-              <button
-                type="button"
-                className="botao-discreto"
-                onClick={fecharPainel}
-                autoFocus
-              >
-                Fechar <span aria-hidden="true">×</span>
-              </button>
-            </header>
-
-            <label className="indice-busca">
-              <span>Pesquisar por lenda ou origem</span>
-              <input
-                type="search"
-                value={buscaLendas}
-                onChange={(evento) => setBuscaLendas(evento.target.value)}
-                placeholder="Ex.: Loira do Banheiro, Japão"
-              />
-            </label>
-
-            <p className="indice-resultado" aria-live="polite">
-              {lendasVisiveis.length} de {lendas.length} registros
-            </p>
-
-            <ol className="indice-lendas">
-              {lendasVisiveis.map(({ item, i }) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => abrirDossieDoRegistro(i)}
-                    aria-label={`Abrir dossiê de ${item.nome}, ${item.origem}`}
-                  >
-                    <span>{numero(i + 1)}</span>
-                    {item.imagem ? (
-                      <LegendImage
-                        id={item.id}
-                        src={item.imagem}
-                        alt={`Ilustração de ${item.nome}`}
-                        sizes="40px"
-                        style={{ width: 32, height: 40, objectFit: 'contain' }}
-                      />
-                    ) : (
-                      <span className="indice-sem-imagem" aria-hidden="true">◈</span>
-                    )}
-                    <span className="indice-lenda-detalhe">
-                      <strong>{item.nome}</strong>
-                      <small>{item.origem}</small>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-      )}
-
       {painel === 'portais' && (
-        <Portais aoFechar={fecharPainel} />
+        <Contencao aoFalhar={fecharPainel}>
+          <Suspense fallback={<p className="carregando-painel" role="status">Abrindo o QR do baú…</p>}>
+            <Portais user={sessao.user} carregando={sessao.carregando} aoFechar={fecharPainel} aoEntrar={() => abrirConta('entrar')} />
+          </Suspense>
+        </Contencao>
       )}
 
       {painel === 'conta' && (
         <section
           className="painel"
-          role="dialog"
-          aria-modal="true"
+          role="region"
           aria-label="Conta"
         >
           <PainelTeclado aoFechar={fecharPainel} />
@@ -802,31 +446,42 @@ export default function App() {
                 <p className="painel-sobre">
                   Identidade
                 </p>
-                <h2>Conta</h2>
+                <h2>{sessao.user ? 'Minha conta' : modoConta === 'inscrever' ? 'Inscrever-se' : 'Entrar'}</h2>
               </div>
 
               <button
                 type="button"
                 className="botao-discreto"
                 onClick={fecharPainel}
-                autoFocus
               >
                 Fechar <span aria-hidden="true">×</span>
               </button>
             </header>
 
             <Conta
-              aoExplorar={() => atravessar()}
-              aoAbrirAlbum={abrirGrimorio}
+              user={sessao.user}
+              carregando={sessao.carregando}
+              erroSessao={sessao.erro}
+              modo={modoConta}
+              aoTrocarModo={setModoConta}
+              aoAutenticar={autenticar}
+              aoSair={sair}
+              aoAbrirColecao={() => abrirAlbum()}
+              aoAbrirQr={() => setPainel('portais')}
             />
           </div>
         </section>
       )}
 
-      {grimorio && (
-        <Contencao aoFalhar={fecharGrimorio}>
-          <Suspense fallback={null}>
-            <Album aoFechar={fecharGrimorio} />
+      {painel === 'album' && (
+        <Contencao aoFalhar={fecharPainel}>
+          <Suspense fallback={<p className="carregando-painel" role="status">Abrindo o álbum…</p>}>
+            <Album
+              aoFechar={fecharPainel}
+              usuario={sessao.user}
+              carta={cartaAlbum}
+              aoEntrar={(modo) => abrirConta(modo)}
+            />
           </Suspense>
         </Contencao>
       )}
@@ -834,23 +489,13 @@ export default function App() {
   )
 }
 
-function PainelTeclado({
-  aoFechar,
-}: {
-  aoFechar: () => void
-}) {
+function PainelTeclado({ aoFechar }: { aoFechar: () => void }) {
   useEffect(() => {
     const aoTeclar = (evento: KeyboardEvent) => {
-      if (evento.key === 'Escape') {
-        aoFechar()
-      }
+      if (evento.key === 'Escape') aoFechar()
     }
-
     window.addEventListener('keydown', aoTeclar)
-
-    return () => {
-      window.removeEventListener('keydown', aoTeclar)
-    }
+    return () => window.removeEventListener('keydown', aoTeclar)
   }, [aoFechar])
 
   return null

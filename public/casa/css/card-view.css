@@ -9,7 +9,8 @@
 .carta-x .holo { position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .3s; mix-blend-mode:color-dodge; background:linear-gradient(115deg,transparent 25%,#ff80a880 40%,#ffeeaa80 50%,#80ffe080 60%,transparent 75%); background-size:250% 250%; background-position:var(--gx,50%) var(--gy,50%); }
 .carta-x.ativa .holo { opacity:.12; }
 .carta-x .cx-legenda { display:flex; justify-content:space-between; gap:8px; font:10px var(--mono,monospace); color:var(--fumaca,#b8aca0); line-height:1.4; }
-.carta-x .cx-face { white-space:nowrap; }
+.carta-x .cx-face { white-space:normal; text-align:right; min-width:0; }
+.carta-x .cx-legenda { flex-wrap:wrap; min-width:0; }
 .carta-x .cx-ausente { display:grid; place-items:center; height:100%; padding:18px; text-align:center; font:16px Georgia,serif; color:#cbb9a3; }
 .carta-x:focus-visible { outline:2px solid var(--ambar,#d9a24a); outline-offset:5px; }
 .carta-x[data-unlocked="false"] { cursor:default; }
@@ -23,3 +24,11 @@
 .carta .carta-arte-ilustrada { width:100%; height:100%; object-fit:contain; display:block; }
 .carta .carta-janela:has(.carta-arte-ilustrada) { min-height:0; background:#15110e; }
 @media(prefers-reduced-motion:reduce) { .carta-x,.carta-x * { animation:none!important; transition:none!important; } }
+/* Controle "Ativar movimento" (public/card-tilt.js), comum ao Grimório, às cartas e à RA. */
+.inclinacao-controle { display:flex; flex-direction:column; align-items:center; gap:4px; text-align:center; }
+.inclinacao-controle[hidden] { display:none; }
+.inclinacao-botao { min-height:40px; padding:8px 14px; background:transparent; border:1px solid #6d5556; border-radius:4px; color:#e5d7d1; font:600 10px 'DM Sans',system-ui,sans-serif; letter-spacing:.14em; text-transform:uppercase; cursor:pointer; }
+.inclinacao-botao[aria-pressed="true"] { border-color:#c89990; color:#f3e3dc; }
+.inclinacao-aviso { max-width:300px; font:11px/1.4 'DM Sans',system-ui,sans-serif; color:#b6a4a1; }
+.inclinacao-aviso:empty { display:none; }
+.carta-x.inclinando .cx-inclina { transition:none; will-change:transform; }

@@ -1,3 +1,5 @@
+> **Registro histórico.** Comandos, Docker, portas fixas, conta de demonstração e resultados abaixo descrevem etapas anteriores e não são instruções atuais. Uso local atual: [README](../README.md) e [CORRECOES-E-VALIDACAO-LOCAL.md](CORRECOES-E-VALIDACAO-LOCAL.md).
+
 # Integração visual e funcional — Baú das Lendas
 
 Esta etapa preserva o backend, o catálogo de 60 lendas, as artes e o corredor 3D. O mockup aprovado não foi fornecido nesta conversa nem encontrado como arquivo identificado no projeto; as cores, tipografia, couro, papel e atmosfera existentes foram usados como referência. Não foi criado dashboard ou página de demonstração.

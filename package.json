@@ -6,9 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "prestart": "npm run build",
+    "start": "vite preview --host localhost --port 5175 --strictPort",
     "preview": "vite preview",
     "predev": "node scripts/sincronizar-imagens.mjs && node scripts/sincronizar-catalogo.mjs && node scripts/preparar-leitor-qr.mjs",
-    "prebuild": "node scripts/sincronizar-imagens.mjs && node scripts/sincronizar-catalogo.mjs && node scripts/preparar-leitor-qr.mjs"
+    "prebuild": "node scripts/sincronizar-imagens.mjs && node scripts/sincronizar-catalogo.mjs && node scripts/preparar-leitor-qr.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:navegador": "node tests/navegacao-browser.mjs && node tests/inclinacao-browser.mjs && node tests/ra-browser.mjs && node tests/interface-browser.mjs && node tests/world-integration-browser.mjs && node tests/cards-official-browser.mjs && node tests/assets-browser.mjs && node tests/integration-browser.mjs && node tests/visual-browser.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

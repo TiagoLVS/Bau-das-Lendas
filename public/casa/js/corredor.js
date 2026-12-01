@@ -19,7 +19,14 @@ Bau.corredor = (function () {
   const OLHAR_X = 75, OLHAR_Y = 18;       // até quantos graus a cabeça vira com o mouse
   const VIES = 20;                        // a câmera "puxa" o olhar para a carta da vez
   const PEDACO = 1600;                    // tamanho de cada pedaço de parede/chão/teto
-  const VER_ATRAS = 1100, VER_FRENTE = 5600; // só desenha o que está nesse intervalo
+  const VER_ATRAS = 1100, VER_FRENTE = 5600; // recorte por display (agora só o fundo do corredor)
+  // Janela de trechos montados (px de profundidade) e cache. Ajustáveis.
+  const TRECHO = 800;
+  const CARREGAR_ATRAS = 900, CARREGAR_FRENTE = 2800;
+  const DESCARREGAR_ATRAS = 1700, DESCARREGAR_FRENTE = 3600;
+  const ANIMAR_ATRAS = 600, ANIMAR_FRENTE = 2400;  // animações ambientes só andam nesta faixa
+  const CACHE_TRECHOS = 4;
+  const QUADRO_MS = 1000 / 30;            // ritmo econômico da casa: ~30 atualizações por segundo
   const VELOCIDADE = 0.12;                // quanto a câmera anda por quadro (0 a 1): maior = mais rápido
 
   const ALAS = {
@@ -48,7 +55,7 @@ Bau.corredor = (function () {
     andado: 0, ultimoZ: NASCE,
     rolouEm: 0, auto: null
   };
-  const cartas = [];
+  const cartas = [];                              // ids das lendas, na ordem do corredor
   const pedacos = [];                             // { el, a, b, vis } para o recorte por distância
   const neblinas = [];
   let aoMudar = function () {};
@@ -159,10 +166,7 @@ Bau.corredor = (function () {
         Bau.cartas.html(l, { coletada: Bau.colecao?.has(l.id) }));
       c.dataset.legendId = l.id;
       c.setAttribute('title', l.nome);
-      c.addEventListener('click', function () {
-        if (e.i !== i) irPara(i); else if (Bau.abrirDossie) Bau.abrirDossie(i);
-      });
-      cartas.push(c);
+      cartas.push(l.id);
       recortar(c, l.prof - 200, l.prof + 200);
     });
 
@@ -171,13 +175,16 @@ Bau.corredor = (function () {
       const extra = criar('div', 'carta pedaco lado-dir carta-exposicao', `left:${naDir(260, 240)}px`, dir,
         Bau.cartas.html({ ...l, num: 'EXTRA', local: 'EXPOSIÇÃO', intensidade: 0, ala: 'ALA BRASIL' }, { coletada: false, exposicao: true }));
       extra.dataset.exhibitId = l.id; extra.title = l.nome + ' · Exposição';
-      extra.addEventListener('click', () => Bau.abrirExposicao?.(l.id));
       recortar(extra, 60, 460);
     });
 
     /* --- portas, luzes e objetos do mundo todo --- */
     if (Bau.decor) Bau.decor.montar(kit);
     if (Bau.gore) Bau.gore.montar(kit);
+    // Até aqui tudo foi criado só para virar receita: corredor, quadros, portas e marcas
+    // saem do documento e voltam por trechos, perto da câmera (ver "trechos" abaixo).
+    // O jardim (J) é montado à parte e entra/sai inteiro (js/jardim.js).
+    const permanentes = new Set([esq, dir, chao, teto, fundo]);
     if (J) J.montar(kit);
 
     /* --- fundo: porta do Grimório + olhos + placa de Kisaragi (escondida) --- */
@@ -189,10 +196,175 @@ Bau.corredor = (function () {
     e.placaKisaragi = kis;
 
     /* --- neblina: anda junto com a câmera; a última esconde o que está longe --- */
-    [[2400, 0.22], [3800, 0.45], [5300, 1]].forEach(function (n) {
-      neblinas.push({ dist: n[0], el: criar('div', 'neblina', `opacity:${n[1]}`) });
+    // A última névoa é opaca e coincide com o limite de montagem à frente (CARREGAR_FRENTE):
+    // o que ainda não foi montado nunca aparece. (Antes: 2400/3800/5300; medido: o alcance
+    // montado é o principal custo de memória gráfica e GPU que sobra.)
+    [[1800, 0.22], [2300, 0.45], [CARREGAR_FRENTE, 1]].forEach(function (n) {
+      const el = criar('div', 'neblina', `opacity:${n[1]}`);
+      permanentes.add(el);
+      neblinas.push({ dist: n[0], el: el });
     });
+    registrarTrechos(permanentes);
   }
+
+  /* =========================================================
+     TRECHOS — só o que está perto da câmera virtual existe no DOM.
+     Cada elemento das paredes, chão, teto e mundo vira uma receita (HTML) num trecho de
+     TRECHO px de profundidade. Monta ao entrar na janela de carga; desmonta só ao sair da
+     janela de descarga (histerese, para não recriar ao oscilar numa fronteira). Os
+     CACHE_TRECHOS trechos desmontados mais recentes guardam os nós prontos; os demais
+     voltam a ser só texto e são recriados quando a câmera voltar.
+     ========================================================= */
+  const trechos = new Map();                      // id -> { id, a, b, itens, nos, montado }
+  const cacheTrechos = [];                        // ids desmontados com nós ainda guardados (LRU)
+  const pais = {};
+  let ultimaChecagemTrechos = NaN;
+  let focoAplicado = -1;
+
+  function faixaDe(el, chave, recortes) {
+    if (recortes.has(el)) return recortes.get(el);
+    const st = el.style, num = v => parseFloat(v);
+    const w = num(st.width) || num(el.getAttribute('width')) || 0;
+    const h = num(st.height) || num(el.getAttribute('height')) || 0;
+    const left = num(st.left), top = num(st.top);
+    if (chave === 'esq' && !isNaN(left)) return [left - ATRAS, left + w - ATRAS];
+    if (chave === 'dir' && !isNaN(left)) return [D - left - w, D - left];
+    if (chave === 'chao' && !isNaN(top)) return [D - top - h, D - top];
+    if (chave === 'teto' && !isNaN(top)) return [top - ATRAS, top + h - ATRAS];
+    const z = /translateZ\((-?[\d.]+)px\)/.exec(st.transform || '');
+    if (chave === 'mundo' && z) return [-num(z[1]), -num(z[1])];
+    return null;                                  // sem posição conhecida: fica sempre montado
+  }
+
+  function registrarTrechos(permanentes) {
+    const recortes = new Map(pedacos.map(p => [p.el, [p.a, p.b]]));
+    let ordem = 0;
+    [['esq', kit.esq], ['dir', kit.dir], ['chao', kit.chao], ['teto', kit.teto], ['mundo', mundo]].forEach(function ([chave, pai]) {
+      pais[chave] = pai;
+      Array.from(pai.children).forEach(function (el) {
+        el.dataset.ordem = String(++ordem);
+        if (permanentes.has(el)) return;
+        const faixa = faixaDe(el, chave, recortes);
+        if (!faixa) return;
+        const id = Math.floor(((faixa[0] + faixa[1]) / 2 + ATRAS) / TRECHO);
+        let t = trechos.get(id);
+        if (!t) trechos.set(id, t = { id, a: Infinity, b: -Infinity, itens: [], nos: null, montado: false });
+        t.a = Math.min(t.a, faixa[0]); t.b = Math.max(t.b, faixa[1]);
+        el.dataset.za = String(Math.round(faixa[0])); el.dataset.zb = String(Math.round(faixa[1]));   // usado por Bau.animacoes
+        t.itens.push({ html: el.outerHTML, pai: chave, ordem });
+        el.remove();
+      });
+    });
+    // Só o fundo continua no recorte por distância (display); o resto é gerido por trechos.
+    for (let n = pedacos.length - 1; n >= 0; n--) if (!pedacos[n].el.isConnected) pedacos.splice(n, 1);
+  }
+
+  function inserirOrdenado(pai, no, ordem) {
+    for (const irmao of pai.children) {
+      if (irmao.dataset.ordem && Number(irmao.dataset.ordem) > ordem) { pai.insertBefore(no, irmao); return; }
+    }
+    pai.appendChild(no);
+  }
+
+  function montarTrecho(t) {
+    if (!t.nos) {
+      const molde = document.createElement('template');
+      t.nos = t.itens.map(function (item) { molde.innerHTML = item.html; return molde.content.firstElementChild; });
+    }
+    t.nos.forEach((no, n) => inserirOrdenado(pais[t.itens[n].pai], no, t.itens[n].ordem));
+    t.montado = true;
+    const c = cacheTrechos.indexOf(t.id); if (c >= 0) cacheTrechos.splice(c, 1);
+    // Quadros do trecho com o estado atual da coleção e do foco.
+    t.nos.forEach(function (no) {
+      if (no.matches('.carta[data-legend-id]')) {
+        const l = Bau.lendas.find(x => x.id === no.dataset.legendId);
+        if (l) no.innerHTML = Bau.cartas.html(l, { coletada: Bau.colecao?.has(l.id) });
+      }
+    });
+    aplicarFoco();
+  }
+
+  function desmontarTrecho(t) {
+    t.nos.forEach(no => no.remove());
+    t.montado = false;
+    cacheTrechos.push(t.id);
+    while (cacheTrechos.length > CACHE_TRECHOS) {
+      const velho = trechos.get(cacheTrechos.shift());
+      if (velho && !velho.montado) velho.nos = null; // volta a ser só receita
+    }
+  }
+
+  function atualizarTrechos(z, forcar) {
+    if (!forcar && Math.abs(z - ultimaChecagemTrechos) < 40) return;
+    ultimaChecagemTrechos = z;
+    let mudou = false;
+    trechos.forEach(function (t) {
+      if (!t.montado && t.b >= z - CARREGAR_ATRAS && t.a <= z + CARREGAR_FRENTE) { montarTrecho(t); mudou = true; }
+      else if (t.montado && (t.b < z - DESCARREGAR_ATRAS || t.a > z + DESCARREGAR_FRENTE)) { desmontarTrecho(t); mudou = true; }
+    });
+    if (mudou) { holos = null; ultimoHolo = ''; ultimaCam = ''; Bau.animacoes?.revisar(); }
+  }
+
+  function quadroDe(i) {
+    const id = cartas[i];
+    return id ? mundo.querySelector(`.carta[data-legend-id="${CSS.escape(id)}"]`) : null;
+  }
+  function aplicarFoco() {
+    mundo.querySelectorAll('.carta.foco').forEach(q => q.classList.remove('foco'));
+    const q = quadroDe(e.i);
+    if (q) q.classList.add('foco');
+    focoAplicado = q ? e.i : -1;
+  }
+
+  // Cliques delegados: valem para nós recriados a partir das receitas. No Chrome, o clique
+  // num elemento inclinado em preserve-3d chega ao #mundo; a pilha real do ponto
+  // (elementsFromPoint) indica o que está no topo.
+  mundo.addEventListener('click', function (ev) {
+    let alvo = ev.target;
+    const ALVOS = '.carta, .porta3d, .gorro-saci, .porta-lateral';
+    if (!alvo.closest?.(ALVOS)) {
+      const topo = document.elementsFromPoint(ev.clientX, ev.clientY)[0];
+      if (topo && mundo.contains(topo)) alvo = topo;
+    }
+    const quadro = alvo.closest?.('.carta[data-legend-id]');
+    if (quadro) {
+      const i = cartas.indexOf(quadro.dataset.legendId);
+      if (i >= 0) { if (e.i !== i) irPara(i); else if (Bau.abrirDossie) Bau.abrirDossie(i); }
+      return;
+    }
+    const extra = alvo.closest?.('.carta-exposicao');
+    if (extra) { Bau.abrirExposicao?.(extra.dataset.exhibitId); return; }
+    if (alvo.closest?.('.gorro-saci')) { Bau.eggs?.saci(ev); return; }
+    if (alvo.closest?.('.porta-lateral')) { window.top.location.href = (Bau.ROTAS && Bau.ROTAS.ra) || '/ra.html'; return; }
+    const porta = alvo.closest?.('[data-porta]');
+    if (porta) Bau.decor?.clicarPorta(porta.dataset.porta);
+  });
+
+  Bau.trechos = {
+    // Diagnóstico (testes e medição): quantos trechos/nós estão montados e em cache.
+    ativos() {
+      let montados = 0, nos = 0, emCache = 0;
+      trechos.forEach(t => { if (t.montado) { montados++; nos += t.nos.length; } else if (t.nos) emCache++; });
+      return { total: trechos.size, montados, emCache, elementosMontados: nos, limiteCache: CACHE_TRECHOS,
+        animando: Bau.animacoes ? Bau.animacoes.ativas : null };
+    },
+    // Diagnóstico: quadros de todos os trechos, montados ou não (ids na ordem do corredor).
+    quadros() {
+      const ids = [];
+      trechos.forEach(t => t.itens.forEach(function (item) {
+        const tag = item.html.slice(0, item.html.indexOf('>') + 1);
+        const lenda = /data-legend-id="([^"]+)"/.exec(tag), expo = /data-exhibit-id="([^"]+)"/.exec(tag);
+        if (lenda) ids.push(lenda[1]); else if (expo) ids.push('exposicao:' + expo[1]);
+      }));
+      mundo.querySelectorAll('.carta:not([data-za])').forEach(el => ids.push(el.dataset.legendId || 'exposicao:' + el.dataset.exhibitId));
+      return ids;
+    },
+    // Faixa em que as animações ambientes andam (relativa à câmera).
+    animaEm(za, zb) { return zb >= e.camZ - ANIMAR_ATRAS && za <= e.camZ + ANIMAR_FRENTE; },
+    get limites() {
+      return { TRECHO, CARREGAR_ATRAS, CARREGAR_FRENTE, DESCARREGAR_ATRAS, DESCARREGAR_FRENTE, CACHE_TRECHOS, ANIMAR_ATRAS, ANIMAR_FRENTE, QUADRO_MS };
+    },
+  };
 
   /* ---------- palco escalado para cobrir a tela ---------- */
   function ajustar() {
@@ -227,11 +399,10 @@ Bau.corredor = (function () {
     marcar(i);
   }
 
+  let fichaAvisada = -1;
   function marcar(i) {
-    if (i === e.i && cartas[i] && cartas[i].classList.contains('foco')) return;
-    e.i = i;
-    cartas.forEach((q, k) => q.classList.toggle('foco', k === i));
-    aoMudar(i);
+    if (i !== e.i || focoAplicado !== i) { e.i = i; aplicarFoco(); }   // foco só no quadro montado
+    if (fichaAvisada !== i) { fichaAvisada = i; aoMudar(i); }           // ficha sempre atualizada
   }
 
   // anda sozinho até um ponto, devagar (botão "seguir as pegadas")
@@ -259,8 +430,16 @@ Bau.corredor = (function () {
 
   /* ---------- loop de animação ---------- */
   let antes = performance.now();
+  let ultimaCam = '', ultimaZNeblina = NaN, ultimoHolo = '', palcos = null, holos = null;
+  let laçoParado = false;
   function quadro(agora) {
-    const dt = Math.min(64, Math.max(1, agora - antes)); antes = agora;
+    // Pausada (aba oculta ou pausa pedida pelo site): para de pedir quadros; Bau.aoRetomar
+    // religa o laço. Sem pedidos de quadro, o navegador não recompõe a cena.
+    if (!Bau.livre()) { laçoParado = true; return; }
+    // ~30 atualizações por segundo: metade do trabalho de estilo/composição de 60 fps.
+    if (agora - antes < QUADRO_MS - 2) { requestAnimationFrame(quadro); return; }
+    const dt = Math.min(80, Math.max(1, agora - antes)); antes = agora;
+    if (Bau.animacoes) Bau.animacoes.avancar(dt);
 
     // andando sozinho (botão)
     if (e.auto) {
@@ -318,21 +497,42 @@ Bau.corredor = (function () {
     // balanço da cabeça ao andar
     const bob = reduzido ? 0 : Math.sin(agora * 0.009) * Math.min(vel / 300, 1) * 5;
 
-    mundo.style.setProperty('--holo', (50 + e.yaw * 1.2).toFixed(1) + '%');
     const cam = `translateY(${bob.toFixed(2)}px) rotateX(${e.pitch.toFixed(3)}deg) rotateY(${(e.yaw + giro).toFixed(3)}deg) translateZ(${(e.camZ + FOCO).toFixed(1)}px) translateX(${(-e.camX).toFixed(1)}px)`;
-    mundo.style.transform = cam;
-    cena.style.setProperty('--cam', cam);   // o jardim (js/jardim.js) usa a mesma câmera
+    // Só reescreve a câmera quando ela mudou: com a câmera parada, o navegador não precisa
+    // recalcular a árvore 3D inteira a cada quadro (ganho grande em aparelhos modestos).
+    if (cam !== ultimaCam) {
+      ultimaCam = cam;
+      mundo.style.transform = cam;
+      // O jardim (js/jardim.js) usa a mesma câmera. Antes ia em --cam no #cena, mas uma
+      // propriedade customizada no ancestral é herdada por ~7 mil nós e forçava o recálculo
+      // de estilo de todos a cada quadro; agora vai direto às camadas que a usam.
+      if (!palcos?.length) palcos = Array.from(cena.querySelectorAll(':scope > .j-palco'));
+      for (let n = 0; n < palcos.length; n++) palcos[n].style.transform = cam;
+      // Brilho holográfico das cartas: mesmo motivo, direto nos elementos.
+      const holo = (50 + e.yaw * 1.2).toFixed(1) + '%';
+      if (holo !== ultimoHolo) {
+        ultimoHolo = holo;
+        if (!holos?.length) holos = Array.from(mundo.querySelectorAll('.carta-holo'));
+        for (let n = 0; n < holos.length; n++) holos[n].style.setProperty('--holo', holo);
+      }
+    }
 
-    // só desenha o que está perto
+    // monta/desmonta trechos ao cruzar limites (não a cada quadro)
+    atualizarTrechos(e.camZ, false);
+    // fundo do corredor: recorte simples por distância
     const de = e.camZ - VER_ATRAS, ate = e.camZ + VER_FRENTE;
     for (let n = 0; n < pedacos.length; n++) {
       const p = pedacos[n], vis = p.b >= de && p.a <= ate;
       if (vis !== p.vis) { p.vis = vis; p.el.style.display = vis ? '' : 'none'; }
     }
-    // neblina acompanha a câmera
-    neblinas.forEach(function (n) {
-      n.el.style.transform = `translateZ(${(-Math.max(n.dist - 1000, e.camZ + n.dist)).toFixed(0)}px)`;
-    });
+    // neblina acompanha a câmera (só quando a profundidade muda)
+    const zNeblina = Math.round(e.camZ);
+    if (zNeblina !== ultimaZNeblina) {
+      ultimaZNeblina = zNeblina;
+      neblinas.forEach(function (n) {
+        n.el.style.transform = `translateZ(${(-Math.max(n.dist - 1000, e.camZ + n.dist)).toFixed(0)}px)`;
+      });
+    }
 
     if (Bau.decor) Bau.decor.atualizar(e, agora);
     if (J) J.atualizar(e, agora);
@@ -340,10 +540,16 @@ Bau.corredor = (function () {
     requestAnimationFrame(quadro);
   }
 
+  Bau.aoRetomar.push(function () {
+    if (!laçoParado) return;
+    laçoParado = false; antes = performance.now(); requestAnimationFrame(quadro);
+  });
+
   function iniciar(lendas, callback, ganchos) {
     aoMudar = callback || aoMudar;
     Object.assign(avisos, ganchos || {});
     construir(lendas);
+    atualizarTrechos(e.camZ, true);
     ajustar();
     window.addEventListener('resize', ajustar);
     requestAnimationFrame(quadro);
@@ -351,7 +557,17 @@ Bau.corredor = (function () {
 
   return {
     atualizarColecao() {
-      cartas.forEach((card, i) => { card.innerHTML = Bau.cartas.html(Bau.lendas[i], { coletada: Bau.colecao?.has(Bau.lendas[i].id) }); });
+      mundo.querySelectorAll('.carta[data-legend-id]').forEach(function (card) {
+        const l = Bau.lendas.find(x => x.id === card.dataset.legendId);
+        if (l) card.innerHTML = Bau.cartas.html(l, { coletada: Bau.colecao?.has(l.id) });
+      });
+      // trechos guardados no cache serão redesenhados ao montar (montarTrecho)
+      holos = null; ultimoHolo = ''; ultimaCam = '';   // cartas recriadas: reaplica brilho e câmera
+    },
+    // Retoma uma posição salva (volta do Álbum/conta): só estado leve, sem recriar nada a mais.
+    posicionar(z) {
+      e.camZ = e.alvoZ = e.ultimoZ = lim(Number(z) || NASCE, NASCE, fimZ()); e.auto = null; e.rolouEm = 0;
+      atualizarTrechos(e.camZ, true);
     },
     iniciar, irPara, andar, seguir, entrar, sair, olhar, girar, ajustar, zonaEm, alvoDe,
     get estado() { return e; },

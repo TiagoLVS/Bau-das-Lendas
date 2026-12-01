@@ -2,6 +2,8 @@
   position: fixed;
   z-index: 1000;
   inset: 0;
+  /* Dentro do site, começa abaixo do cabeçalho principal (três opções + conta). */
+  top: var(--altura-menu, 0px);
   display: flex;
   flex-direction: column;
   padding: clamp(14px, 2.4vw, 30px);
@@ -123,7 +125,7 @@
 
 .grimorio-livro {
   position: relative;
-  width: min(100%, 980px, calc((100dvh - 270px) * 1.38));
+  width: min(100%, 980px, calc((100dvh - 270px - var(--altura-menu, 0px)) * 1.38));
   min-width: 0;
   display: flex;
   justify-content: center;
@@ -356,7 +358,8 @@
 .grimorio-livro [data-flipbook-control]:hover:not(:disabled) { border-color: #74343d; }
 .grimorio-livro [data-flipbook-control]:disabled { opacity: 0.3; cursor: default; }
 
-.grimorio-aviso { position: relative; z-index: 2; margin: 4px auto; font-size: 12px; color: #cec8ba; }
+.grimorio-aviso { position: relative; z-index: 2; margin: 4px auto; font-size: 12px; color: #cec8ba; text-align: center; }
+.grimorio-acao { min-height: 36px; padding: 6px 4px; background: none; border: 0; color: #e7c8bd; font: 600 11px var(--interface, sans-serif); letter-spacing: .12em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .grimorio-aviso a { color: #c8ae86; }
 .grimorio-livro .stf__parent { touch-action: none; }
 
@@ -364,7 +367,7 @@
   .grimorio { padding: 10px; }
   .grimorio-topo h2 { font-size: 25px; }
   .grimorio-mesa { padding-bottom: 36px; }
-  .grimorio-livro { width: min(100%, calc((100dvh - 155px) * 1.38)); }
+  .grimorio-livro { width: min(100%, calc((100dvh - 155px - var(--altura-menu, 0px)) * 1.38)); }
   .grimorio-progresso { margin-block: 6px; }
 }
 
@@ -547,3 +550,57 @@
 html[data-reduzir='true'] .grimorio,
 html[data-reduzir='true'] .inspecao,
 html[data-reduzir='true'] .inspecao-face { animation: none; }
+
+/* Inclinação pelo movimento do aparelho: wrapper próprio, separado da troca de faces. */
+.inspecao-carta { perspective: 900px; }
+.inspecao-inclinacao {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  will-change: auto;
+}
+.inspecao-inclinacao.inclinando { will-change: transform; }
+.inspecao-movimento:empty { display: none; }
+
+/* Paisagem baixa com o cabeçalho principal acima: título vira só as abas. */
+@media (max-height: 500px) {
+  .grimorio-topo h2 { display: none; }
+  .grimorio-fechar { padding: 8px 12px; }
+  .grimorio-progresso { margin-block: 2px; }
+  .grimorio-progresso strong { font-size: 20px; }
+  .grimorio-aviso { margin-block: 0; }
+  .grimorio-livro { width: min(100%, calc((100dvh - 120px - var(--altura-menu, 0px)) * 1.38)); }
+}
+.grimorio-fechar { white-space: nowrap; }
+/* Retrato estreito: o cabeçalho principal ocupa a parte de cima, então o topo do Grimório
+   fica compacto e o livro é limitado pela altura que sobra (proporção de página 360:520). */
+@media (max-width: 700px) and (orientation: portrait) {
+  .grimorio-topo { gap: 10px; align-items: center; }
+  .grimorio-topo h2 { font-size: 24px; }
+  .grimorio-fechar { padding: 8px 12px; font-size: 11px; letter-spacing: .12em; }
+  .grimorio-progresso { margin-block: 8px 2px; }
+  .grimorio-livro { width: min(100%, calc((100dvh - var(--altura-menu, 0px) - 300px) * 0.7)); }
+}
+@media (max-width: 700px) and (max-height: 620px) and (orientation: portrait) {
+  .grimorio-topo h2 { display: none; }
+  .grimorio-aviso { font-size: 11px; }
+  .grimorio-livro { width: min(100%, calc((100dvh - var(--altura-menu, 0px) - 225px) * 0.7)); }
+}
+
+/* Capa legível em páginas estreitas (ex.: 320×568): a tipografia acompanha a largura real
+   da página. Os valores fixos acima continuam como teto e como fallback sem container queries. */
+.capa { container-type: inline-size; }
+@supports (container-type: inline-size) {
+  .capa-corpo { gap: clamp(6px, 4cqi, 14px); margin: clamp(8px, 5cqi, 18px); padding: clamp(10px, 6.5cqi, 24px) clamp(4px, 4cqi, 14px); min-width: 0; }
+  /* "ESQUECIDOS" (palavra mais longa) cabe inteira: ~7,5em de largura útil em ~82cqi. */
+  .capa-corpo h3 { font-size: clamp(12px, 9cqi, 38px); letter-spacing: 0.05em; overflow-wrap: normal; }
+  .capa-corpo small, .capa-corpo p { font-size: clamp(7px, 2.9cqi, 10px); letter-spacing: clamp(0.08em, 0.9cqi, 0.3em); }
+  .capa-ornamento, .capa-selo { font-size: clamp(20px, 12cqi, 44px); }
+}
+.inspecao-fontes { margin-top: 14px; padding-top: 8px; border-top: 1px solid rgba(206, 200, 186, 0.15); text-align: left; font-size: 12px; color: #9fa6a9; }
+.inspecao-fontes > span { display: block; margin-bottom: 4px; font: 600 9px 'DM Sans', system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #9b4a54; }
+.inspecao-fontes ul { margin: 0; padding-left: 16px; }
+.inspecao-fontes a { color: #d8b9ad; overflow-wrap: anywhere; }

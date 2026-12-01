@@ -60,6 +60,7 @@ Bau.decor = (function () {
     const top = p.top != null ? p.top : 900 - p.h;
     const el = k.criar('div', `porta3d p3d estilo-${p.estilo} tipo-${p.tipo}`, `left:${x}px;top:${top}px;width:${p.w}px;height:${p.h}px`, parede);
     el.setAttribute('title', p.nome);
+    el.dataset.porta = p.id;                        // o nó pode ser recriado pelos trechos
     k.criar('div', 'porta-vao', '', el, conteudoVao(p.dentro));
     if (p.tipo === 'janela') {
       k.criar('div', 'porta-folha folha-a', '', el);
@@ -79,23 +80,24 @@ Bau.decor = (function () {
         k.criar('div', 'fita', `left:${x - 4 + n * 5}px;top:${top - 4}px;height:${50 + (n * 17) % 45}px;background:${c};transform:rotate(${(n - 3) * 2}deg)`, parede);
       });
     }
-    const obj = { cfg: p, el, aberta: false, ate: 0, nunca: true };
-    el.addEventListener('click', function () { abrir(obj, performance.now()); });
-    portas.push(obj);
+    // Sem referência ao elemento nem listener próprio: a porta é procurada pelo id quando
+    // precisa mudar (o trecho pode ter sido desmontado) e o clique vem da delegação do corredor.
+    portas.push({ cfg: p, aberta: false, ate: 0, nunca: true });
   }
 
+  const elPorta = p => document.querySelector(`[data-porta="${p.cfg.id}"]`);
   function abrir(p, agora) {
-    if (p.aberta) return;
+    if (p.aberta || !elPorta(p)) return;
     p.aberta = true; p.nunca = false; algumaAberta = true;
     if (p.cfg.estilo === 'shoji') { // antes de abrir, uma sombra passa atrás do papel
-      p.el.classList.add('sombra');
-      setTimeout(() => { p.el.classList.remove('sombra'); p.el.classList.add('aberta'); Bau.som.rangido(true); }, 1500);
+      elPorta(p).classList.add('sombra');
+      setTimeout(() => { const el = elPorta(p); if (el) { el.classList.remove('sombra'); el.classList.add('aberta'); Bau.som.rangido(true); } }, 1500);
     } else {
-      p.el.classList.add('aberta');
+      elPorta(p).classList.add('aberta');
       Bau.som.rangido();
     }
     setTimeout(function () {
-      p.el.classList.remove('aberta');
+      elPorta(p)?.classList.remove('aberta');
       setTimeout(function () { p.aberta = false; algumaAberta = false; Bau.som.batida(); }, 900);
       p.ate = performance.now() + 14000;
     }, 4200 + Math.random() * 1800);
@@ -182,8 +184,7 @@ Bau.decor = (function () {
       '<path d="M45 0 v14" stroke="#6b5326" stroke-width="4"/><path d="M45 14 C20 40 10 80 6 110 C30 118 60 118 84 110 C78 70 66 40 45 14Z" fill="#a32424"/>',
       'gorro-saci', `left:${naDir(400, 90)}px;top:330px`, dir);
     gorro.setAttribute('role', 'button');
-    gorro.setAttribute('aria-label', 'Gorro vermelho');
-    gorro.addEventListener('click', function (ev) { ev.stopPropagation(); Bau.eggs && Bau.eggs.saci(ev); });
+    gorro.setAttribute('aria-label', 'Gorro vermelho');   // clique: delegação em corredor.js
     const pe = '<ellipse cx="20" cy="40" rx="14" ry="26"/><circle cx="10" cy="8" r="4"/><circle cx="20" cy="5" r="4"/><circle cx="30" cy="8" r="4"/>';
     [[640, 300], [740, 460], [630, 620], [735, 780]].forEach(function (p) {
       svg(40, 70, '0 0 40 70', `<g fill="#070504" fill-opacity=".8" transform="rotate(180 20 35)">${pe}</g>`, '', `left:${p[0]}px;top:${noChao(p[1], 70)}px`, chao);
@@ -219,8 +220,7 @@ Bau.decor = (function () {
 
     /* Sala do Baú (RA) */
     const sala = criar('div', 'porta-lateral', `left:${naDir(4310, 220)}px;top:200px;width:220px;height:700px`, dir);
-    sala.title = 'Sala do Baú — Realidade Aumentada';
-    sala.addEventListener('click', function () { window.location.href = (Bau.ROTAS && Bau.ROTAS.ra) || '/ra.html'; });
+    sala.title = 'Sala do Baú — Realidade Aumentada';     // clique: delegação em corredor.js
     criar('div', 'placa', `left:${naDir(4310, 220)}px;top:150px;width:220px`, dir, 'SALA DO BAÚ · RA');
 
     /* portas */
@@ -231,7 +231,7 @@ Bau.decor = (function () {
   function atualizar(e, agora) {
     if (!e.dentro || agora - ultimaChecagem < 700) return;
     ultimaChecagem = agora;
-    if (algumaAberta || document.getElementById('dossie').hidden === false) return;
+    if (algumaAberta || !Bau.livre()) return;
     for (const p of portas) {
       const dist = p.cfg.prof - e.camZ;
       if (dist < 220 || dist > 1400 || agora < p.ate) continue;
@@ -240,5 +240,10 @@ Bau.decor = (function () {
     }
   }
 
-  return { montar, atualizar, PORTAS, get portas() { return portas; } };
+  function clicarPorta(id) {
+    const p = portas.find(x => String(x.cfg.id) === String(id));
+    if (p) abrir(p, performance.now());
+  }
+
+  return { montar, atualizar, clicarPorta, PORTAS, get portas() { return portas; } };
 })();

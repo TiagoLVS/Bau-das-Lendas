@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#08090b" />
   <title>Baú das Lendas | Ritual de Descoberta em RA</title>
-  <!-- Bibliotecas mantidas nas mesmas versões do protótipo que você já usou. -->
+  <!-- Three.js 0.160 (mesma versão do projeto), build minificado; GLTFLoader só é baixado ao montar o baú. -->
   <script type="importmap">
     {
       "imports": {
-        "three": "/vendor/three.module.js"
+        "three": "/vendor/three.module.min.js",
+        "three/addons/": "/vendor/addons/"
       }
     }
   </script>
@@ -37,6 +38,10 @@
     .action:disabled { cursor:wait;opacity:.5; }
     .action.secondary { color:#e5d7d1;background:rgba(12,13,17,.94);border-color:#655557; }
     [hidden] { display:none!important; }
+    #convite { pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:380px; }
+    #convite p { margin:0;font-size:12px;line-height:1.4;color:#e1cfca; }
+    #convite .action { text-decoration:none; }
+    #verificarConta { pointer-events:auto; }
     #hint { color:#9e9292;font-size:11px;max-width:345px;line-height:1.4;margin:3px 0; }
     #rewardOverlay { position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(55,14,20,.78),rgba(3,4,7,.96) 78%);padding:calc(14px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom)); }
     #rewardOverlay:before { content:'';position:absolute;inset:0;pointer-events:none;opacity:.22;background:repeating-linear-gradient(90deg,transparent 0,transparent 3px,rgba(255,255,255,.025) 4px,transparent 5px); }
@@ -45,7 +50,20 @@
     .reward-heading .eyebrow { color:#c7a6a3; }
     .reward-heading h2 { margin:4px 0 0;font:600 clamp(28px,7vw,37px)/1 'Cormorant Garamond',Georgia,serif; }
     #cardStage { --card-width:min(72vw,275px,32dvh * .73);position:relative; width:min(72vw,275px,calc(49dvh * .72)); height:min(100vw,380px,49dvh);max-height:380px;perspective:1200px;flex-shrink:1; }
+    /* Inclinação (sensor) e giro (frente/verso) em wrappers separados. */
+    #cardTilt { position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)); }
+    #cardTilt.inclinando { will-change:transform; }
     #cardRotor { position:absolute;inset:0;transform-style:preserve-3d;transition:transform .78s cubic-bezier(.2,.8,.2,1); }
+    .inclinacao-controle { display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center; }
+    .inclinacao-controle[hidden] { display:none; }
+    .inclinacao-botao { min-height:38px;padding:8px 14px;background:transparent;border:1px solid #655557;border-radius:5px;color:#e5d7d1;font:700 10px 'DM Sans',sans-serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer; }
+    .inclinacao-botao[aria-pressed="true"] { border-color:#c89990; }
+    .inclinacao-aviso { max-width:300px;font-size:11px;line-height:1.4;color:#b6a4a1; }
+    .inclinacao-aviso:empty { display:none; }
+    #help { pointer-events:auto;max-width:390px;margin:2px auto 0;font-size:11px;line-height:1.5;color:#b6a4a1;text-align:left; }
+    #help summary { cursor:pointer;min-height:36px;display:flex;align-items:center;justify-content:center;letter-spacing:.14em;text-transform:uppercase;color:#d2c3c0; }
+    #help a { color:#e5c8c3; }
+    #help ul { margin:4px 0 0;padding-left:18px; }
     .cardFace { position:absolute;inset:0;overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:2px solid #a16b69;border-radius:10px;background:radial-gradient(ellipse at 50% 20%,#272028,#101016 57%,#08090c);box-shadow:0 0 0 5px #161114,0 0 0 6px #654748,0 18px 56px #000b,inset 0 0 60px #0b080a; }
     #faceB { transform:rotateY(180deg); }
     .faceContent { width:100%;height:100%;padding:15px;display:flex;flex-direction:column;text-align:center;gap:9px; }
@@ -84,13 +102,28 @@
     <div>
       <div class="row"><span class="eyebrow">ARQUIVO DAS SOMBRAS · RITUAL</span><a id="home" href="/">← INÍCIO</a></div>
       <h1>O ritual de descoberta</h1>
-      <span id="progress">Carregando 60 registros...</span>
-      <p id="status" role="status" aria-live="polite">Preparando a experiência de realidade aumentada.</p>
+      <span id="progress">Verificando sua conta…</span>
+      <p id="status" role="status" aria-live="polite">Toque em INICIAR CÂMERA para começar.</p>
     </div>
     <div class="bottom">
-      <button class="action" id="start" disabled>INICIAR CÂMERA</button>
+      <button class="action" id="start">INICIAR CÂMERA</button>
       <button class="action" id="openChest" hidden>ABRIR BAÚ</button>
-      <p id="hint">Mantenha o QR 02 inteiro visível, com boa luz. O baú só abre quando você pedir.</p>
+      <div id="convite" hidden>
+        <p>Entre na sua conta para ler o QR e colecionar cartas.</p>
+        <a class="action secondary" id="entrarParaLer" href="/?conta=1&amp;retorno=ritual">Entrar para ler o QR</a>
+      </div>
+      <button class="action secondary" id="verificarConta" hidden>VERIFICAR A CONTA DE NOVO</button>
+      <p id="hint">Mantenha o QR do baú da sua conta inteiro visível, com boa luz. O baú só abre quando você pedir.</p>
+      <details id="help">
+        <summary>Ajuda da câmera</summary>
+        <ul>
+          <li>Ver a imagem da câmera não exige conta. Ler o QR, abrir o baú e guardar cartas exigem entrar na conta.</li>
+          <li>Precisa de HTTPS (ou localhost), permissão de câmera e, para o baú, WebGL (gráficos 3D).</li>
+          <li>Cada conta tem o próprio QR do baú; há também um QR de teste, que só confere a leitura. <a href="/?qr=1">Ver ou imprimir o seu QR e o QR de teste</a>.</li>
+          <li>Abrir a página ou reconhecer o QR não entrega carta: só o toque em ABRIR BAÚ.</li>
+          <li>Sem câmera? Volte à <a href="/">casa</a> ou veja suas cartas no <a href="/?album=1">Álbum</a>.</li>
+        </ul>
+      </details>
     </div>
   </div>
 
@@ -98,20 +131,23 @@
     <div class="reward-layout">
       <div class="reward-heading"><span class="eyebrow">REGISTRO ENCONTRADO · SORTEIO IGUALITÁRIO</span><h2>Uma lenda despertou.</h2></div>
       <div id="cardStage">
-        <div id="cardRotor">
-          <div class="cardFace" id="faceA"></div>
-          <div class="cardFace" id="faceB"></div>
+        <div id="cardTilt">
+          <div id="cardRotor">
+            <div class="cardFace" id="faceA"></div>
+            <div class="cardFace" id="faceB"></div>
+          </div>
         </div>
       </div>
       <div class="reward-controls">
         <span class="reward-caption" id="flipLabel">FACE 1 DE 3 · ILUSTRAÇÃO E ATRIBUTOS</span>
         <button class="action" id="flipButton">GIRAR CARTA →</button>
+        <div id="tiltControl"></div>
         <button class="action secondary" id="rescanButton">ESCANEAR NOVAMENTE</button>
         <span class="reward-caption" id="demoNotice">Coleção salva na sua conta. <a href="/?album=1">Abrir meu grimório</a></span>
       </div>
     </div>
   </div>
-  <script src="/vendor/jsQR.js"></script>
+  <!-- jsQR, Three.js e o baú só são carregados (por ra-leitor.js) com sessão confirmada. -->
   <script type="module" src="/ra.js"></script>
 </body>
 </html>

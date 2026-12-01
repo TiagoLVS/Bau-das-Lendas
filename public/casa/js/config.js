@@ -1,11 +1,73 @@
 window.Bau = window.Bau || {};
 Bau.ROTAS = {
   inicio: '/',
-  explorar: '/casa/index.html',
-  lendas: '/?lendas=1',
+  explorar: '/',
+  lendas: '/?album=1',
   grimorio: '/?album=1',
   cartas: '/casa/cartas.html',
   conta: '/?conta=1',
-  portais: '/?portais=1',
+  portais: '/?qr=1',   // QR do baú da conta + QR de teste
   ra: '/ra.html'
 };
+
+/* ---------- casa como página inicial do site ----------
+   O site (/) mostra esta casa embutida, sob o cabeçalho Início · Álbum · Câmera.
+   Aberta diretamente, ela leva ao site para não duplicar o cabeçalho e a conta. */
+(function () {
+  const query = new URLSearchParams(location.search);
+  const embutida = query.get('embutido') === '1' && window.parent !== window;
+  if (!embutida) {
+    const destino = new URLSearchParams();
+    if (query.get('brilho')) destino.set('brilho', query.get('brilho'));
+    location.replace('/' + (destino.toString() ? '?' + destino : ''));
+    return;
+  }
+  Bau.embutida = true;
+  document.documentElement.classList.add('embutida');
+  // Links da casa (RA, conta, cartas) abrem na janela do site, não dentro do quadro.
+  document.querySelectorAll('a[href]').forEach(function (a) { a.target = '_top'; });
+})();
+
+// Pausa pedida pelo site (álbum/conta abertos por cima) ou aba em segundo plano.
+Bau.pausado = false;
+Bau.livre = function () { return !Bau.pausado && !document.hidden; };
+// Laços que pararam por pausa/aba oculta se registram aqui para voltar.
+Bau.aoRetomar = [];
+Bau.retomar = function () { if (Bau.livre()) Bau.aoRetomar.forEach(function (f) { f(); }); };
+// Ao parar (aba oculta), pausa também as animações recém-criadas que o laço ainda não adotou.
+document.addEventListener('visibilitychange', function () { if (!Bau.livre() && Bau.animacoes) Bau.animacoes.revisar(); Bau.retomar(); });
+// Movimento reduzido do sistema: respeitado em toda a casa.
+Bau.movimentoReduzido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* ---------- animações ambientes no ritmo da casa ----------
+   Medido: as animações CSS infinitas (lâmpadas piscando, pêndulos, olhos, scanner…) faziam o
+   navegador recompor a cena 3D inteira a 60 quadros/s mesmo com a câmera parada (GPU ~99%).
+   Aqui elas são pausadas e avançadas pelo laço da casa (~30 Hz, corredor.js). Continuam se
+   mexendo do mesmo jeito; param quando a casa está pausada (Álbum/conta) ou a aba oculta.
+   Animações finitas (aparições, portas, transições) não são tocadas. */
+Bau.animacoes = (function () {
+  const geridas = new Set();
+  let desdeRevisao = 0;
+  function infinita(a) { return a.effect && a.effect.getTiming().iterations === Infinity && typeof a.animationName === 'string'; }
+  function revisar() {
+    desdeRevisao = 0;
+    document.getAnimations().forEach(function (a) {
+      if (!geridas.has(a) && infinita(a)) { a.pause(); geridas.add(a); }
+    });
+  }
+  let ativas = 0;
+  function avancar(dt) {
+    desdeRevisao += dt;
+    if (desdeRevisao > 1500) revisar();          // pega elementos novos (aparições, jardim)
+    ativas = 0;
+    geridas.forEach(function (a) {
+      const alvo = a.effect && a.effect.target;
+      if (!alvo || !alvo.isConnected || a.playState === 'idle') { geridas.delete(a); return; }
+      // Elementos de trechos já na névoa (longe da câmera) ficam parados até a câmera chegar.
+      const trecho = alvo.closest && alvo.closest('[data-za]');
+      if (trecho && Bau.trechos && !Bau.trechos.animaEm(Number(trecho.dataset.za), Number(trecho.dataset.zb))) return;
+      ativas++;
+      a.currentTime = (a.currentTime || 0) + dt;
+    });
+  }
+  return { revisar, avancar, get quantidade() { return geridas.size; }, get ativas() { return ativas; } };
+})();

@@ -17,11 +17,11 @@ from app.core.security import COOKIE_NAME
 from app.db.session import get_db
 from app.models import AuthSession, Base, DrawRequest, Legend, User, UserCard
 from app.services.catalog import seed_catalog
-from conftest import HEADERS, register
+from conftest import HEADERS, qr, register
 
 
 def draw(client, key='first', **kwargs):
-    return client.post('/api/draws', headers={'Idempotency-Key': key}, **kwargs)
+    return client.post('/api/draws', headers={**qr(client), 'Idempotency-Key': key}, **kwargs)
 
 
 def test_registration_login_logout_and_revocation(client, engine):
@@ -227,3 +227,26 @@ def test_concurrent_draws_postgresql(client, app, engine, same_key):
     if same_key:
         assert all(r == results[0] for r in results)
     assert client.get('/api/album/progress').json()['obtained'] == expected
+
+
+def test_draw_requires_the_qr_of_the_same_account(client, app):
+    """O baú só abre com o QR da conta logada; QR ausente, de outra conta ou adulterado: 403."""
+    register(client, 'dona@example.com')
+    mine = client.get('/api/qr').json()['token']
+    assert client.get('/api/qr').json()['token'] == mine, 'o QR da conta é estável'
+    assert len(mine) == 22 and 'dona' not in mine, 'código opaco (não revela a conta)'
+    sem_qr = client.post('/api/draws', headers={'Idempotency-Key': 'sem-qr'})
+    assert sem_qr.status_code == 403 and 'QR da sua conta' in sem_qr.json()['detail']
+    adulterado = client.post('/api/draws', headers={'Idempotency-Key': 'x', 'X-Bau-Qr': mine[:-1] + ('A' if mine[-1] != 'A' else 'B')})
+    assert adulterado.status_code == 403
+    with TestClient(app, headers=HEADERS) as other:
+        register(other, 'outra@example.com')
+        theirs = other.get('/api/qr').json()['token']
+        assert theirs != mine
+        assert other.post('/api/draws', headers={'Idempotency-Key': 'trocado', 'X-Bau-Qr': mine}).status_code == 403
+        assert other.get('/api/album/progress').json()['obtained'] == 0
+    assert client.get('/api/album/progress').json()['obtained'] == 0, 'nenhuma tentativa recusada concedeu carta'
+    assert draw(client, 'certo').status_code == 200
+    assert client.get('/api/qr').status_code == 200
+    client.post('/api/auth/logout')
+    assert client.get('/api/qr').status_code == 401, 'sem sessão não há QR'

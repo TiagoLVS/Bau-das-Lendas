@@ -210,7 +210,7 @@ Bau.aparicoes = (function () {
   function agendar(ms) {
     setTimeout(function () {
       const e = est();
-      const livre = e.dentro && document.getElementById('dossie').hidden && !document.hidden;
+      const livre = e.dentro && Bau.livre();
       if (livre) sortear();
       agendar(7000 + Math.random() * 5000);
     }, ms);

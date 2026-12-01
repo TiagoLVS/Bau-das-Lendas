@@ -1,4 +1,6 @@
 // Gerado automaticamente. Edite public/lendas-ra.json.
+export type Fonte = { titulo: string; url?: string; nota?: string }
+
 export type Lenda = {
   id: string
   numero: number
@@ -12,6 +14,7 @@ export type Lenda = {
   categoria: string
   imagem: string
   provisoria?: boolean
+  fontes?: Fonte[]
 }
 
 export const lendas: Lenda[] = [
@@ -55,7 +58,14 @@ export const lendas: Lenda[] = [
     "notaEncontro": "se vc frequentar templos",
     "categoria": "",
     "imagem": "/casa/img/cartas/kiyohime.jpg",
-    "provisoria": false
+    "provisoria": false,
+    "fontes": [
+      {
+        "titulo": "Dojoji engi emaki — Museu de História da Província de Hyogo",
+        "url": "https://rekihaku.pref.hyogo.lg.jp/en/digital_museum/ebanashi/sakuhin/st0004",
+        "nota": "Narrativa ilustrada medieval: promessa de Anchin, transformação em serpente, sino de Dōjōji. Consultado em 30/11/2026."
+      }
+    ]
   },
   {
     "id": "tamamo-no-mae",
@@ -138,7 +148,7 @@ export const lendas: Lenda[] = [
     "encontro": 1,
     "notaEncontro": "vamos esperar e fazer muito barulho para que ela n devore nossa única lua",
     "categoria": "",
-    "imagem": "",
+    "imagem": "/casa/img/cartas/bakunawa.jpg",
     "provisoria": false
   },
   {
@@ -152,8 +162,15 @@ export const lendas: Lenda[] = [
     "encontro": 9,
     "notaEncontro": "pague pelos serviços prestados",
     "categoria": "",
-    "imagem": "",
-    "provisoria": false
+    "imagem": "/casa/img/cartas/flautista-de-hamelin.jpg",
+    "provisoria": false,
+    "fontes": [
+      {
+        "titulo": "Prefeitura de Hameln — comunicado sobre a inclusão da Rattenfängersage no inventário nacional alemão de patrimônio cultural imaterial",
+        "url": "https://www.hameln.de/fileadmin/media/Dokumente/Immaterielles_Kulturerbe/Gute_Nachricht.pdf",
+        "nota": "Sustenta a tradição viva da lenda em Hameln. Não sustenta a menção ao museu, a 1284 nem às 130 crianças (pendente). Consultado em 30/11/2026."
+      }
+    ]
   },
   {
     "id": "a-dama-pe-de-cabra",
@@ -166,7 +183,7 @@ export const lendas: Lenda[] = [
     "encontro": 9,
     "notaEncontro": "peça para olhar os pés de seus amados antes de se relacionar",
     "categoria": "",
-    "imagem": "",
+    "imagem": "/casa/img/cartas/dama-pe-de-cabra.jpg",
     "provisoria": false
   },
   {
@@ -194,7 +211,7 @@ export const lendas: Lenda[] = [
     "encontro": null,
     "notaEncontro": "",
     "categoria": "",
-    "imagem": "",
+    "imagem": "/casa/img/cartas/licaao.jpg",
     "provisoria": false
   },
   {
@@ -208,7 +225,7 @@ export const lendas: Lenda[] = [
     "encontro": 6,
     "notaEncontro": "",
     "categoria": "",
-    "imagem": "",
+    "imagem": "/casa/img/cartas/holandes-voador.jpg",
     "provisoria": false
   },
   {
@@ -222,7 +239,7 @@ export const lendas: Lenda[] = [
     "encontro": null,
     "notaEncontro": "",
     "categoria": "",
-    "imagem": "",
+    "imagem": "/casa/img/cartas/barba-azul.jpg",
     "provisoria": false
   },
   {
@@ -236,8 +253,15 @@ export const lendas: Lenda[] = [
     "encontro": 9,
     "notaEncontro": "se vc pegar o trem errado pode cair na estação da morte mesmo",
     "categoria": "",
-    "imagem": "",
-    "provisoria": false
+    "imagem": "/casa/img/cartas/negrinho-do-pastoreio.jpg",
+    "provisoria": false,
+    "fontes": [
+      {
+        "titulo": "TAMBARA, Elomar. A leitura escolar como construção ideológica: o caso da lenda do Negrinho do Pastoreio (1857-1906). Revista História da Educação (ASPHE/UFRGS)",
+        "url": "https://seer.ufrgs.br/index.php/asphe/article/view/29202",
+        "nota": "Versões da lenda (formigueiro, Nossa Senhora), cristianização e versão de João Simões Lopes Neto. Consultado em 30/11/2026."
+      }
+    ]
   },
   {
     "id": "ana-jansen",
@@ -250,7 +274,7 @@ export const lendas: Lenda[] = [
     "encontro": 9,
     "notaEncontro": "se vc pegar o trem errado pode cair na estação da morte mesmo",
     "categoria": "",
-    "imagem": "",
+    "imagem": "/casa/img/cartas/ana-jansen.jpg",
     "provisoria": false
   },
   {
@@ -755,7 +779,14 @@ export const lendas: Lenda[] = [
     "notaEncontro": "",
     "categoria": "",
     "imagem": "",
-    "provisoria": false
+    "provisoria": false,
+    "fontes": [
+      {
+        "titulo": "Homero, Odisseia, canto 12 (trad. A. T. Murray) — Perseus Digital Library, Tufts University",
+        "url": "https://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.01.0136:book=12",
+        "nota": "Canto que leva à morte, cera nos ouvidos dos companheiros e Odisseu amarrado ao mastro. Consultado em 30/11/2026."
+      }
+    ]
   },
   {
     "id": "baba-yaga",
@@ -782,7 +813,7 @@ export const lendas: Lenda[] = [
     "encontro": null,
     "notaEncontro": "",
     "categoria": "",
-    "imagem": "",
+    "imagem": "/casa/img/cartas/boitata.jpg",
     "provisoria": false
   },
   {

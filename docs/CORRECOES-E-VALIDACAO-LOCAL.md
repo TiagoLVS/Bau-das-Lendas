@@ -1,0 +1,412 @@
+# Correções e validação local — 30/11/2026
+
+Base: `main` de <https://github.com/TiagoLVS/Bau-das-Lendas>, commit
+`89485a08d6864e78266c8829d4c5d4c4073799bf` (conferido com `git fetch`: a `main` remota não
+mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitHub, publicado
+ou implantado. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
+própria `main` que já estavam na cópia local (`public/casa/`).
+
+## Etapa 5 — QR do baú por conta e QR de teste (30/11/2026, noite)
+
+Os dois QR fixos (QR 01 → site; QR 02 → câmera) foram **removidos**. Cada conta tem agora o
+próprio **QR do baú** (Minha conta → Meu QR do baú, ou `/?qr=1`), e há um **QR de teste** que
+só confere a leitura. O baú abre apenas com sessão válida **e** o QR da mesma conta; o servidor
+confere o código no sorteio (`X-Bau-Qr`; ausente/outra conta/adulterado → 403). Sem mudança no
+banco (código por HMAC do `JWT_SECRET`); trocar o `JWT_SECRET` troca todos os QR. Descrição
+completa, segurança, arquivos e uso: **[QR-POR-CONTA.md](QR-POR-CONTA.md)**.
+
+| Comando (build servido, API de testes 8001, PostgreSQL descartável) | Resultado |
+| --- | --- |
+| `npm test` | 35/35 |
+| `pytest -q` com `TEST_DATABASE_URL` / sem PostgreSQL | 41 passaram, 2 ignorados / 18 passaram |
+| `node tests/ra-browser.mjs` (com `.y4m`) | 13 verificações (QR de teste, 403 sem código ou com código errado, QR de outra conta recusado, antigo QR 02 ignorado) |
+| `navegacao`, `interface`, `world-integration`, `cards-official`, `visual`, `integration`, `assets`, `inclinacao` | aprovados (atualizados para `/?qr=1` e `X-Bau-Qr`) |
+| `node tests/backend-http-smoke.mjs` | aprovado (403 sem QR; 200 com o QR da conta) |
+
+**Atenção:** QR 01/02 impressos antes desta mudança não abrem mais o baú; imprima o QR da
+conta. A API que você usa na porta 8000 precisa ser **reiniciada** para carregar o backend novo
+(o atalho `scripts/iniciar-local.sh` já faz isso a cada uso). Câmera física e QR impresso: não
+testados.
+
+## Etapa 4 — entrada com velas, câmera pública e leitura autenticada (30/11/2026, noite)
+
+Evidências, tabelas e ambiente de medição: **[DESEMPENHO.md](DESEMPENHO.md#etapa-4-3011-noite-entrada-com-velas-câmera-pública-e-medição-final)**.
+
+**Entrada.** A abertura da etapa 3 (gradientes CSS) foi substituída pela composição da
+referência: o corredor e o portal da cena `World3D` da `main`, renderizados uma vez em imagem
+(`public/entrada/`, 13–23 kB), mais dois castiçais com velas nas laterais (CSS/SVG; chamas com
+oscilação discreta em 2 elementos, paradas com movimento reduzido). Título, tipografia, paleta
+e "Entrar na casa" preservados. Em `/` continuam sem iframe, canvas, áudio ou laço da casa;
+custo medido igual à base de GPU, +28 MB de GTT. Observação: a `main` não tem velas na
+entrada (as luzes verticais quentes eram as ripas da porta); os castiçais foram acrescentados
+a pedido. Se a referência que você tinha em mente for outra, diga qual.
+
+**Câmera.** Causa do bloqueio: `startExperience()` esperava `/auth/me` e `/album/progress`
+antes de habilitar o botão; o 401 virava erro fatal ("Não foi possível preparar a RA…"),
+deixava INICIAR CÂMERA desabilitado e "CARREGANDO 60 REGISTROS…" fixo. Correção:
+
+- `public/ra-camera.js` (novo): prévia de vídeo para qualquer pessoa (`getUserMedia` sem áudio,
+  traseira preferida, fallback para qualquer câmera, um pedido por vez, estados por tipo de
+  erro, liberação ao sair, inclusive de stream concedido depois).
+- `public/ra.js` (reescrito): sessão verificada em paralelo (conta / visitante / API
+  indisponível), revalidada ao voltar o foco/aba (sem polling); convite "Entrar para ler o QR"
+  (`/?conta=1&retorno=ritual`); "VERIFICAR A CONTA DE NOVO" quando a API cai.
+- `public/ra-leitor.js` (novo, código do baú movido): importado só com sessão; jsQR, Three.js e
+  o GLB são baixados aí; `ativar`/`suspender`/`destruir`; respostas atrasadas ignoradas; 401 no
+  sorteio desliga a leitura.
+- `public/qr-tracker.js`: aceita o vídeo da prévia e separa `startScanning`/`stopScanning`
+  (o `start()` antigo continua para os testes).
+- Servidor sem mudança: `POST /api/draws` anônimo continua 401.
+
+**Também:** quadros da parede usam a miniatura `-320.webp` existente (original só em telas de
+alta densidade).
+
+**Arquivos alterados nesta etapa:** `src/App.tsx`, `src/style.css`, `public/entrada/*.webp`
+(novos), `public/ra.html`, `public/ra.js`, `public/ra-camera.js` (novo), `public/ra-leitor.js`
+(novo), `public/qr-tracker.js`, `public/casa/js/cartas.js`, `scripts/medir-consumo.mjs`,
+`tests/ra-browser.mjs` (reescrito), `tests/api-ra.test.mjs`, `tests/navegacao-browser.mjs`,
+`tests/assets-browser.mjs`, docs (README, LEIA-ME, DESEMPENHO, este arquivo, CHECKLIST-CELULAR,
+APRESENTACAO-AMANHA).
+
+**Ajustáveis:** posição e tamanho dos castiçais em `src/style.css` (`.castical-*`); imagens da
+entrada em `public/entrada/`; intervalo mínimo de revalidação da sessão (4 s) em `public/ra.js`.
+
+**Comandos executados** (build servido por `vite preview`, API de testes na porta 8001,
+PostgreSQL 18 descartável na 55433; sua API na 8000 e seu banco não foram tocados):
+
+| Comando | Resultado |
+| --- | --- |
+| `npm test` | 35/35 |
+| `npm run build` | ok |
+| `pytest -q` com `TEST_DATABASE_URL` (banco `bau_test`) / sem PostgreSQL | 39 passaram, 2 ignorados / 17 passaram |
+| `node tests/navegacao-browser.mjs` | 15 verificações |
+| `BAU_FAKE_CAMERA_Y4M=… node tests/ra-browser.mjs` | 12 verificações (matriz da câmera) |
+| `interface`, `world-integration`, `cards-official`, `visual`, `integration`, `assets`, `inclinacao` | aprovados |
+| `node scripts/medir-consumo.mjs` (desktop e `TELA=390x844 MOVEL=1 CPU=4`), 2× cada | tabelas em DESEMPENHO.md |
+
+Ambiente: Chromium headless com GPU real; notebook **na bateria, perfil power-saver**; câmera
+simulada; **sem** webcam física testada, Firefox ou celular físico.
+
+**Pendências reais:** confirmar no seu Firefox com a webcam e num celular (roteiro em
+DESEMPENHO.md); corredor sob CPU 4× limitado pela CPU (22–33 fps na bateria); 43 artes a
+produzir (17/60 vinculadas) e fontes ainda parciais (4 lendas verificadas).
+
+## Etapa 3 — consumo de GPU e memória (30/11/2026, noite)
+
+Pedido: reduzir GPU e memória, carregar a casa por trechos e restaurar a tela inicial, sem
+perder casa, personagens, livro, coleção, flip e inclinação. Evidências completas, tabela
+antes × depois, parâmetros e limitações: **[DESEMPENHO.md](DESEMPENHO.md)**.
+
+**Causas medidas:** casa inteira carregada já em `/` (GPU 36%, +1,26 GB de GTT parada);
+animações CSS infinitas recompondo a cena 3D a 60 quadros/s (corredor parado: GPU 99%; com
+elas pausadas, 14%); todos os ~7 mil nós do corredor montados ao mesmo tempo (memória da
+GPU proporcional aos elementos visíveis); velas do jardim criando 203 camadas; marcas de
+sangue aleatórias acumulando ~60 imagens SVG por visita; laços pedindo quadros com a aba
+oculta.
+
+**O que mudou:**
+
+1. **Tela inicial leve** (`src/App.tsx`, `src/style.css`): título, "Entre devagar…",
+   **Entrar na casa** e link da câmera, fundo em CSS (substituído na etapa 4 pela entrada original com velas). Em `/` não há iframe, personagens,
+   áudio, canvas nem laços. `?album`/`?lendas` abrem o livro sem carregar a casa. Recarregar
+   volta à abertura. Sem seletor de qualidade.
+2. **Ciclo de vida da casa:** criada só em Entrar na casa, com "Abrindo a casa…" e, em falha,
+   **Tentar novamente** / **Voltar ao início**. Álbum e conta **removem** o iframe e guardam
+   a posição (lida da casa no instante de abrir o painel); ao fechar, ela volta no mesmo
+   ponto. **Início** descarrega a casa e devolve o foco a "Entrar na casa".
+3. **Trechos** (`public/casa/js/corredor.js`): 27 trechos de 800 px, montados entre 900 px
+   atrás e 2.800 px à frente da câmera, desmontados só fora de 1.700/3.600 px (histerese),
+   4 em cache (LRU); o resto vira receita HTML. Cliques delegados. Diagnóstico:
+   `Bau.trechos.ativos()` e `Bau.trechos.quadros()`.
+4. **Laço e animações** (`corredor.js`, `planta.js`, `config.js`): ~30 atualizações/s, escrita
+   só quando muda, parada com aba oculta/casa pausada e retomada por `Bau.retomar`; animações
+   infinitas avançadas pelo laço só perto da câmera (600 atrás / 2.400 à frente).
+5. **Jardim** (`jardim.js`, `estilo.css`): palcos fora do DOM quando a câmera está no
+   corredor; velas e moça da janela piscam por `fill-opacity` (203 → 64 camadas).
+6. **Marcas** (`gore.js`): 4 variantes fixas por forma; as imagens se repetem entre visitas.
+7. **Mesa de cartas** (`public/casa/js/cartas-flip.js`): a "FICHA DA LENDA" mostra origem e
+   atributos; o relato completo não é mais publicado ali. Carta conquistada → link **LER O
+   RELATO NO ÁLBUM** (`/?album=1&carta=id`); não conquistada → aviso de que o relato fica no
+   Álbum depois da conquista. Teste: `cards-official` confere que nenhum relato aparece na mesa.
+
+**Resultado (desktop 1366×768, build):** tela inicial 36% → 8% de GPU (≈ base) e +1.263 →
++47 MB de GTT; corredor parado 99% → 35%; corredor andando 99% → 60%; jardim 33% → 22% e
+208 → 64 camadas; Álbum com a casa descarregada (PSS 547 → 417 MB). Seis ciclos completos
+(entrar, 5 saltos, Álbum, Início) sem acúmulo: 183 listeners e ~4 MB de heap após cada um.
+
+**Preservado e verificado nos testes:** menu Início · Álbum · Câmera sem botão de ondas;
+Chapeuzinho, lobo e demais personagens do jardim (animações mantidas); quadros abrindo o
+livro sem conceder carta; livro, coleção, flip e inclinação; sem dossiê, abas, quizzes ou
+limite diário; 60 lendas, 17/60 artes (43 a produzir), fontes parciais (4 lendas), Saci em
+exposição; PNGs, GLB, banco e `.env` intactos; `npm start` com build; porta 5175 com `/api`
+para a 8000.
+
+**Arquivos alterados nesta etapa:** `src/App.tsx`, `src/style.css`,
+`public/casa/js/{corredor,config,main,jardim,decor,planta,gore,cartas-flip}.js`,
+`public/casa/css/estilo.css`; testes `tests/{navegacao,interface,world-integration,cards-official,visual}-browser.mjs`;
+novos `scripts/medir-consumo.mjs` e `scripts/medir-casa-console.js`; documentação (README,
+LEIA-ME, DESEMPENHO, este arquivo, CHECKLIST-CELULAR, DIVERGENCIAS-PDFS,
+APRESENTACAO-AMANHA, `public/casa/LEIA-ME.md`).
+
+**Parâmetros ajustáveis:** constantes no topo de `public/casa/js/corredor.js` (`TRECHO`,
+`CARREGAR_*`, `DESCARREGAR_*`, `CACHE_TRECHOS`, `ANIMAR_*`, `QUADRO_MS`) e
+`LIMITE_CARGA_MS` (25 s) em `src/App.tsx`.
+
+**Comandos executados nesta etapa** (build servido por `vite preview` com a API de testes
+na porta 8001 via `BAU_API_PORT=8001`, porque a 8000 estava ocupada pela sua API, que não
+foi tocada; PostgreSQL 18 descartável na porta 55433):
+
+| Comando | Resultado |
+| --- | --- |
+| `npm test` | 34/34 |
+| `npm run build` | ok |
+| `pytest -q` com `TEST_DATABASE_URL` (banco `bau_test` descartável) | 39 passaram, 2 ignorados |
+| `pytest -q` sem PostgreSQL | 17 passaram, 24 ignorados |
+| `node tests/navegacao-browser.mjs` | 15 verificações (8 tamanhos, inclusive 320×568 e 3 em paisagem; movimento reduzido; ciclo de vida) |
+| `interface`, `world-integration`, `visual`, `integration`, `assets`, `inclinacao` | aprovados |
+| `cards-official` | desktop + celular emulado + isolamento; contas de teste removidas |
+| `ra` com `BAU_FAKE_CAMERA_Y4M` | 4 verificações; QR 02 em ~300 ms |
+| `node scripts/medir-consumo.mjs` (desktop e `TELA=390x844 MOVEL=1 CPU=4`) | tabelas em DESEMPENHO.md |
+| ciclos de entrada/saída (6×) com coleta de lixo forçada pela ferramenta | estável (DESEMPENHO.md) |
+
+Ambiente de validação: Chromium headless com GPU real (desktop); celular **emulado** e CPU 4×
+**simulada**; **nenhum** aparelho físico; Firefox não medido (use
+`scripts/medir-casa-console.js`, instruções em DESEMPENHO.md).
+
+## Decisão visual atual (substitui a navegação de 29/11)
+
+A navegação definida em 29/11 (Dossiê das Lendas, abas "Todas as lendas"/"Minha coleção",
+casa como visita opcional e botão de ondas do modo econômico) **foi substituída**:
+
+1. **A casa da `main` é a experiência principal**, aberta por **Entrar na casa** na tela
+   inicial leve (desde a [etapa 3](#etapa-3--consumo-de-gpu-e-memória-30112026-noite); antes
+   o site abria direto no jardim, o que mantinha a casa inteira carregada em `/`). Dentro
+   dela, a entrada é a própria da casa ("Seguir as pegadas", rolar, deslizar).
+2. **Menu:** marca à esquerda; ao centro **Início · Álbum · Câmera**, com Álbum no centro
+   exato da tela; conta à direita (Entrar / Inscrever-se, ou nome / Minha conta / Sair).
+3. **Dossiê independente removido:** sem opção "Dossiê das Lendas", sem "Ler o dossiê", sem
+   aba "Todas as lendas". **Álbum abre direto o livro.** A leitura acontece na carta
+   conquistada, dentro do livro (frente, relato com fontes, verso).
+4. **Botão de ondas removido** do cabeçalho, sem espaço reservado. Movimento reduzido do
+   sistema (`prefers-reduced-motion`) continua respeitado automaticamente.
+
+## Problemas, causas e correções
+
+### 1. Casa relegada a um link opcional
+- **Reprodução:** abrir `http://localhost:5175`: aparecia o corredor React (`World3D`) com o
+  texto "Esta casa guarda histórias…" e a casa só por "Visitar a casa assombrada · opcional".
+- **Causa:** na `main`, a página React era uma antessala e qualquer rolagem levava a
+  `/casa/index.html` (`App.tsx`, comentário "NOVA CASA OFICIAL"). Em 29/11 eu retirei esse
+  redirecionamento e deixei a casa como link opcional. Há duas cenas: `World3D` (React/WebGL,
+  antessala) e `public/casa/` (CSS 3D, a casa oficial à qual a `main` levava).
+- **Correção** (revista na etapa 3: hoje o iframe só é criado em **Entrar na casa**): a página inicial passa a exibir `public/casa/index.html?embutido=1` num
+  `iframe` abaixo do cabeçalho (um só cabeçalho e uma só conta). `/casa/index.html` aberto
+  sozinho redireciona para `/` (preserva `?brilho=` do modo projetor). Início fecha painéis e
+  volta à casa; se já está na casa, volta ao portão (como a marca da casa fazia). O
+  `World3D` não é mais carregado na página inicial (arquivos preservados).
+- **Interações da casa mantidas:** jardim → porta → corredor, rolar/deslizar/setas, olhar com
+  mouse e giroscópio, ficha com anterior/próximo, planta, aparições, portas, som, easter eggs.
+- **Interações adaptadas:** "ABRIR DOSSIÊ" virou **"VER NO ÁLBUM"**: abre o livro na carta
+  (leitura se conquistada; senão, a folha da posição lacrada com aviso). Clique no quadro e
+  Enter fazem o mesmo. Nada concede carta. O dossiê próprio da casa saiu. A exposição do Saci
+  abre a mesa de cartas.
+- **Arquivos:** `src/App.tsx`, `src/style.css`, `src/Album.tsx`, `src/Conta.tsx`,
+  `public/casa/js/config.js`, `main.js`, `corredor.js`, `planta.js`, `aparicoes.js`,
+  `decor.js`, `easter-eggs.js`, `public/casa/index.html`, `public/casa/css/estilo.css`.
+
+### 2. Clique nos quadros da parede não funcionava (defeito já presente na `main`)
+- **Reprodução:** na casa original da `main`, apontar e clicar no quadro da lenda atual:
+  o dossiê não abria. O alvo real do clique era o contêiner `#mundo`.
+- **Causa:** no Chrome, o teste de clique de elementos inclinados em `preserve-3d` devolve o
+  contêiner; `elementsFromPoint` devolve a pilha correta.
+- **Correção:** quando o clique cai no contêiner, a casa consulta a pilha no ponto e repassa
+  o clique ao quadro do topo (`corredor.js`). Verificado com clique real do mouse.
+
+### 3. Botão de ondas
+- **Causa:** `menu-movimento`, ligado ao "modo econômico" (movimento reduzido + sem cena 3D).
+- **Correção:** removido do cabeçalho e do CSS; a preferência herdada
+  (`bau-das-lendas-movimento-reduzido` no `localStorage`) é apagada ao abrir o site e não
+  bloqueia mais a inclinação das cartas. `prefers-reduced-motion` continua desligando
+  animações, balanço da câmera, olhar por giroscópio da casa e inclinação das cartas.
+
+### 4. Menu centralizado
+- O grupo Início · Álbum · Câmera é uma grade `1fr auto 1fr`: Álbum no centro exato,
+  vizinhos encostados nele; a marca e a conta ficam nas colunas laterais iguais. Em retrato
+  estreito (≤560 px), duas linhas: marca + conta / menu (Álbum segue no centro da tela).
+- Verificado em 8 tamanhos (de 320×568 a 1440×900, retrato e paisagem): centro do Álbum a
+  ≤2 px do centro da tela, sem sobreposição nem rolagem lateral, também com nome longo.
+
+### 5. Capa do Grimório estreita e título cortado em 320×568
+- **Causa:** tipografia fixa da capa (título com mínimo de 24 px e espaçamento largo) numa
+  página de ~130 px.
+- **Correção:** a capa usa *container queries* (a tipografia acompanha a largura real da
+  página; valores antigos como teto e como alternativa sem suporte). O livro também desconta
+  a altura do cabeçalho; em retrato baixo o título "Grimório dos Esquecidos" do painel some
+  (a capa continua com o nome).
+- **Regressão:** `navegacao-browser.mjs` mede o título da capa (dentro da página, nenhuma
+  palavra em mais de uma linha, ≥12 px), Fechar alcançável e cabeçalho sem cobrir o livro em
+  8 tamanhos e com zoom de texto 125% em 320×568. Capturas em `tests/artifacts/navegacao/`.
+
+### 6. Falhas de teste relatadas
+
+| Teste | Expectativa | Causa | Correção |
+| --- | --- | --- | --- |
+| `hauntings.test.mjs` | demonstração começava com `olhos` | O catálogo retirou de propósito as aparições de olhos (comentário no código e decisão de 04/11 em `APRESENTACAO-AMANHA.md`); o teste ficou desatualizado. | Expectativa atualizada para a sequência real (`espelho, lobo, saci, alta, boitata`, igual a `SEQUENCIA_APRESENTACAO`) e nova asserção de que nenhum evento `olhos` existe. |
+| `interface-browser.mjs` | contador/anterior/próximo/teclado na "travessia" React | A travessia React deixou de ser a entrada (já na `main`). | Mesmas verificações agora na casa (ficha "REGISTRO 0X / 60", botões, seta do teclado), além de casa abaixo do cabeçalho, QRs e livro, em 6 tamanhos. Histórico no cabeçalho do arquivo. |
+| `world-integration-browser.mjs` | rolagem, olhar, card abrindo o registro, aparições, interiores (cena React) | Mesma causa. | Reescrito para a casa: aparições 1–9 sem erro, rolar para frente/trás, olhar para os dois lados, clique real no quadro abrindo o mesmo registro no livro sem conceder carta, portas na planta, RA. O arraste com botão direito e os interiores 3D eram exclusivos da cena React e não existem na casa. |
+| `assets-browser.mjs` (última asserção) | 8 cartas desbloqueadas numa conta com as 60 | Expectativa contraditória (a própria mensagem dizia "o progresso inclui as 60"). | Agora: 60 desbloqueadas, N com arte oficial, 60−N sem arte. O trecho do índice do dossiê virou a mesma verificação no livro, conferindo que cada arte carrega. |
+| `cards-official-browser.mjs` | dependia da conta de demonstração local | Credenciais da instância exclusiva. | Ver item 7. |
+
+Os testes também deixaram de apontar, por padrão, para o Chrome do Windows e passaram a usar
+a GPU (`BAU_TEST_SOFTWARE=1` força renderização por software, na qual a casa roda a 2–3 fps e
+os testes da casa expiram).
+
+### 7. Teste das cartas sem a conta de demonstração
+- A conta é criada pela API (cadastro real, senha aleatória, cookie, CSRF). As cartas
+  ilustradas são gravadas por `backend/conta_teste.py` **no banco de testes** (exige
+  `BAU_TEST_DATABASE_URL`, recusa o banco de uso, só aceita `@example.com`, não imprime URL
+  nem senha). Ao final, remove só as contas criadas pela execução. Sem rota de produção.
+- Cobre: artes oficiais e Saci, prévia pública × conquista (virar prévia não conquista),
+  bloqueadas/desbloqueadas, ampliação, flip por toque/clique/teclado, controle de inclinação
+  só em tela de toque, livro, casa com a mesma coleção, jardim ↔ corredor, leitura no livro
+  a partir da casa, isolamento entre contas, coleção forjada no `localStorage`, catálogo
+  local quando a API falha, arquivos do backend não servidos e ausência de rolagem lateral.
+- Duas cópias do React: conferido no modo dev em `?portais=1`, `?album=1` e na mesa de
+  cartas — sem "Invalid hook call" e sem rolagem lateral.
+
+### 8. Build antes de iniciar (`npm start`)
+- `package.json`: `prestart` = `npm run build` (que já roda `prebuild`: sincroniza imagens,
+  catálogo TS/SQL e arquivos da RA, depois `tsc` e `vite build`); `start` =
+  `vite preview --host localhost --port 5175 --strictPort`. `vite.config.ts`: `preview` com
+  `localhost:5175`, `strictPort` e proxy `/api` → `127.0.0.1:${BAU_API_PORT || 8000}`.
+- Verificado: build com erro de TypeScript (arquivo temporário) → saída 2, servidor **não**
+  inicia; porta 5175 ocupada → build feito, erro "Port 5175 is already in use", saída 1,
+  nenhum processo encerrado nem outra porta escolhida.
+- Atalhos `scripts/iniciar-local.sh` e `scripts/iniciar-local.ps1`: conferem venv, `.env` e
+  `node_modules`, recusam portas ocupadas, iniciam a API sem `--reload`, esperam
+  `/api/health`, rodam `npm start`; Ctrl+C encerra ambos. O `.sh` foi executado aqui (API na
+  8001 apontada por variáveis para o banco de testes; saúde ok; site servido; Ctrl+C liberou
+  as portas). O `.ps1` **não foi executado** (sem PowerShell nesta máquina).
+- Docker: nenhum comando ativo usa Docker, Compose ou Testcontainers; menções restantes estão
+  em relatórios marcados como históricos.
+
+### 9. Conteúdo
+- **Fontes:** 4 lendas com fontes conferidas por leitura da página (Kiyohime, As Sereias de
+  Odisseu, Negrinho do Pastoreio, Flautista de Hamelin — esta parcial). Detalhes, pendências e
+  causas em [FONTES.md](FONTES.md).
+- **Artes:** encontradas em `~/Imagens/Baú das Lendas/` e `~/Downloads/` artes no padrão das
+  oficiais. A pasta é a origem das 8 artes já vinculadas (comparação pixel a pixel). Vinculadas
+  7 novas, uma por lenda e com o nome impresso na carta: Bakunawa, Boitatá, A Dama Pé-de-Cabra,
+  O Flautista de Hamelin, Licaão, O Holandês Voador, Ana Jansen (JPG 768×1152, proporção
+  original, + WebP de 320 px; originais intocados). Entre versões alternativas, a equipe
+  escolheu "Negrinho do Pastoreio ao amanhecer.png" e "A chave manchada no espelho.png"
+  (Barba Azul), também vinculadas. Total: **17 de 60**. Inventário das 43 ausentes, com
+  caminho esperado, em [IMAGENS.md](IMAGENS.md).
+
+## Reutilizar o banco desta máquina
+
+Nada precisa ser recriado. Para o banco receber as 9 artes e as fontes desta etapa, execute
+**uma vez** `database/02_catalogo.sql` no Query Tool conectado a `bau_das_lendas` (ou
+`cd backend && .venv/bin/python -m app.services.catalog`). Contas, cartas e sorteios são
+preservados; a estrutura e a revisão Alembic `0001` não mudam. Depois, o uso normal é:
+
+```bash
+bash scripts/iniciar-local.sh        # Windows: powershell -ExecutionPolicy Bypass -File scripts\iniciar-local.ps1
+```
+
+e abrir <http://localhost:5175>. Instalação do zero (outra máquina): [README](../README.md).
+
+## Comandos executados na validação anterior (tarde de 30/11)
+
+Ambiente: Kubuntu, Node 24.18, Python 3.14.4, PostgreSQL 18.6 **descartável** (cluster
+próprio no diretório temporário, porta 55433), instalado pelos próprios arquivos de
+`database/` com role `bau_app`. O seu PostgreSQL (porta 5432) e o seu `backend/.env` não
+foram usados por nenhum teste; a API de teste recebeu `DATABASE_URL`, `JWT_SECRET`,
+`COOKIE_SECURE` e `ALLOWED_ORIGINS` por variáveis de ambiente.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm test` | 34/34 |
+| `npm run build` | ok (~2 s); `index` 232 kB / 73 kB gzip, `Album` 153 kB |
+| `pytest -q` com `TEST_DATABASE_URL` (banco `bau_test` separado) | 39 passaram, 2 ignorados (variantes SQLite dos testes de concorrência) |
+| `pytest -q` sem PostgreSQL | 17 passaram, 24 ignorados |
+| `node tests/navegacao-browser.mjs` (contra `npm start`) | 11 verificações |
+| `node tests/inclinacao-browser.mjs` | 9 verificações (eventos simulados) |
+| `node tests/ra-browser.mjs` com câmera falsa | 4 verificações; QR 02 em ~320 ms |
+| `node tests/interface-browser.mjs` | 6 tamanhos (2 rodadas seguidas) |
+| `node tests/world-integration-browser.mjs` | 3 blocos |
+| `node tests/cards-official-browser.mjs` | desktop + celular + isolamento; 4 contas de teste removidas |
+| `node tests/assets-browser.mjs`, `integration-browser.mjs`, `visual-browser.mjs` | aprovados |
+| Seed `02_catalogo.sql` reaplicado no banco de teste | 130 cartas de teste antes e depois; 15 artes; 4 com fontes |
+| HTTP: `/api/health`, `/`, `/casa/index.html`, `/ra.html`, `/modelos/bau.glb`, vendor, catálogo, WebP | 200 no build servido |
+
+Câmera e sensores: **simulados** (eventos de orientação sintéticos; câmera falsa `.y4m`
+mostrando o QR 02). **Navegador real no desktop:** Chromium headless com GPU AMD real.
+**Aparelho físico:** nenhum. **Não testado:** Android antigo, iPhone/Safari, câmera e
+sensores reais, rede móvel, PowerShell/Windows.
+
+## Como repetir os testes
+
+Use uma API ligada a um **banco de testes** (nunca o de uso): crie `bau_das_lendas_test`
+pelos SQLs de `database/` e rode a API apontando para ele, por exemplo
+`DATABASE_URL=postgresql+psycopg://...bau_das_lendas_test uvicorn ...`. Depois:
+
+```bash
+npm test                                          # Node
+npm start                                         # build + site em localhost:5175 (outro terminal)
+npx playwright install chromium                   # uma vez
+export BAU_TEST_DATABASE_URL=postgresql+psycopg://...bau_das_lendas_test
+export BAU_PYTHON=backend/.venv/bin/python
+node tests/navegacao-browser.mjs
+node tests/inclinacao-browser.mjs
+node tests/ra-browser.mjs                         # BAU_FAKE_CAMERA_Y4M=qr02.y4m para a câmera falsa
+node tests/interface-browser.mjs
+node tests/world-integration-browser.mjs
+node tests/cards-official-browser.mjs
+node tests/assets-browser.mjs
+node tests/integration-browser.mjs
+node tests/visual-browser.mjs
+cd backend && TEST_DATABASE_URL=postgresql+psycopg://...bau_test .venv/bin/python -m pytest -q
+```
+
+`npm run test:navegador` roda as suítes de navegador em sequência. Elas criam contas
+`@example.com`; o `cards-official` remove as suas.
+
+## Efeitos, custos e manutenção
+
+- **Positivo:** a casa volta a ser a abertura, com o menu pedido; o livro é o único acesso à
+  coleção; clique nos quadros passou a funcionar; a casa ficou 2–3× mais fluida sob CPU
+  limitada; capa legível em telas pequenas; uso local por build obrigatório.
+- **Custo:** entrar na casa baixa ~547 kB (34 arquivos) e cria um segundo documento
+  (iframe); voltar do Álbum recria a casa. Sem GPU a casa fica lenta. O JS da casa não é
+  minificado. A tela inicial não carrega a casa.
+- **Manutenção:** mudanças em `public/casa/` só entram em `dist/` com novo build (o
+  `npm start` faz). Novas artes: `public/card-art.js` + `python scripts/preparar-imagens.py`.
+  Fontes: campo `fontes` no JSON + `02_catalogo.sql`.
+
+## Acompanhamento
+
+| Item | Estado | Correção | Validação | Dependência restante |
+| --- | --- | --- | --- | --- |
+| Casa como experiência principal | Resolvido e testado | iframe criado por "Entrar na casa"; redirecionamento de `/casa/index.html` | `navegacao`, `interface`, `world-integration`, `cards-official` no build | Teste em aparelho físico |
+| Tela inicial leve; casa por trechos; GPU/memória | Resolvido, medido e testado (etapa 3) | Abertura em CSS; trechos com histerese e cache 4; laço ~30/s; animações só perto da câmera; descarga sob painéis/Início | `navegacao` (ciclo de vida), medições e 6 ciclos em DESEMPENHO.md | Firefox e celular físico |
+| Entrada com velas | Resolvido e testado (etapa 4) | Imagem da cena original + castiçais CSS | `navegacao` (velas visíveis em 8 telas, sem cobrir o botão), medição | Confirmar se é a referência desejada |
+| QR do baú por conta + QR de teste (QR 01/02 removidos) | Resolvido e testado (etapa 5) | `GET /api/qr`, `X-Bau-Qr` no sorteio, painel `/?qr=1` | `ra` (13), backend, smoke HTTP | Câmera física com QR impresso |
+| Câmera pública; QR e baú com conta | Resolvido e testado (etapa 4) | `ra-camera.js`, `ra.js`, `ra-leitor.js` | `ra` (12 verificações), `api-ra` | Webcam real no Firefox; celular |
+| Mesa de cartas sem relato completo | Resolvido e testado | Ficha com origem/atributos + link para o Álbum | `cards-official` | — |
+| Menu Início · Álbum · Câmera centralizado | Resolvido e testado | Grade `1fr auto 1fr` | 8 tamanhos + nome longo | — |
+| Botão de ondas removido | Resolvido e testado | Removido; preferência herdada descartada | `navegacao` (bloco 6), `inclinacao` (bloco 5) | — |
+| Dossiê removido; Álbum direto; `?lendas` → livro | Resolvido e testado | `App.tsx`, `Album.tsx` | `navegacao` | — |
+| Leitura da casa no livro, sem conquista | Resolvido e testado | `abrirNoAlbum` + `?carta` no livro | `navegacao`, `world-integration`, `cards-official` | — |
+| Clique nos quadros da casa | Resolvido e testado | Encaminhamento por `elementsFromPoint` | Clique real em `world-integration` | Outros navegadores (Safari/Firefox) não testados |
+| Capa 320×568 | Resolvido e testado | Container queries | Medidas + capturas, zoom 125% | — |
+| `hauntings`, `interface`, `world-integration`, `assets` | Resolvido e testado | Expectativas atualizadas com cobertura equivalente | Suítes passam | — |
+| `cards-official` sem conta demo | Resolvido e testado | `conta_teste.py` em banco de testes | Passa; contas removidas | — |
+| `npm start` com build obrigatório | Resolvido e testado | `prestart`/`start`/`preview` | Build quebrado bloqueia; porta ocupada avisa | — |
+| Atalho Linux | Resolvido e testado | `iniciar-local.sh` | Executado | — |
+| Atalho Windows | Implementado sem validação | `iniciar-local.ps1` | Não executado | Máquina Windows |
+| Fluidez da casa | Resolvido e medido (emulação) | Escritas só quando mudam; trechos; casa descarregada sob painéis | Corredor 99% → 35% de GPU; 51–60 fps no celular emulado com CPU 4× | Celular antigo físico |
+| Fontes | Parcial | 4 lendas verificadas | Exibidas no livro | Pesquisa das demais (ver FONTES.md) |
+| Artes | Parcial | 9 vinculadas (17/60) | Testes de imagens e cartas | 43 artes a produzir |
+| Banco desta máquina com artes/fontes novas | Pendente (sua ação) | `02_catalogo.sql` gerado | Seed testado no banco descartável | Executar uma vez no seu pgAdmin |
+| RA, câmera e sensores reais | Pendente de hardware | — | Simulados | Celular com HTTPS (roteiro em DESEMPENHO.md) |

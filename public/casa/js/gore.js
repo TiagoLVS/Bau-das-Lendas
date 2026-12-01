@@ -9,7 +9,15 @@ window.Bau = window.Bau || {};
 Bau.gore = (function () {
   const SANGUE = '#5e0907';
   const SANGUE_FRESCO = '#7a0c09';
-  const rnd = (a, b) => a + Math.random() * (b - a);
+  const rnd = (a, b) => a + Math.random() * (b - a);   // posições/rotações (CSS, não geram imagem)
+  // Desenho DENTRO das imagens: poucas variantes fixas. Cada marca vira um <img src="data:...svg">
+  // e o navegador guarda cada SVG distinto (um documento próprio) no cache de imagens da aba;
+  // com formas aleatórias, cada visita à casa criava ~60 imagens novas que se acumulavam.
+  const VARIANTES = 4;
+  let semente = 1;
+  const forma = (a, b) => { semente = semente * 16807 % 2147483647; return a + (semente - 1) / 2147483646 * (b - a); };
+  const variar = () => { semente = 1 + Math.floor(Math.random() * VARIANTES) * 7919; };
+  const passo = (v, n) => Math.round(v / n) * n;
 
   /* ---------- marcas viram <img> (o navegador rasteriza uma vez só: leve no 3D) ---------- */
   const DEFS = `<defs>
@@ -40,9 +48,9 @@ Bau.gore = (function () {
   function maoForma() {
     return `<path d="M24 74 C20 96 28 120 48 128 C66 134 82 124 86 104 C88 92 86 82 82 74 Z"/>
       <g stroke-linecap="round" fill="none" stroke-width="15">
-        <path d="M37 74 L32 ${rnd(16, 22).toFixed(0)}"/><path d="M51 72 L51 ${rnd(8, 14).toFixed(0)}" stroke-width="15.5"/>
-        <path d="M65 74 L69 ${rnd(16, 22).toFixed(0)}" stroke-width="14.5"/><path d="M77 80 L87 ${rnd(38, 44).toFixed(0)}" stroke-width="12"/>
-        <path d="M27 96 L${rnd(4, 8).toFixed(0)} 64" stroke-width="16"/>
+        <path d="M37 74 L32 ${forma(16, 22).toFixed(0)}"/><path d="M51 72 L51 ${forma(8, 14).toFixed(0)}" stroke-width="15.5"/>
+        <path d="M65 74 L69 ${forma(16, 22).toFixed(0)}" stroke-width="14.5"/><path d="M77 80 L87 ${forma(38, 44).toFixed(0)}" stroke-width="12"/>
+        <path d="M27 96 L${forma(4, 8).toFixed(0)} 64" stroke-width="16"/>
       </g>`;
   }
   // pé descalço, viewBox 0 0 50 120
@@ -53,24 +61,25 @@ Bau.gore = (function () {
 
   function mao(opc) {
     const o = opc || {};
-    const cor = o.cor || SANGUE, op = o.op || 0.85, arrasto = o.arrasto || 0;
+    variar();
+    const cor = o.cor || SANGUE, op = passo(o.op || 0.85, 0.05), arrasto = passo(o.arrasto || 0, 40);
     let rastro = '';
     if (arrasto) { // dedos escorregando para baixo
       [[32, 13], [51, 13], [69, 12], [86, 9]].forEach(function (d) {
-        const fim = 110 + arrasto * rnd(0.55, 1), meio = (40 + fim) / 2;
-        rastro += `<path d="M${d[0]} 40 Q${(d[0] + rnd(-6, 6)).toFixed(0)} ${meio.toFixed(0)} ${(d[0] + rnd(-5, 5)).toFixed(0)} ${fim.toFixed(0)}" stroke="url(#g-arrasto)" stroke-width="${d[1]}" stroke-linecap="round" fill="none"/>`;
+        const fim = 110 + arrasto * forma(0.55, 1), meio = (40 + fim) / 2;
+        rastro += `<path d="M${d[0]} 40 Q${(d[0] + forma(-6, 6)).toFixed(0)} ${meio.toFixed(0)} ${(d[0] + forma(-5, 5)).toFixed(0)} ${fim.toFixed(0)}" stroke="url(#g-arrasto)" stroke-width="${d[1]}" stroke-linecap="round" fill="none"/>`;
       });
     }
-    const alt = 140 + arrasto, larg = o.larg || 100;
+    const alt = 140 + arrasto, larg = passo(o.larg || 100, 8);
     return img(`0 -10 100 ${alt + 10}`, larg, Math.round(larg * (alt + 10) / 100),
       `<g filter="url(#f-carimbo)" fill="${cor}" stroke="${cor}" opacity="${op}">${rastro}${maoForma()}</g>`);
   }
 
   function pe(opc) {
     const o = opc || {};
-    const larg = o.larg || 46;
+    const larg = passo(o.larg || 46, 8);
     return img('0 0 50 120', larg, Math.round(larg * 2.4),
-      `<g filter="url(#f-carimbo)" fill="${o.cor || SANGUE}" opacity="${o.op || 0.85}" transform="${o.esquerdo ? 'translate(50 0) scale(-1 1)' : ''}">${peForma()}</g>`);
+      `<g filter="url(#f-carimbo)" fill="${o.cor || SANGUE}" opacity="${passo(o.op || 0.85, 0.05)}" transform="${o.esquerdo ? 'translate(50 0) scale(-1 1)' : ''}">${peForma()}</g>`);
   }
 
   // frase escrita a dedo (com 2–3 escorridos finos)
@@ -106,9 +115,10 @@ Bau.gore = (function () {
 
   // gosma escura (piche) escorrendo de uma fresta
   function gosma(larg, alt) {
+    variar();
     let fios = '';
     for (let i = 0; i < 6; i++) {
-      const x = rnd(10, larg - 10), w = rnd(4, 14), h = alt * rnd(0.3, 1);
+      const x = forma(10, larg - 10), w = forma(4, 14), h = alt * forma(0.3, 1);
       fios += `<path d="M${(x - w).toFixed(1)} 8 C${(x - w * 0.7).toFixed(1)} ${(h * 0.5).toFixed(0)} ${(x - w * 0.5).toFixed(1)} ${(h - w).toFixed(0)} ${(x - w * 0.9).toFixed(1)} ${(h - 2).toFixed(0)} A${(w * 0.95).toFixed(1)} ${(w * 0.95).toFixed(1)} 0 1 0 ${(x + w * 0.9).toFixed(1)} ${(h - 2).toFixed(0)} C${(x + w * 0.5).toFixed(1)} ${(h - w).toFixed(0)} ${(x + w * 0.7).toFixed(1)} ${(h * 0.5).toFixed(0)} ${(x + w).toFixed(1)} 8Z"/>`;
     }
     return img(`0 0 ${larg} ${alt + 30}`, larg, alt + 30,

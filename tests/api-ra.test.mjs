@@ -36,11 +36,13 @@ test('cliente trata API indisponível e sessão expirada sem inventar resultado'
   } finally { globalThis.fetch = original }
 })
 
-async function prepareRa({ pending = false, complete = false } = {}) {
+// O fluxo do baú vive em public/ra-leitor.js (criado por ra.js só com sessão confirmada).
+async function prepareRa({ pending = false, complete = false, unauthorized = false, slowDraw = null } = {}) {
   const elements = new Map()
   function element() {
     return { handlers: {}, style: { setProperty() {} }, classList: { add() {}, remove() {} },
       addEventListener(event, handler) { this.handlers[event] = handler }, append() {}, focus() {}, querySelectorAll() { return [] },
+      replaceChildren() { this.innerHTML = '' },
       getContext() { return { clearRect() {}, createLinearGradient() { return { addColorStop() {} } },
         fillRect() {}, strokeRect() {}, fillText() {}, measureText() { return { width: 10 } } } } }
   }
@@ -55,6 +57,7 @@ async function prepareRa({ pending = false, complete = false } = {}) {
       this.position = { set(x, y, z) { this.x = x; this.y = y; this.z = z } }; this.rotation = { x: 0 }; this.scale = { setScalar() {} }
     }
     add() {}
+    dispose() {}
   }
   const THREE = {
     Group: Object3D, Mesh: Object3D, AmbientLight: Object3D, DirectionalLight: Object3D,
@@ -72,33 +75,47 @@ async function prepareRa({ pending = false, complete = false } = {}) {
     }
     addAnchor() { return this.anchor }
     async start() {}
+    startScanning() { this.scanning = true }
+    stopScanning() { this.scanning = false }
+    dispose() { this.disposed = true }
   }
   const calls = []
   let fail = true, clock = 0
   const storage = new Map(pending ? [['bau-pending-draw:user-1', 'pending-opening']] : [])
-  const context = vm.createContext({ document, THREE, QRTrackerThree: MindARThree, console, crypto, legendImages,
+  const ui = { statuses: [], lost: 0 }
+  const context = vm.createContext({ document, THREE, QRTrackerThree: MindARThree, console, crypto, legendImages, AbortController,
+    jsQR: () => null, ui,
     window: { addEventListener() {}, location: { reload() {} } },
     performance: { now: () => clock }, innerWidth: 800, innerHeight: 600,
     sessionStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
     api: async (path, options) => {
       calls.push({ path, options })
       if (path === '/auth/me') return { id: 'user-1' }
+      if (path === '/qr') return { token: 'CodigoDaContaUser1abcd' }
       if (path === '/album/progress') return { total: 60, obtained: complete ? 60 : 0, complete }
+      if (unauthorized) throw new ApiError('Entre na sua conta para continuar.', 401)
+      if (slowDraw) await slowDraw
       if (fail) { fail = false; throw new ApiError('offline', 0) }
       return { legend: { id: 'real-server-card', numero: 1, nome: 'Carta do servidor' },
         progress: { obtained: complete ? 60 : 1, complete } }
     },
   })
-  const source = (await readFile(new URL('../public/ra.js', import.meta.url), 'utf8')).replace(/^import .*;\r?\n/gm, '')
-  vm.runInContext(source.replace('startExperience().catch', 'globalThis.ready = startExperience().catch'), context)
-  await context.ready
-  return { elements, calls, mindar, storage, objects, setTime: value => { clock = value } }
+  const source = (await readFile(new URL('../public/ra-leitor.js', import.meta.url), 'utf8'))
+    .replace(/^import .*;\r?\n/gm, '').replace('export async function criarLeitor', 'async function criarLeitor')
+  vm.runInContext(`${source}
+globalThis.ready = criarLeitor({ user: { id: 'user-1' }, video: {}, container: {}, ui: {
+  status: text => ui.statuses.push(text), progresso() {}, sessaoPerdida: () => { ui.lost++ } } })
+  .then(leitor => { leitor.ativar(); return leitor })`, context)
+  const leitor = await context.ready
+  await new Promise(resolve => setImmediate(resolve)) // progresso carregado em paralelo
+  return { elements, calls, mindar, storage, objects, leitor, ui, setTime: value => { clock = value } }
 }
 
 test('RA sorteia só no toque, reutiliza chave no retry e cria outra após escanear novamente', async () => {
   const { elements: e, calls, mindar, objects, setTime } = await prepareRa()
   const click = id => e.get(id).handlers.click()
-  await click('#start')
+  assert.equal(mindar.scanning, true, 'ativar() liga a leitura')
+  assert.equal(calls.filter(c => c.path === '/auth/me').length, 0, 'o leitor não decide a sessão')
   mindar.anchor.onTargetFound()
   assert.equal(calls.filter(c => c.path === '/draws').length, 0)
   await click('#openChest') // falha de rede
@@ -106,6 +123,7 @@ test('RA sorteia só no toque, reutiliza chave no retry e cria outra após escan
   let draws = calls.filter(c => c.path === '/draws')
   const first = draws[0].options.headers['Idempotency-Key']
   assert.equal(draws[1].options.headers['Idempotency-Key'], first)
+  assert.ok(draws.every(d => d.options.headers['X-Bau-Qr'] === 'CodigoDaContaUser1abcd'), 'o sorteio envia o código do QR da conta')
   setTime(500); mindar.animate()
   const hinge = objects.find(object => object.position.y === .16 && object.position.z === -.205)
   assert.ok(hinge.rotation.x < 0 && hinge.rotation.x > -1.65, 'Tampa abre durante a animação')
@@ -126,9 +144,28 @@ test('RA sorteia só no toque, reutiliza chave no retry e cria outra após escan
 
 test('RA recupera abertura pendente mesmo se a última carta já completou 60/60', async () => {
   const { elements: e, calls, mindar } = await prepareRa({ pending: true, complete: true })
-  await e.get('#start').handlers.click(); mindar.anchor.onTargetFound()
+  mindar.anchor.onTargetFound()
   assert.equal(e.get('#openChest').hidden, false)
   await e.get('#openChest').handlers.click()
   await e.get('#openChest').handlers.click()
   assert.equal(calls.filter(c => c.path === '/draws')[1].options.headers['Idempotency-Key'], 'pending-opening')
+})
+
+test('RA: sessão expirada no sorteio desliga a leitura; resposta atrasada após sair é ignorada', async () => {
+  const expired = await prepareRa({ unauthorized: true })
+  expired.mindar.anchor.onTargetFound()
+  await expired.elements.get('#openChest').handlers.click()
+  assert.equal(expired.ui.lost, 1, '401 avisa ra.js, que revalida a sessão e encerra o leitor')
+  assert.equal(expired.elements.get('#rewardOverlay').hidden, undefined, 'nenhuma carta exibida')
+
+  let release
+  const late = await prepareRa({ slowDraw: new Promise(resolve => { release = resolve }) })
+  late.mindar.anchor.onTargetFound()
+  const pending = late.elements.get('#openChest').handlers.click()
+  late.leitor.destruir()                       // logout/troca de conta durante a espera
+  assert.equal(late.mindar.scanning, false)
+  assert.equal(late.mindar.disposed, true)
+  release(); await pending
+  assert.doesNotMatch(late.elements.get('#faceA').innerHTML ?? '', /Carta do servidor/, 'resposta antiga não atualiza a tela')
+  assert.equal(late.elements.get('#rewardOverlay').hidden, true)
 })

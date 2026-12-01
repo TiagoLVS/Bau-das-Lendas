@@ -1,26 +1,51 @@
-"""Instância local autorizada: nunca altera o serviço PostgreSQL do Windows.
+"""OPCIONAL: inicia uma instância PostgreSQL exclusiva do projeto em backend/.pg-local.
 
-Executar da pasta backend: .venv/Scripts/python.exe local_postgres.py
+Não é necessário para usar o sistema. O caminho recomendado é um PostgreSQL já
+instalado (pgAdmin + pasta database/) informado em DATABASE_URL.
+Este utilitário nunca altera o serviço PostgreSQL do sistema nem seus dados.
+
+Uso (pasta backend, venv ativo):  python local_postgres.py
+Variáveis opcionais: BAU_PG_BIN (pasta bin do PostgreSQL, se não estiver no PATH)
+e BAU_PG_PORT (porta da instância exclusiva; padrão 55432).
 """
 import os
 from pathlib import Path
 import secrets
+import shutil
 import subprocess
+import sys
 
 from dotenv import dotenv_values
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / '.pg-local'
-BIN = Path(os.environ.get('BAU_PG_BIN', 'C:/Program Files/PostgreSQL/18/bin'))
-PORT = 55432
+PORT = int(os.environ.get('BAU_PG_PORT', '55432'))
+WINDOWS = sys.platform == 'win32'
+
+
+def binary(name):
+    folder = os.environ.get('BAU_PG_BIN')
+    if folder:
+        path = Path(folder) / (name + ('.exe' if WINDOWS else ''))
+        return path if path.exists() else None
+    found = shutil.which(name)
+    if found:
+        return Path(found)
+    if WINDOWS:
+        for candidate in sorted(Path('C:/Program Files/PostgreSQL').glob('*/bin'), reverse=True):
+            if (candidate / f'{name}.exe').exists():
+                return candidate / f'{name}.exe'
+    elif Path('/usr/lib/postgresql').exists():  # Debian/Ubuntu/Kubuntu não põem initdb no PATH
+        for candidate in sorted(Path('/usr/lib/postgresql').glob('*/bin'), reverse=True):
+            if (candidate / name).exists():
+                return candidate / name
+    return None
 
 
 def run(name, *args):
-    result = subprocess.run([str(BIN / (name + '.exe')), *map(str, args)],
-                            cwd=ROOT, stdin=subprocess.DEVNULL,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            timeout=40,
-                            creationflags=subprocess.CREATE_NO_WINDOW)
+    options = {'creationflags': subprocess.CREATE_NO_WINDOW} if WINDOWS else {}
+    result = subprocess.run([str(binary(name)), *map(str, args)], cwd=ROOT, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=40, **options)
     if result.returncode:
         # Não imprimir comandos/ambiente: podem conter credenciais.
         raise RuntimeError(f'{name} falhou (código {result.returncode}). '
@@ -29,8 +54,8 @@ def run(name, *args):
 
 def main():
     env_path = ROOT / '.env'
-    if not (BIN / 'pg_ctl.exe').exists():
-        raise SystemExit('Defina BAU_PG_BIN com a pasta bin do PostgreSQL instalado.')
+    if not binary('pg_ctl') or not binary('initdb'):
+        raise SystemExit('PostgreSQL não encontrado. Defina BAU_PG_BIN com a pasta bin do PostgreSQL instalado.')
     if not env_path.exists():
         if DATA.exists():
             raise SystemExit('Há dados locais sem .env. Recupere a configuração; nada foi alterado.')
@@ -59,15 +84,16 @@ def main():
     from psycopg import sql
     connection = dict(host=url.host, port=url.port, user=url.username,
                       password=url.password, dbname='postgres', connect_timeout=5)
-    # Verifica conexão real e o diretório, inclusive sob tokens restritos do Windows.
+    # Verifica conexão real e o diretório antes de criar qualquer banco.
     try:
         with psycopg.connect(**connection) as conn:
             actual = conn.execute('SHOW data_directory').fetchone()[0]
             if Path(actual).resolve() != DATA.resolve():
                 raise SystemExit('A porta pertence a outra instância. Nada foi alterado.')
     except psycopg.OperationalError:
-        run('pg_ctl', 'start', '-D', DATA, '-l', ROOT / '.pg-local-server.log',
-            '-o', f'-p {PORT} -h 127.0.0.1', '-w', '-t', '30')
+        # Somente TCP local; no Linux, sem socket Unix (a pasta padrão costuma exigir root).
+        options = f'-p {PORT} -h 127.0.0.1' + ('' if WINDOWS else " -k ''")
+        run('pg_ctl', 'start', '-D', DATA, '-l', ROOT / '.pg-local-server.log', '-o', options, '-w', '-t', '30')
     # Cria somente os bancos nomeados desta instância exclusiva; não remove dados.
     with psycopg.connect(**connection, autocommit=True) as conn:
         for name in ('bau', 'bau_test'):

@@ -2,18 +2,24 @@
 import { collection } from './colecao.js'
 import { mountCard } from './card-view.js'
 import { exhibitCards, canonicalCardId, cardBack } from '../../card-art.js'
+import { anexarInclinacao } from '../../card-tilt.js'
 
 const $ = id => document.getElementById(id)
 let legends = [], filter = 'todas', requested = canonicalCardId(new URLSearchParams(location.search).get('carta'))
-let opener = null, activeExhibit = false
+let opener = null, activeExhibit = false, tilt = null
 let catalogFallback = false
 let catalogLoadError = ''
 const modal = $('revelar')
 modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-label', 'Carta ilustrada')
 $('revelar-fechar').textContent = 'VOLTAR ÀS CARTAS'
 $('revelar-fechar').classList.add('mostrar')
+// Controle de inclinação da carta ampliada, entre a instrução e o botão de voltar.
+const tiltControl = document.createElement('div')
+tiltControl.className = 'revelar-movimento'
+$('revelar-fechar').before(tiltControl)
 function close() {
   activeExhibit = false
+  tilt?.destruir(); tilt = null
   modal.hidden = true; document.body.classList.remove('revelando'); $('revelar-carta').replaceChildren()
   opener?.focus()
 }
@@ -24,6 +30,8 @@ function open(card, source) {
   const mounted = mountCard(card, { unlocked, extra: card.extra, preview: !card.extra && !unlocked })
   mounted.classList.add('carta-grande')
   $('revelar-carta').replaceChildren(mounted)
+  // Inclinação só na carta em foco: --rx/--ry no .carta-x, flip no .cx-virador.
+  tilt?.destruir(); tilt = anexarInclinacao(mounted, tiltControl)
   $('revelar-instrucao').textContent = card.extra
     ? 'EXPOSIÇÃO · NÃO CONTA NAS 60 LENDAS'
     : unlocked
@@ -47,15 +55,27 @@ function render() {
     if (!card.extra) {
       const dossier = document.createElement('details'), summary = document.createElement('summary')
       summary.textContent = 'FICHA DA LENDA'; dossier.append(summary)
-      for (const text of [card.origem, `Ameaça: ${card.ameaca ?? '—'}/100 · Encontro: ${card.encontro ?? '—'}/10`, ...card.historia.split(/\n\n+/)]) {
+      for (const text of [card.origem, `Ameaça: ${card.ameaca ?? '—'}/100 · Encontro: ${card.encontro ?? '—'}/10`]) {
         const p = document.createElement('p'); p.textContent = text; dossier.append(p)
       }
+      // O relato completo só é lido no Álbum (livro), e só depois de a carta ser conquistada.
+      const reading = document.createElement('p'); reading.className = 'ficha-leitura'
+      if (unlocked) {
+        const link = document.createElement('a'); link.href = `/?album=1&carta=${encodeURIComponent(card.id)}`
+        link.textContent = 'LER O RELATO NO ÁLBUM'; reading.append(link)
+      } else reading.textContent = 'O relato completo fica no Álbum, depois de a carta ser conquistada.'
+      dossier.append(reading)
       wrapper.append(dossier)
     }
     return wrapper
   })
   $('mesa').replaceChildren(...content)
   $('contagem').textContent = String(collection.cards.size)
+  const accountLink = $('nav-conta')
+  if (accountLink) {
+    accountLink.textContent = collection.user ? 'Minha conta' : 'Inscrever-se'
+    accountLink.href = collection.user ? '/?conta=1' : '/?conta=1&modo=inscrever&retorno=cartas'
+  }
   const illustrated = legends.filter(legend => legend.imagem).length
   const collectionStatus = collection.error || (collection.user
     ? `Coleção de ${collection.user.username}. ${illustrated} artes oficiais; 60 registros públicos. Saci em exposição, fora das 60 lendas.`

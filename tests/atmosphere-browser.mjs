@@ -6,8 +6,8 @@ const origin = process.env.BAU_TEST_ORIGIN || 'http://localhost:5175'
 const destination = 'tests/artifacts/atmosfera'
 await mkdir(destination, { recursive: true })
 const browser = await chromium.launch({
-  executablePath: process.env.EDITOR_TEST_BROWSER || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  headless: true, args: ['--enable-unsafe-swiftshader'],
+  executablePath: process.env.EDITOR_TEST_BROWSER || undefined,
+  headless: true, args: process.env.BAU_TEST_SOFTWARE === '1' ? ['--enable-unsafe-swiftshader'] : ['--use-angle=gl-egl', '--ignore-gpu-blocklist'],
 })
 const resultados = []
 try {

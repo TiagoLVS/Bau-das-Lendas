@@ -2,13 +2,14 @@
 
 ## O conceito
 
-O Baú das Lendas é um arquivo interativo de 60 lendas e histórias folclóricas. O visitante percorre uma casa impossível, encontra os dossiês junto às portas e pode investigar cada registro. O contraste entre arquitetura reconhecível, pouca luz e manifestações associadas às narrativas cria tensão sem depender de sustos aleatórios.
+O Baú das Lendas é um arquivo interativo de 60 lendas e histórias folclóricas. O fluxo central é: entrar na conta, abrir a câmera, reconhecer o marcador, tocar para abrir o baú, receber uma carta, ler a lenda e consultar a coleção. A casa assombrada em 3D continua disponível como visita opcional.
 
 ## O que mostrar na demonstração
 
-1. **Exploração:** entre na casa, avance usando o scroll e olhe ao redor com o mouse. Abra o dossiê de uma lenda.
-2. **Coleção:** mostre o grimório, as posições bloqueadas e as cartas já descobertas.
-3. **Realidade aumentada:** abra `/ra.html` pelo QR 02 em um celular, autorize a câmera, mantenha o QR visível e abra o baú. Vire as três faces da carta. Essa etapa depende de HTTPS, câmera e backend disponíveis.
+1. **Casa:** o site abre na tela inicial; toque em **Entrar na casa** (alguns segundos de carregamento), "Seguir as pegadas", role pelo corredor e mostre a ficha e a planta.
+2. **Conta:** use "Inscrever-se" no canto direito do cabeçalho.
+3. **Câmera:** antes, abra **Minha conta → Meu QR do baú** em outra tela ou impresso (o QR de teste confere a leitura); abra "Câmera", autorize a câmera (sem conta aparece só a prévia, com "Entrar para ler o QR"), mantenha o QR visível e toque em ABRIR BAÚ. Gire a carta e, no celular, teste "Ativar movimento". Depende de HTTPS, câmera e backend.
+4. **Álbum:** abra "Álbum", vire as folhas e leia a carta conquistada (relato e fontes). Na casa, "VER NO ÁLBUM" abre a mesma carta.
 
 ## Arquitetura para explicar
 
@@ -20,11 +21,13 @@ O Baú das Lendas é um arquivo interativo de 60 lendas e histórias folclórica
 ## Checklist antes de apresentar
 
 - [ ] Executar `npm install` e `npm run build` no computador de apresentação.
-- [ ] Inicializar banco e backend conforme `backend/README.md`.
-- [ ] Testar login, scroll, dossiê e grimório com o backend ligado.
+- [ ] Preparar o banco pelo pgAdmin (`database/README.md`) e iniciar o backend (`README.md`).
+- [ ] Testar login, casa e Álbum com o backend ligado, usando `bash scripts/iniciar-local.sh`.
 - [ ] Testar a câmera da RA **no celular real**, sob HTTPS. Não anunciar RA validada sem esse teste.
 - [ ] Guardar gravação curta do fluxo completo como contingência caso a internet ou a câmera falhem.
 - [ ] Conferir que nenhum arquivo `.env`, banco local ou `node_modules` foi enviado ao GitHub.
+
+> Atualizado em 30/11/2026: tela inicial leve com **Entrar na casa** (a casa carrega por trechos e é liberada ao voltar ao Início), menu Início · Álbum · Câmera, livro com acesso direto e uso local por build (`npm start`). Consumo medido em `docs/DESEMPENHO.md`.
 
 ## Recuperação artística — 04/11/2026
 

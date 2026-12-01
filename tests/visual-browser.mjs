@@ -8,8 +8,8 @@ const artifacts = 'tests/artifacts/visual'
 process.env.PW_TEST_SCREENSHOT_NO_FONTS_READY = '1'
 await mkdir(artifacts, { recursive: true })
 const browser = await chromium.launch({
-  executablePath: process.env.EDITOR_TEST_BROWSER || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  headless: true, args: ['--enable-unsafe-swiftshader'],
+  executablePath: process.env.EDITOR_TEST_BROWSER || undefined,
+  headless: true, args: process.env.BAU_TEST_SOFTWARE === '1' ? ['--enable-unsafe-swiftshader'] : ['--use-angle=gl-egl', '--ignore-gpu-blocklist'],
 })
 const results = []
 try {
@@ -31,19 +31,10 @@ try {
     await page.getByLabel('Senha (10 a 128 caracteres)', { exact: true }).fill(password)
     await page.getByRole('button', { name: 'Criar conta', exact: true }).click()
     await page.getByText('Bem-vindo, Guardião de teste.', { exact: false }).waitFor()
-    await page.getByRole('button', { name: 'Explorar as lendas' }).click()
-    await page.locator('.site.cena-travessia').waitFor()
-    const initial = await page.locator('.presenca h2').textContent()
-    if (mobile) {
-      await page.evaluate(() => {
-        const site = document.querySelector('.site')
-        site.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, touches: [new Touch({ identifier: 1, target: site, clientX: 150, clientY: 600 })] }))
-        site.dispatchEvent(new TouchEvent('touchend', { bubbles: true, changedTouches: [new Touch({ identifier: 1, target: site, clientX: 150, clientY: 300 })] }))
-      })
-    } else await page.mouse.wheel(0, 250)
-    await page.waitForFunction(name => document.querySelector('.presenca h2')?.textContent !== name, initial)
-    assert.ok(await page.locator('.world3d canvas').isVisible())
-    await page.getByRole('button', { name: 'Meu Grimório' }).click()
+    // Início leva à tela inicial leve; o livro abre direto pelo botão Álbum do cabeçalho.
+    await page.locator('.menu-principal').getByRole('button', { name: 'Início' }).click()
+    await page.locator('.limiar .botao-entrar').waitFor()
+    await page.locator('.menu-principal').getByRole('button', { name: 'Álbum' }).click()
     await page.getByText('0/60', { exact: true }).waitFor()
     assert.equal(await page.locator('.posicao').count(), 60)
     assert.equal(await page.locator('.posicao.revelada').count(), 0)
@@ -79,22 +70,24 @@ try {
     else await page.mouse.up()
     await page.waitForTimeout(1300)
     await page.getByRole('button', { name: 'Fechar', exact: false }).first().click()
-    if (mobile) await page.getByRole('button', { name: 'Menu', exact: true }).click()
-    await page.getByRole('button', { name: 'Portais', exact: true }).click()
+    // QR do baú (/?qr=1): o da conta e o de teste, fora do menu principal.
+    await page.goto(`${origin}/?qr=1`)
+    await page.locator('.portal-conta svg').waitFor()
     assert.equal(await page.locator('.portal-qr svg').count(), 2)
+    const codigo = (await (await context.request.get(`${origin}/api/qr`)).json()).token
     await page.addScriptTag({url:`${origin}/vendor/jsQR.js`})
     const decoded = await page.locator('.portal-qr svg').evaluateAll(async svgs => Promise.all(svgs.map(async svg => {
       const image=new Image()
-      image.src='data:image/svg+xml;base64,'+btoa(new XMLSerializer().serializeToString(svg))
+      image.src='data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg))
       await image.decode()
       const canvas=document.createElement('canvas');canvas.width=800;canvas.height=800
       const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0,800,800)
       return globalThis.jsQR(ctx.getImageData(0,0,800,800).data,800,800).data
     })))
-    assert.deepEqual(decoded,[`${origin}/`,`${origin}/ra.html`],'Os dois QRs devem decodificar os destinos reais')
-    const qr = await page.locator('.portal-qr svg').nth(1).evaluate(async svg => {
+    assert.deepEqual(decoded,[`${origin}/ra.html#bau=${codigo}`,`${origin}/ra.html#teste-leitura`],'QR da conta (com o código dela) e QR de teste')
+    const qr = await page.locator('.portal-conta svg').evaluate(async svg => {
       const image = new Image()
-      image.src = 'data:image/svg+xml;base64,' + btoa(new XMLSerializer().serializeToString(svg))
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg))
       await image.decode()
       const canvas = document.createElement('canvas'); canvas.width = 800; canvas.height = 800
       canvas.getContext('2d').drawImage(image,0,0,800,800)
@@ -115,9 +108,9 @@ try {
       if (drawKeys.length===1) await route.abort('failed')
       else await route.continue()
     })
-    await page.locator('.portal-selo').nth(1).getByRole('link', { name: 'Atravessar este portal' }).click()
+    await page.locator('.portal-conta').getByRole('link', { name: 'Abrir a câmera' }).click()
     await page.getByRole('button', { name: 'INICIAR CÂMERA' }).click()
-    await page.getByText('QR 02 reconhecido.', { exact: false }).waitFor()
+    await page.getByText('QR da sua conta reconhecido.', { exact: false }).waitFor()
     await page.screenshot({path:`${artifacts}/${mobile ? 'mobile' : 'desktop'}-bau.png`})
     assert.equal(drawKeys.length,0,'Reconhecer o QR não sorteia')
     await page.getByRole('button', { name: 'ABRIR BAÚ', exact: true }).click()
@@ -160,9 +153,9 @@ try {
     await page.goto(`${origin}/?conta=1`)
     await page.getByLabel('E-mail',{exact:true}).fill(email)
     await page.getByLabel('Senha (10 a 128 caracteres)',{exact:true}).fill(password)
-    await page.getByRole('button',{name:'Entrar',exact:true}).click()
+    await page.locator('.conta-texto').getByRole('button',{name:'Entrar',exact:true}).click()
     await page.getByText('Bem-vindo, Guardião de teste.',{exact:false}).waitFor()
-    await page.getByRole('button',{name:'Abrir meu grimório',exact:true}).click()
+    await page.getByRole('button',{name:/Abrir minha coleção/}).click()
     await page.getByText('2/60',{exact:true}).waitFor()
     assert.deepEqual(errors, [], 'Nenhum erro JavaScript não tratado')
     results.push(`${mobile ? 'Mobile emulado' : 'Desktop'}: cadastro/login, scroll 3D, capa/dobra, 60 posições, dois QRs decodificados, câmera sintética, sorteio real/retry/nova chave, três faces e álbum individual passaram.`)

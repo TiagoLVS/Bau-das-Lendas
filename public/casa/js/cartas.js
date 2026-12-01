@@ -75,7 +75,10 @@ Bau.cartas = (function () {
     const nativo = NATIVO[p] || p;
     const dots = '●'.repeat(l.intensidade) + '○'.repeat(5 - l.intensidade);
     const coletada = o.coletada ? '<div class="abs carta-coletada">NO GRIMÓRIO</div>' : '';
-    const arte = l.imagem && (o.coletada || o.exposicao) ? `<img class="carta-arte-ilustrada" src="${l.imagem}" alt="Carta ilustrada de ${l.nome}" loading="lazy" decoding="async">` : '';
+    // Quadro da parede: miniatura de 320 px (≈1/6 dos pixels decodificados) em telas comuns; a
+    // arte original só em telas de alta densidade. O livro e a mesa continuam com a arte original.
+    const mini = /\.jpg$/.test(l.imagem || '') ? l.imagem.replace(/\.jpg$/, '-320.webp') : '';
+    const arte = l.imagem && (o.coletada || o.exposicao) ? `<img class="carta-arte-ilustrada" src="${mini || l.imagem}"${mini ? ` srcset="${mini} 320w, ${l.imagem} 768w" sizes="220px"` : ''} alt="Carta ilustrada de ${l.nome}" loading="lazy" decoding="async">` : '';
     return `
       <div class="abs carta-detecta">◉ REGISTRO DETECTADO · ${l.num}</div>
       <div class="abs carta-cantos"><i></i><i></i><i></i><i></i></div>
