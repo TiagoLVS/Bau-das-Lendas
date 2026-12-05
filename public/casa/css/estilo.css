@@ -181,6 +181,10 @@ body.abrindo .folha-dir { transform: perspective(600px) rotateY(-80deg); }
 #ficha, #planta, #rodape { opacity: 0; transition: opacity 1s .8s; pointer-events: none; }
 body.dentro #ficha, body.dentro #planta, body.dentro #rodape { opacity: 1; pointer-events: auto; }
 #rodape { opacity: 1; pointer-events: auto; }
+/* Etapa 10.3: em telas baixas (celular deitado), a caixa da ficha fica sobre o quadro em foco; o texto
+   deixa o quadro aparecer, mas a caixa tomava o toque. Só os botões da ficha recebem o ponteiro. */
+body.dentro #ficha { pointer-events: none; }
+body.dentro #ficha button { pointer-events: auto; }
 
 #ficha { position: fixed; left: var(--gutter); bottom: 84px; z-index: 20; width: min(580px, calc(100% - 2 * var(--gutter))); }
 .ficha-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font: 11px var(--mono); letter-spacing: .22em; color: var(--ambar); }
@@ -337,8 +341,21 @@ body.hora-morta #rodape-cam::after { content: ' · SINAL INSTÁVEL'; color: var(
 /* OPÇÃO C: a carta sai da parede e vira para você */
 .carta:hover { filter: brightness(.9); }
 .carta.foco { filter: brightness(1.12); }
-.carta.lado-esq.foco { transform: translateZ(170px) rotateY(-34deg); }
-.carta.lado-dir.foco { transform: translateZ(170px) rotateY(34deg); }
+/* Etapa 10.3 — quadros afastados da parede. Fora de foco, o quadro ficava no MESMO plano da parede
+   (estampa, lambri, placas, marcas e portas também são filhas dela): no Firefox, a parede chegava a
+   ser desenhada por cima do quadro inteiro, e o quadro sumia ou piscava ao andar. Agora todo quadro
+   da casa fica --quadro-afastamento à frente da parede (o +Z da parede aponta para o corredor nos
+   dois lados). Ajuste o valor aqui. O foco continua igual (170px + giro); as duas formas usam a mesma
+   lista de funções, então a transição interpola sem passar pelo plano da parede. Só vale dentro de
+   #mundo .parede: o Álbum e outros usos de .carta não mudam. */
+#mundo .parede > .carta { --quadro-afastamento: 6px; transform: translateZ(var(--quadro-afastamento)) rotateY(0deg); }
+/* O clique é do quadro inteiro (delegação em corredor.js): os filhos são só decoração. Com o quadro
+   transformado, o Chromium projetava no teste de clique os cantos invisíveis (.carta-cantos, com
+   scale próprio) de quadros ao lado ou atrás da câmera por cima do quadro em foco, e o clique ia
+   para outro quadro. Sem ponteiro nos filhos, o alvo é sempre o próprio quadro. */
+#mundo .parede > .carta * { pointer-events: none; }
+#mundo .parede > .carta.lado-esq.foco { transform: translateZ(170px) rotateY(-34deg); }
+#mundo .parede > .carta.lado-dir.foco { transform: translateZ(170px) rotateY(34deg); }
 .carta.foco .carta-in { animation: flutua 4.5s ease-in-out 1.3s infinite; box-shadow: inset 0 0 0 5px #0a0908, inset 0 0 0 6px #6b5326, 0 0 70px rgba(var(--luz), .25), 0 50px 80px rgba(0,0,0,.8); }
 .carta.foco .carta-cantos { opacity: 1; transform: none; }
 .carta.foco .carta-detecta { opacity: 1; }
@@ -386,6 +403,10 @@ body.hora-morta #rodape-cam::after { content: ' · SINAL INSTÁVEL'; color: var(
 .porta3d.aberta .folha-a { transform: rotateY(80deg); }
 .porta3d.aberta .folha-b { transform: rotateY(-80deg); }
 .porta3d:hover .porta-folha { filter: brightness(1.2); }
+/* Etapa 10.3: aberta, a folha fica atrás da parede (giro) ou deslizada para trás de um quadro
+   (shoji); o Chromium ainda a projetava no teste de clique por cima do quadro vizinho. O vão aberto
+   continua clicável pela própria porta. */
+#mundo .porta3d.aberta .porta-folha { pointer-events: none; }
 
 /* olhos lá dentro */
 #mundo .porta-vao .par { position: absolute; width: 44px; height: 12px; opacity: 0; transition: opacity .5s; }

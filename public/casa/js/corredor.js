@@ -319,13 +319,20 @@ Bau.corredor = (function () {
   // Cliques delegados: valem para nós recriados a partir das receitas. No Chrome, o clique
   // num elemento inclinado em preserve-3d chega ao #mundo; a pilha real do ponto
   // (elementsFromPoint) indica o que está no topo.
+  // Etapa 10.3: o quadro em foco fica 170 px à frente da parede, mais perto da câmera que qualquer
+  // porta, marca ou outro quadro. O Chromium o desenha na frente, mas no teste de clique às vezes põe
+  // por cima uma porta da parede logo atrás (shoji atrás do quadro 2, lua atrás do 7…). Se o quadro em
+  // foco está no ponto, ele é o alvo.
+  function alvoEm(x, y, alvo) {
+    const pilha = document.elementsFromPoint(x, y);
+    const foco = mundo.querySelector('.carta.foco');
+    if (foco && pilha.some(el => foco.contains(el))) return foco;
+    if (!alvo?.closest?.('.carta, .porta3d, .gorro-saci, .porta-lateral') && pilha[0] && mundo.contains(pilha[0])) return pilha[0];
+    return alvo || pilha[0] || null;
+  }
   mundo.addEventListener('click', function (ev) {
-    let alvo = ev.target;
-    const ALVOS = '.carta, .porta3d, .gorro-saci, .porta-lateral';
-    if (!alvo.closest?.(ALVOS)) {
-      const topo = document.elementsFromPoint(ev.clientX, ev.clientY)[0];
-      if (topo && mundo.contains(topo)) alvo = topo;
-    }
+    const alvo = alvoEm(ev.clientX, ev.clientY, ev.target);
+    if (!alvo) return;
     const quadro = alvo.closest?.('.carta[data-legend-id]');
     if (quadro) {
       const i = cartas.indexOf(quadro.dataset.legendId);
@@ -573,6 +580,8 @@ Bau.corredor = (function () {
       e.camZ = e.alvoZ = e.ultimoZ = lim(Number(z) || NASCE, NASCE, fimZ()); e.auto = null; e.rolouEm = 0;
       atualizarTrechos(e.camZ, true);
     },
+    // Elemento que um clique em (x, y) aciona (diagnóstico e testes; o clique usa a mesma regra).
+    alvoEm(x, y) { return alvoEm(x, y, document.elementsFromPoint(x, y)[0]); },
     iniciar, irPara, andar, seguir, entrar, sair, olhar, girar, ajustar, zonaEm, alvoDe,
     get estado() { return e; },
     get kit() { return kit; },

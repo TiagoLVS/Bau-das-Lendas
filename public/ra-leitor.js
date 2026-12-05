@@ -182,7 +182,10 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
   tracker.alvoApresentacao = Boolean(demo);
   const {renderer,scene,camera}=tracker;
   // QR de teste: confirma a leitura (tempo até a 1ª leitura e quantas por segundo); nunca abre o baú.
-  const teste = { primeira: 0, leituras: [], inicio: 0, aviso: 0 };
+  // aviso/avisoOutra/avisoOutroQr: último aviso mostrado, para limitar a frequência. Começam em -Infinity
+  // (etapa 10.4): com 0, comparados ao relógio da página (`now` do quadro), as leituras dos primeiros
+  // 400 ms (ou 1,5 s) depois de abrir a página eram descartadas sem mensagem nenhuma.
+  const teste = { primeira: 0, leituras: [], inicio: 0, aviso: -Infinity };
   tracker.onTeste = now => {
     if (!ativo || phase === 'reward' || phase === 'opening' || phase === 'requesting') return;
     if (!teste.primeira) teste.primeira = Math.max(1, Math.round(now - teste.inicio));
@@ -193,7 +196,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
     const porSegundo = (teste.leituras.length / 2).toFixed(1);
     status(`QR de teste lido ✓ — primeira leitura ${teste.primeira} ms após ligar a leitura; ${porSegundo} leituras por segundo agora. Este QR só testa a câmera: para abrir o baú, use o ${qrNome}.`);
   };
-  let avisoOutra = 0;
+  let avisoOutra = -Infinity;
   tracker.onOutraConta = now => {
     if (!ativo || now - avisoOutra < 1500 || phase === 'reward' || phase === 'opening' || phase === 'requesting') return;
     avisoOutra = now; document.documentElement.dataset.qrOutraConta = '1';
@@ -202,7 +205,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
       : 'Este QR do baú é de outra conta. Aponte para o QR da sua conta (Minha conta → Meu QR do baú).');
   };
   // QR da apresentação no site normal e QRs que não são do Baú: aviso discreto, sem travar a leitura.
-  let avisoOutroQr = 0;
+  let avisoOutroQr = -Infinity;
   const avisarOutroQr = (marca, texto) => now => {
     if (!ativo || detected || now - avisoOutroQr < 1500 || phase === 'reward' || phase === 'opening' || phase === 'requesting') return;
     avisoOutroQr = now; document.documentElement.dataset[marca] = String((Number(document.documentElement.dataset[marca]) || 0) + 1);
@@ -611,7 +614,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
     // Câmera ativa + sessão válida: começa a ler o QR e a desenhar o baú sob demanda.
     ativar() {
       if (!vivo || ativo) return;
-      ativo = true; teste.inicio = performance.now(); teste.primeira = 0; tracker.startScanning(); renderer.setAnimationLoop(quadro); needsRender = true;
+      ativo = true; teste.inicio = performance.now(); teste.primeira = 0; teste.aviso = -Infinity; tracker.startScanning(); renderer.setAnimationLoop(quadro); needsRender = true;
       showReady();
     },
     // Câmera parada ou sessão em revalidação: nenhuma leitura nem desenho.

@@ -100,6 +100,56 @@ function instrumentar({ qrs, erro }) {
 
 const browser = await chromium.launch({ headless: true, args: gpu })
 const apiPedidos = []
+// Linha do tempo de diagnóstico (etapa 10.4), só no quadro principal e só nesta suíte: eventos de
+// ponteiro/clique (alvo), ouvintes instalados/removidos na carta do Álbum, textos do contador do Álbum,
+// da face exibida e do progresso no topo, e o aparecimento do Álbum. Fica em window.__linha e vai
+// para o execucao.log do diagnóstico ao fim das etapas que dependem dela.
+function linhaDoTempo() {
+  if (window.top !== window) return
+  const t0 = performance.now(), L = window.__linha = []
+  const rec = (tipo, dados = {}) => { if (L.length < 4000) L.push({ t: Math.round(performance.now() - t0), tipo, ...dados }) }
+  window.__marcarLinha = rotulo => rec('marca', { rotulo })
+  const nome = el => !el || el.nodeType !== 1 ? String(el?.nodeName || el)
+    : (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).join('.') : el.tagName.toLowerCase())
+  const add = EventTarget.prototype.addEventListener
+  EventTarget.prototype.addEventListener = function (tipo, fn, opcoes) {
+    if ((tipo === 'pointerdown' || tipo === 'click') && this.nodeType === 1 && /inspecao|carta-inclina/.test(this.className || '')) {
+      rec('ouvinte+', { evento: tipo, el: nome(this) })
+      opcoes?.signal?.addEventListener?.('abort', () => rec('ouvinte-', { evento: tipo, el: nome(this) }))
+    }
+    return add.call(this, tipo, fn, opcoes)
+  }
+  for (const ev of ['pointerdown', 'pointerup', 'click']) add.call(document, ev, e => rec(ev, { alvo: nome(e.target), x: Math.round(e.clientX), y: Math.round(e.clientY), selecao: String(getSelection() || '').length }), true)
+  const ultimo = {}
+  const olhar = (chave, sel, f = el => el.textContent.trim().replace(/\s+/g, ' ')) => {
+    const el = document.querySelector(sel), v = el ? f(el) : null
+    if (v !== ultimo[chave]) { ultimo[chave] = v; rec(chave, { valor: v }) }
+  }
+  const observar = () => {
+    olhar('album', '.grimorio', () => 'montado')
+    olhar('contador', '.grimorio-progresso strong')
+    olhar('desbloqueadas', '.grimorio', el => el.querySelectorAll('.posicao.revelada').length)
+    olhar('face', '.inspecao-topo small')
+    olhar('topo', '.selo-apresentacao', el => /(\d+)\/60/.exec(el.textContent)?.[1] ?? el.textContent.slice(0, 40))
+  }
+  new MutationObserver(observar).observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] })
+}
+async function registrarLinha(page, rotulo) {
+  try {
+    const linha = await page.evaluate(() => (window.__linha || []).splice(0))
+    diag.log(`linha do tempo (${rotulo}): ${JSON.stringify(linha)}`)
+  } catch (e) { diag.log(`linha do tempo (${rotulo}) indisponível: ${e.message}`) }
+}
+const marcar = (page, rotulo) => page.evaluate(r => window.__marcarLinha?.(r), rotulo).catch(() => {})
+// Eventos da linha do tempo desde o início da etapa atual (ainda não descarregados).
+const eventos = (page, tipo) => page.evaluate(t => (window.__linha || []).filter(e => !t || e.tipo === t), tipo)
+
+// Etapa com linha do tempo: marca o início e descarrega a linha no log ao fim (inclusive na falha).
+const etapaComLinha = (page, nome, fn) => diag.etapa(nome, async () => {
+  await marcar(page, `início: ${nome}`)
+  try { return await fn() } finally { await registrarLinha(page, nome) }
+})
+
 async function novoContexto(nome, { erro = null, movimento = 'reduce', viewport = { width: 1280, height: 800 }, ...extra } = {}) {
   const context = await diag.contexto(browser, nome, { viewport, reducedMotion: movimento, ...extra })
   // Cookie de uma conta real no navegador: a apresentação não pode consultá-la nem alterá-la.
@@ -107,6 +157,7 @@ async function novoContexto(nome, { erro = null, movimento = 'reduce', viewport 
   context.on('request', pedido => { if (/^\/api(\/|$)/.test(new URL(pedido.url()).pathname)) apiPedidos.push(pedido.url()) })   // /api.js é só o módulo estático
   await context.route('**/api/**', route => route.abort())
   await context.addInitScript(instrumentar, { qrs: Object.values(QRS), erro })
+  await context.addInitScript(linhaDoTempo)
   return context
 }
 
@@ -458,7 +509,7 @@ try {
   })
   ok('aba em segundo plano pausa a leitura e não apaga o progresso')
 
-  await diag.etapa('ver-no-album', async () => {
+  await etapaComLinha(page, 'ver-no-album', async () => {
     await guardarTrilhas(camera)
     acao('VER NO ÁLBUM')
     await camera.locator('#verNoAlbum').click()
@@ -468,13 +519,18 @@ try {
     assert.equal(await page.locator('iframe').count(), 0)
     assert.match(await page.locator('.grimorio-progresso').innerText(), /6\/60/)
     await page.locator('.inspecao-carta').waitFor()
+    verifica('etapa 10.4: o Álbum já monta com 6/60 (sem "—/60") e a carta já responde ao toque quando aparece')
+    const linhaAlbum = await eventos(page)
+    assert.deepEqual(linhaAlbum.filter(e => e.tipo === 'contador' && e.valor).map(e => e.valor).slice(0, 1), ['6/60'], 'primeiro valor do contador ao montar')
+    const iFace = linhaAlbum.findIndex(e => e.tipo === 'face' && e.valor), iOuvinte = linhaAlbum.findIndex(e => e.tipo === 'ouvinte+')
+    assert.ok(iOuvinte >= 0 && iOuvinte < iFace, `ouvintes de virar instalados antes de a carta aparecer (${iOuvinte} < ${iFace})`)
     assert.equal((await page.locator('.inspecao-carta h3').first().innerText()).trim(), nomes.at(-1))
     assert.match(await page.locator('.grimorio-sobretitulo').innerText(), /apresentação/i)
     await page.screenshot({ path: `${shots}/04-album-carta.png` })
   })
   ok('VER NO ÁLBUM abre a carta no livro (6/60); o iframe da câmera sai e o stream termina')
 
-  await diag.etapa('virar-carta', async () => {
+  await etapaComLinha(page, 'virar-carta', async () => {
     verifica('o clique que abriu a carta não a virou; sem o antigo botão "Virar carta"')
     assert.equal(await faceAlbum(page), 1)
     assert.equal(await page.getByRole('button', { name: /^Virar carta/ }).count(), 0)
@@ -482,7 +538,9 @@ try {
     assert.equal(await legenda.isVisible(), true)
     acao('clique na arte da carta')
     const arte = page.locator('.inspecao-arte')
+    await marcar(page, 'teste: clique na arte')
     await arte.click()
+    await marcar(page, 'teste: lê a face')
     assert.equal(await faceAlbum(page), 2, 'um clique = uma face')
     acao('arrastar sobre a carta (seleção/rolagem)')
     const caixa = await page.locator('.inspecao-face').boundingBox()
@@ -577,7 +635,7 @@ try {
   })
   ok('Reiniciar pede confirmação própria (Cancelar mantém 6; o aviso inicial não volta); confirmado zera; pedidos atrasados, forjados ou de outra janela não repõem cartas')
 
-  await diag.etapa('colecao-completa', async () => {
+  await etapaComLinha(page, 'colecao-completa', async () => {
     acao('61 pedidos pelo protocolo')
     const completas = await camera.evaluate(async ({ origem }) => {
       const rodada = Number(document.documentElement.dataset.rodada), resultados = []
@@ -596,9 +654,31 @@ try {
     assert.equal(completas[60], null)
     assert.equal(await cartasNoTopo(page), 60)
     assert.match(await page.locator('.menu-reiniciar').textContent(), /Reiniciar apresentação/)
+    await marcar(page, 'teste: clique em Álbum')
     await menu(page).getByRole('button', { name: 'Álbum' }).click()
     await page.locator('.grimorio').waitFor()
+    await marcar(page, 'teste: .grimorio existe; lê o contador')
     assert.match(await page.locator('.grimorio-progresso').innerText(), /60\/60/)
+    verifica('etapa 10.4: contador, posições e conclusão concordam desde a montagem')
+    assert.deepEqual((await eventos(page, 'contador')).filter(e => e.valor).map(e => e.valor).slice(0, 1), ['60/60'], 'primeiro valor do contador ao montar')
+    assert.match(await page.locator('.grimorio-progresso').innerText(), /registros descobertos/i)
+    // Carta com ilustração (011, A Dama Pé-de-Cabra): o clique na arte avança uma face do Álbum. Antes,
+    // a miniatura ilustrada era um botão próprio que virava só ela (a face ficava em 1).
+    acao('abrir a carta ilustrada 011 e clicar na arte')
+    await page.getByRole('button', { name: 'Próxima folha' }).click()
+    await page.locator('.posicao[data-posicao="11"]').click()
+    await page.locator('.inspecao-carta').waitFor()
+    assert.equal(await faceAlbum(page), 1, 'o clique que abriu a carta não a virou')
+    assert.equal(await page.locator('.inspecao-arte img').count() > 0, true, 'a carta 011 tem ilustração')
+    const facesAntes = (await eventos(page, 'face')).length
+    await page.locator('.inspecao-arte img').first().click()
+    assert.equal(await faceAlbum(page), 2, 'clique na arte ilustrada = uma face')
+    await page.waitForTimeout(900)    // janela da animação de virar (0,7 s) + margem: uma virada tardia apareceria aqui
+    assert.equal(await faceAlbum(page), 2, 'sem segunda virada tardia')
+    assert.equal((await eventos(page, 'face')).length - facesAntes, 1, 'exatamente uma mudança de face')
+    assert.equal(await page.locator('.inspecao-arte [role="button"], .inspecao-arte [tabindex]').count(), 0, 'a arte não é um botão próprio (teclado: a legenda vira a carta)')
+    await page.keyboard.press('Escape')
+    await page.locator('.inspecao-carta').waitFor({ state: 'detached' })
     camera = await abrirCamera(page)
     await iniciarCamera(camera)
     await camera.locator('#reiniciarCamera').waitFor({ state: 'visible' })

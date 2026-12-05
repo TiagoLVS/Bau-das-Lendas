@@ -6,6 +6,252 @@ mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitH
 ou implantado. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
 
+## Etapa 10.4 — investigação das falhas do Álbum e da câmera (05/12/2026)
+
+Sem commit, na branch `modo-teste`, sobre o commit `0b879f4` com a etapa 10.3 local (preservada).
+Execução: Chromium 156 do Playwright, headless, com GPU (`gl-egl`). Apresentação: build próprio na 5186,
+API bloqueada. Site normal: build temporário no rascunho na 5185, API e PostgreSQL 18 descartáveis
+(8001/55433), com configuração própria; `backend/.env` não foi lido. O `dist/` e a 5175/5176 não
+foram usados.
+
+**Método:** as três falhas foram reproduzidas com os arquivos reais dos testes. A suíte da
+apresentação ganhou uma linha do tempo de diagnóstico, injetada só pelo teste (`linhaDoTempo` em
+`tests/apresentacao-browser.mjs`), que vai para o `execucao.log`. Ela registra:
+- eventos de ponteiro e clique, com o alvo;
+- ouvintes da carta instalados e removidos;
+- contador do Álbum, posições desbloqueadas, face exibida e progresso do topo.
+
+A `tests/ra-browser.mjs` ganhou a linha do `#status`: cada escrita, com instante, texto, função de
+origem e número de leituras do QR de teste, mais as respostas de cota e progresso.
+
+| Ocorrência | Causa comprovada | Tipo | Correção | Antes → depois |
+| --- | --- | --- | --- | --- |
+| 1. Coleção completa em "—/60" | O Álbum da apresentação começava com o estado vazio e só copiava a coleção (já pronta na memória) num `useEffect` depois da primeira pintura. Por um instante aparecia "—/60 · Nenhum registro descoberto" com 60 cartas, e o teste lia esse quadro | **produto** (com efeito no teste) | `src/Album.tsx`: o estado nasce da coleção temporária (`useState` com inicializador); o efeito continua sincronizando as mudanças. Site normal sem mudança | ver a linha do tempo abaixo; depois, o 1º valor do contador ao montar é "6/60" e "60/60" |
+| 2. "Um clique = uma face" | Nas cartas **com ilustração**, a arte era montada por `card-view.js` como **botão próprio** (`role="button"`) que virava só a miniatura. `public/toque-carta.js` ignora toques em `[role=button]`, então a face do Álbum não avançava. Parecia intermitente porque dependia da carta sorteada | **produto** | `public/casa/js/card-view.js`: opção `interativa: false`, usada pelo `src/IllustratedCard.tsx` (só no Álbum). A miniatura deixa de ser botão e mantém a inclinação decorativa. As páginas da casa continuam com a miniatura que vira | 12 rodadas antes: alvo `img` → nenhuma mudança de face (2/2); alvo `span` → face 2 (10/10). Depois: a carta ilustrada 011 avança uma face, sem segunda virada |
+| 3. "QR de teste lido ✓" ausente | Em `public/ra-leitor.js`, os limitadores de frequência (`teste.aviso`, `avisoOutra`, `avisoOutroQr`) começavam em **0** e eram comparados com o relógio da página. As leituras dos primeiros 400 ms (ou 1,5 s) depois de abrir a página eram descartadas **sem mensagem**; numa máquina rápida, as 3 primeiras leituras caíam nesse intervalo | **produto** | Os três começam em `-Infinity`, e `teste.aviso` recomeça ao religar a leitura: a primeira leitura sempre aparece, e depois vale o limite de 400 ms ou 1,5 s. O QR de teste continua só confirmando a leitura | antes: leitura 3 sem nenhuma escrita no status (falha); depois: a mensagem já aparece na 1ª leitura |
+
+**Linhas do tempo (evidência):**
+- **Ocorrência 1** (rodada `etapa104-diag2`):
+  - 12961 ms: topo com 60 cartas;
+  - 13003 ms: clique em Álbum;
+  - 13006 ms: Álbum montado com "—/60" e 0 posições;
+  - 13012 ms: o teste lê "—/60";
+  - a captura da falha, um pouco depois, mostra "60/60 registros descobertos".
+
+  Em "ver no Álbum", o mesmo intervalo: "—/60" aos 10473 ms → "6/60" aos 10484 ms. A coleção nunca
+  perdeu dados.
+- **Ocorrência 2** (rodadas `etapa104-laco7` e `laco11`):
+  - ouvintes de virar instalados ~530 ms **antes** do clique, ou seja, a interação estava pronta;
+  - `pointerdown`/`pointerup`/`click` sem seleção de texto, alvo `img`;
+  - nenhuma mudança de face;
+  - a captura mostra a miniatura no verso e a face em "1 de 3", a mesma imagem da falha da etapa 10.2.
+
+  Encontrada também uma janela de ~13 ms entre a carta aparecer e os ouvintes serem instalados
+  (`useEffect`). Ela **não** causou as falhas, mas foi fechada: os ouvintes passam a ser instalados
+  com `useLayoutEffect`, antes da pintura.
+- **Ocorrência 3** (`ra-browser`, isolada, ambiente descartável):
+  - 154 ms: leitor ativado, "Aponte para o QR do baú da sua conta…";
+  - leituras 1 a 3 do QR de teste sem escrita no `#status`;
+  - o teste lê "Aponte…".
+
+  Na rodada que passou, a 1ª escrita "QR de teste lido" só veio na leitura 3 (474 ms): as duas
+  primeiras foram descartadas. As hipóteses do pedido foram separadas: a câmera tinha imagem (3
+  leituras), o QR foi decodificado, e nada sobrescreveu a mensagem; ela nunca foi escrita.
+
+**Comparação com o código anterior** (cópia temporária dos arquivos, restaurada e conferida por hash):
+
+| Execução | Resultado |
+| --- | --- |
+| Suíte da apresentação nova com `Album.tsx`, `IllustratedCard.tsx` e `card-view.js` do commit | **falhou**: "primeiro valor do contador ao montar" |
+| idem, só com a correção do Álbum | **falhou**: "clique na arte ilustrada = uma face" (1 em vez de 2) |
+| Teste do Node novo com o `ra-leitor.js` do commit | **falhou**: 1ª leitura sem "QR de teste lido" |
+
+**Regressões novas:**
+- `tests/apresentacao-browser.mjs`:
+  - 1º valor do contador ao montar o Álbum ("6/60" e "60/60");
+  - ouvintes de virar instalados antes de a carta aparecer;
+  - carta ilustrada 011 (A Dama Pé-de-Cabra) aberta com as 60 cartas: o clique na arte avança
+    exatamente uma face, sem segunda virada numa janela de 0,9 s (animação de 0,7 s + margem), e a
+    arte não é botão;
+- `tests/api-ra.test.mjs`: leituras com a página recém-aberta mostram o QR de teste e os avisos de
+  outra conta e de QR desconhecido, respeitam o limite e não sorteiam;
+- `tests/ra-browser.mjs`: a 1ª escrita "QR de teste lido" acontece na 1ª leitura.
+
+**Teste ajustado ao contrato vigente:** `tests/cards-official-browser.mjs` ainda esperava o
+comportamento anterior à etapa 10 no Álbum (clique vira a miniatura; Enter na miniatura a desvira).
+Agora confere o contrato atual: a arte não é botão, o clique avança da face 1 para a 2 e Enter na
+legenda avança para a 3. A miniatura que vira na página de cartas da casa continua verificada como
+antes.
+
+**Validação** (em sequência, depois das correções):
+
+| Execução | Resultado |
+| --- | --- |
+| `npm test` | 61/61 (um teste novo) |
+| Builds normal (temporário) e da apresentação | ok |
+| `ra-browser` **isolada** | 13/13 |
+| `test:navegador` em sequência, com `ra-browser` depois de `inclinacao` (a sequência das falhas): navegação 15, inclinação 9, ra-browser 13, interface, integração do mundo, assets, integração, visual, segurança 5, Escape 3 | todas passaram |
+| `cards-official-browser` | **falhou** na 1ª execução (teste ainda com o comportamento anterior à etapa 10; ver acima); depois do ajuste, passou no computador e no celular emulado |
+| **Série definida antes: 3 rodadas seguidas** de `tests/apresentacao-browser.mjs`, sem novas tentativas | **22/22, 22/22, 22/22** |
+| Ouvintes da carta nas 3 rodadas (linha do tempo) | cada abertura +2, cada fechamento −2; acumulado 0 |
+| `tests/enquadramento-carta-browser.mjs` | 14/14 |
+| `tests/casa-quadros-browser.mjs` (Chromium) | 8/8 |
+
+**Evidências:**
+- `tests/artifacts/diagnostico/apresentacao/`:
+  - rodadas `etapa104-diag2` (falha 1 com linha do tempo);
+  - `etapa104-laco1` a `laco12` (12 rodadas antes da correção);
+  - `antes-etapa104-A`, `-B` e `-B2`;
+  - `etapa104-serie1` a `serie3`.
+- `tests/artifacts/etapa10.4-falhas/`: linhas do `#status` da `ra-browser` (antes: passou e falhou;
+  depois: isolada e em sequência), o resumo das 12 rodadas e o log da `cards-official`.
+
+**Limitações:**
+- Só Chromium headless. **Não testados:** Firefox, Safari, câmera e celular físicos; o toque foi emulado.
+- As 12 rodadas antes da correção cobriram duas cartas ilustradas (011 e 005); a regressão nova usa a 011.
+- O limite de 400 ms ou 1,5 s das mensagens de QR continua o mesmo; só o primeiro aviso deixou de
+  ser descartado.
+
+## Etapa 10.3 — quadros e portas da casa sem cintilação nem sobreposição (05/12/2026)
+
+Sem commit, na branch `modo-teste`, sobre o commit `0b879f4` (etapas 10.1 e 10.2), com a cópia limpa
+no início. Só a casa (`public/casa/`) mudou: câmera, luz, enquadramento, conta, sorteio, raridades,
+cota, catálogo, `IMPRESSAO/`, backend e banco sem mudança. Blender e WebGL não foram usados (a casa é
+CSS 3D).
+
+**Reprodução (antes de corrigir):**
+- Navegadores: Firefox 162 do sistema (Playwright, WebDriver BiDi, headless) e Chromium 156 do Playwright.
+- Câmera da casa levada em passos de 16 a 40 px pelo corredor, olhando para cada parede, com portas
+  fechadas e abrindo.
+- Sonda de diagnóstico (só nas medições): cartas em magenta, parede em azul e portas em verde,
+  contando o que aparece dentro de cada carta.
+
+**Causas (são três, distintas):**
+1. **Mesmo plano da parede.** Cartas, estampa, lambri, placas de ala, marcas de sangue e portas são
+   filhas da mesma parede, sem afastamento (z = 0). A ordem entre superfícies coplanares fica a
+   critério do navegador. No Firefox, a parede chegava a ser desenhada por cima da carta inteira:
+   - a carta 8 some por completo com a câmera em z = 2542;
+   - em sequências longas, as cartas aparecem com 80–85% do que o Chromium mostra.
+   No Chromium, a ordem do DOM pôs as marcas de sangue e a escrita "ninguém volta" *sobre* a carta 9.
+2. **Portas no lugar de cartas** (sobreposição física, não só coplanar): shoji sobre a carta 4,
+   ofuda exatamente sobre a carta 5, portão da lua sobre a carta 7, Sala do Baú sobre 40 px da carta 11
+   e jharokha encostada na carta 8. Fora de foco, a porta cobria a carta, e o clique abria a porta:
+   36 de 48 pontos da carta 4 iam para o shoji, e 24 de 48 da carta 5 para a ofuda.
+3. **Teste de clique do Chromium diferente do desenho.** Para elementos transformados ao lado ou atrás
+   da câmera, o Chromium projeta no teste de clique coisas que não desenha. Isso aparece em três
+   casos, vistos durante a correção:
+   - os cantos invisíveis de outras cartas (`.carta-cantos`) passaram por cima da carta em foco
+     assim que as cartas ganharam o afastamento;
+   - a folha de uma porta aberta, que fica atrás da parede, passava por cima da carta vizinha;
+   - uma porta logo atrás da carta em foco às vezes vencia no teste de clique, embora a carta fosse
+     desenhada na frente.
+
+**Correção (estática, sem laço, colisão por quadro, filtro ou `will-change` novos):**
+- `public/casa/css/estilo.css`:
+  - **afastamento:** `#mundo .parede > .carta { --quadro-afastamento: 6px; transform:
+    translateZ(var(--quadro-afastamento)) rotateY(0deg) }`. O +Z das duas paredes aponta para o
+    corredor. **O valor fica nessa regra.**
+  - **foco:** as regras continuam com os mesmos valores (`translateZ(170px)` ± `34deg`), agora
+    restritas a `#mundo .parede`. A mesma lista de funções faz a transição interpolar sem passar pelo
+    plano da parede. Álbum e outros usos de `.carta` não mudam.
+  - **ponteiro:** os filhos do quadro não recebem o ponteiro (`#mundo .parede > .carta *`), porque o
+    clique é do quadro inteiro. A folha de uma porta aberta também não recebe. Na ficha, só os botões
+    recebem: no celular deitado, a caixa da ficha ficava sobre a carta em foco e tomava o toque
+    (encontrado na validação).
+- `public/casa/js/decor.js`: **reposicionamentos** para o vão entre dois quadros do mesmo lado, na mesma
+  ala.
+
+  | Porta | De | Para |
+  | --- | --- | --- |
+  | shoji | 1820 | 1560 |
+  | ofuda | 2200 | 1880 |
+  | portão da lua | 3000 | 3160 |
+  | jharokha | 3400 | 3480 |
+  | Sala do Baú | 4310 | 4440 (com a placa) |
+
+  O portão da lua (300 px) não cabe entre as pilastras dessa região (274 px livres). Na posição nova,
+  as pilastras tocam 13 px das bordas; antes, uma pilastra cortava o portão ao meio. Nenhum quadro, ID,
+  número, ordem do catálogo ou parada da câmera mudou. A planta lê as portas de `Bau.decor.PORTAS` e
+  acompanha sozinha.
+- `public/casa/js/gore.js`: a trilha de pés e o arrasto até o shoji, a poça, as pegadas e a trilha no
+  teto que saem da ofuda, e as mãos em volta das portas acompanham as posições novas. Elas leem
+  `Bau.decor.PORTAS`, que é montado antes.
+- `public/casa/js/corredor.js`: o clique é resolvido por `alvoEm(x, y)`. Se a carta em foco está no
+  ponto, ela é o alvo, porque nada interativo da parede fica entre ela e a câmera. Fora isso, a regra
+  antiga (`elementsFromPoint`) vale. A função fica exposta em `Bau.corredor.alvoEm` para os testes.
+
+**Medição (sonda; navegadores headless; mesmas posições antes × depois):**
+
+| | Antes | Depois |
+| --- | --- | --- |
+| Porta desenhada sobre carta (geometria do Chromium, 286 passos) | 21 | **0** |
+| Passos em que o Firefox mostra menos de 90% das cartas que o Chromium | 87 de 282 | **27** de 279 |
+| Mediana / percentil 5 dessa razão | 95% / 79% | 97% / 87% |
+| Clique no centro da carta em foco 0 (Chromium) | registro da carta 0 | registro da carta 0 (no meio da correção chegou a abrir a exposição; corrigido) |
+
+Os 27 passos restantes, conferidos nas imagens, não são cintilação:
+- o primeiro quadro de cada varredura, logo depois de um salto da câmera, quando o Firefox ainda não
+  pintou os trechos recém-montados;
+- quadros escurecidos pelos efeitos de luz da casa;
+- pequenas diferenças de projeção entre os dois navegadores.
+
+Em cores reais, as cartas aparecem inteiras nos dois navegadores, inclusive com as portas abrindo.
+
+**Testes:**
+
+| Execução (em sequência; build normal temporário no rascunho, servido na 5185; API e PostgreSQL descartáveis em 8001/55433; `dist/` intocado; sua 5176 estava desligada ao recompilar `dist-apresentacao/`) | Resultado |
+| --- | --- |
+| `tests/casa-quadros-browser.mjs` (novo) contra o build anterior, `BAU_TEST_SEM_AFASTAMENTO=1` | **falhou**: carta 4 de longe, shoji em 36/48 pontos |
+| mesma suíte com a correção, rodadas 1 a 8 | falharam por defeitos encontrados e corrigidos (cantos invisíveis; porta atrás da carta em foco; ficha no celular deitado) ou por erros do próprio teste (porta abrindo sozinha; Álbum de carta não coletada; grade fora do trapézio; telas baixas) |
+| rodada 9 (Chromium) e rodada `etapa103-ff` (Chromium + Firefox 162) | 7/7 e 8/8 |
+| rodada `etapa103-final` | **falhou**: uma porta que abriu sozinha tomou o clique da carta vizinha (folha aberta); corrigido e coberto por uma etapa nova |
+| rodada `etapa103-final2` (Chromium + Firefox 162) | **9/9** |
+| `npm test` | 60/60 |
+| Site normal: navegação 15, integração do mundo, interface, visual, integração, cartas oficiais, assets, inclinação 9, segurança 5, Escape 3 | todas passaram |
+| `tests/enquadramento-carta-browser.mjs` | 14/14 |
+| `tests/ra-browser.mjs` (site normal) | **falhou** 2× no mesmo ponto: a frase "QR de teste lido ✓" não estava no status quando foi lida. **Falha igual com o build anterior** (sem esta etapa); a página da câmera não mudou |
+| `tests/apresentacao-browser.mjs` | 1ª rodada: falhou em "um clique = uma face" (a falha intermitente do Álbum já registrada na 10.2). 2ª e 3ª: falharam em "coleção completa", com o Álbum mostrando "—/60" onde se espera "60/60". **Falha igual com o código anterior da casa.** Causa não investigada nesta etapa |
+
+A regressão nova cobre:
+- **Cartas e vistas:** cartas 0–15 (todas as portas) e 24, 37 e 59, de longe e em foco. Em cada vista,
+  o que o clique aciona numa grade 6×8 dentro do quadrilátero projetado da carta não pode ser nada da
+  parede.
+- **Cliques e toques reais:** carta fora de foco leva até ela; carta em foco abre no Álbum; porta abre;
+  toque no celular em pé (390 × 844) e deitado (844 × 390).
+- **Portas abertas:** shoji, ofuda, lua, jharokha e capiz abertas, com as cartas vizinhas.
+- **Transição de foco** com movimento normal.
+- **Trechos e painéis:** trechos desmontados e recriados; Álbum e Câmera e volta à casa; cache de
+  trechos ≤ 4.
+- **Escopo:** `.carta` fora da parede sem afastamento.
+
+**Evidências:**
+- `tests/artifacts/etapa10.3-casa/` (local, ignorada pelo Git): vídeos `antes-x-depois-firefox.webm`
+  e `antes-x-depois-chromium.webm` (cores reais, em movimento, com as portas abrindo; esquerda = antes),
+  capturas e a sonda com os scripts. Ver o `LEIA-ME.txt` da pasta.
+- `tests/artifacts/diagnostico/casa-quadros/`: rodadas `antes-etapa103-comportamento` (falha) e
+  `etapa103-final2`.
+- `tests/artifacts/diagnostico/apresentacao/`: falhas `etapa103`, `etapa103-r1`, `etapa103-r2` e
+  `antes-etapa103`.
+
+**Limitações:**
+- **Navegadores:** só headless, com GPU real. O Firefox automatizado não renderiza exatamente como o
+  aberto na tela.
+- **Não testados:** celular e tablet físicos, Safari e Firefox para Android. O toque e as telas de
+  celular foram emulados no Chromium.
+- A carta que entra em foco ainda avança 170 px. Uma lanterna pendurada ou uma planta no meio do
+  corredor pode legitimamente ficar à frente de uma carta.
+- A placa de ala continua com a parte de baixo atrás da primeira carta da ala, como já era no Chromium.
+  Agora isso acontece também no Firefox, de forma estável.
+
+**Para levar à `new-implements`** (só a casa, sem nada da apresentação):
+- `public/casa/css/estilo.css`: as regras de "Etapa 10.3" (afastamento e foco, ponteiro dos filhos do
+  quadro, folha aberta, ficha);
+- `public/casa/js/decor.js`: `PORTAS` e a constante `SALA`;
+- `public/casa/js/gore.js`: `profPorta`, `dShoji` e `dOfuda`;
+- `public/casa/js/corredor.js`: `alvoEm` e o clique;
+- `tests/casa-quadros-browser.mjs`: para a `new-implements`, ele precisa de um build com a casa (o atual
+  usa o da apresentação).
+
 ## Etapa 10.2 — título da câmera sem encobrir a carta na revelação (05/12/2026)
 
 Sem commit, na branch `modo-teste` (mesma pasta e base da 10.1: commit `507fefe` + alterações da

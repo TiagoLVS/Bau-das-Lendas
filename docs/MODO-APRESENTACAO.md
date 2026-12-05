@@ -108,7 +108,9 @@ categoria, sem repetidas até completar as 60. Categorias esgotadas saem do sort
 - **Carta no Álbum:** toque (celular) ou clique (computador) na carta para virar; continuam as 3
   faces. A legenda "Toque/Clique na carta para virar" também é o botão para teclado (Enter/Espaço).
   Arrastar, rolar o relato, selecionar texto, tocar em links e o toque que abriu a carta não viram.
-  Escape fecha a carta e, no segundo toque, o Álbum.
+  Escape fecha a carta e, no segundo toque, o Álbum. Etapa 10.4: nas cartas com ilustração, tocar na
+  arte também avança a face. Antes, a arte virava só a miniatura e a face ficava em "1 de 3". O Álbum
+  já abre com o contador certo, sem passar por "—/60" com a coleção pronta.
 - **Carta na câmera:** tocar na carta revelada também vira; o botão GIRAR CARTA continua.
 - **Luz da revelação:** ao abrir o baú, um brilho quente nasce na abertura, a carta sobe com um
   halo breve e a luz apaga ao terminar (mesmo tempo de antes: 1,75 s). Com movimento reduzido, o
@@ -124,6 +126,20 @@ categoria, sem repetidas até completar as 60. Categorias esgotadas saem do sort
   deixar a aba. Em telas largas onde a carta não chega a ele, o título fica. FECHAR CÂMERA, a frase de
   estado, o contador e os botões continuam visíveis. Limitação: em celular em pé, a frase de estado
   e o contador ainda passam por cima da carta durante a subida (~1,2 s).
+
+### Quadros e portas da casa (etapa 10.3, valem também para o site normal)
+
+- **Quadros afastados da parede:** fora de foco, cada quadro fica 6 px à frente da parede, nos dois
+  lados. Antes, ele ficava no mesmo plano da parede, e no Firefox a parede, as marcas de sangue ou
+  as placas eram desenhadas por cima dele: o quadro piscava, aparecia cortado ou sumia ao andar. O
+  foco (o quadro que sai da parede e vira para você) continua igual.
+- **Portas fora do lugar dos quadros:** quatro portas mudaram de lugar, cada uma para o vão entre dois
+  quadros do mesmo lado e da mesma ala: shoji, porta da ofuda, portão da lua e janela jharokha.
+  A porta da Sala do Baú também mudou. As pegadas, a poça e as mãos de sangue ligadas ao shoji e à
+  ofuda foram junto. Nenhum quadro, número ou parada da câmera mudou.
+- **Clique e toque:** clicar num quadro fora de foco leva até ele; no quadro em foco, abre a carta no
+  Álbum. Antes, em alguns pontos, o clique ia para a porta atrás do quadro. No celular deitado, tocar
+  no quadro sob a ficha (título e frase da lenda) também funciona.
 
 ## Progresso só na memória da aba
 
@@ -333,6 +349,10 @@ Resultados: [CORRECOES-E-VALIDACAO-LOCAL.md](CORRECOES-E-VALIDACAO-LOCAL.md#etap
   `public/entrada/ritual-*.svg`), `scripts/medir-entrada-bau.mjs` e `tests/escape-paineis-browser.mjs`;
 - alterados: `src/App.tsx` (lanternas), `src/Album.tsx`, `src/style.css`, `src/album.css`,
   `public/ra-leitor.js` (luz e toque) e `public/ra.css`.
+
+**Etapa 10.3 (casa):** `public/casa/css/estilo.css` (afastamento dos quadros, ponteiro só no quadro e
+nos botões da ficha), `public/casa/js/decor.js` (portas), `public/casa/js/gore.js` (marcas que
+acompanham as portas), `public/casa/js/corredor.js` (alvo do clique) e `tests/casa-quadros-browser.mjs` (novo).
 
 O backend não foi alterado: não há bypass da cota e o servidor continua exigindo conta, QR da
 conta e uma carta por dia.

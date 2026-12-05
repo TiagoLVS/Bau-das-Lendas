@@ -17,14 +17,18 @@ function flipSound() {
   } catch { /* A carta continua funcionando sem áudio disponível. */ }
 }
 
-export function mountCard(legend, { unlocked = false, extra = false, preview = false } = {}) {
+// interativa: false (etapa 10.4) — a carta só mostra a arte, sem virar a si mesma. Usado no Álbum, onde
+// quem vira é a carta inteira (três faces, public/toque-carta.js): como botão próprio, a miniatura
+// tomava o toque (toque-carta.js ignora [role=button]) e virava só ela, sem avançar a face.
+export function mountCard(legend, { unlocked = false, extra = false, preview = false, interativa = true } = {}) {
   const el = document.createElement('article')
   el.className = 'carta-x'
   el.dataset.legendId = legend.id
   el.dataset.costas = cardBack(legend.id)
   el.dataset.unlocked = String(unlocked)
   el.dataset.preview = String(preview)
-  const allowed = unlocked || extra || preview
+  const revelavel = unlocked || extra || preview
+  const allowed = revelavel && interativa      // vira a si mesma (botão); a inclinação vale para toda carta revelável
   const revealed = unlocked || extra || preview
   el.innerHTML = '<div class="cx-inclina"><div class="cx-virador"><div class="cx-lado cx-frente"><div class="face face-arte"></div></div><div class="cx-lado cx-verso"><div class="face face-costas"></div></div></div></div><div class="cx-legenda"><span class="cx-nome"></span><span class="cx-face"></span></div>'
   const front = el.querySelector('.cx-frente'), back = el.querySelector('.cx-verso')
@@ -43,7 +47,7 @@ export function mountCard(legend, { unlocked = false, extra = false, preview = f
         : preview
           ? `PRÉVIA PÚBLICA · ${rear ? 'VERSO' : 'FRENTE'}`
           : 'LACRADA'
-    el.setAttribute('aria-label', `${legend.nome}. ${revealed ? `Mostrando ${rear ? 'verso' : 'frente'}. Ative para virar.` : 'Carta ainda não descoberta.'}`)
+    el.setAttribute('aria-label', `${legend.nome}. ${revealed ? `Mostrando ${rear ? 'verso' : 'frente'}.${allowed ? ' Ative para virar.' : ''}` : 'Carta ainda não descoberta.'}`)
     if (allowed) el.setAttribute('aria-pressed', String(rear))
   }
   function image(path, alt, parent) {
@@ -71,6 +75,8 @@ export function mountCard(legend, { unlocked = false, extra = false, preview = f
     el.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); el.virar() }
     })
+  }
+  if (revelavel) {
     el.addEventListener('pointermove', event => {
       // O sensor de movimento (card-tilt.js), quando ativo, tem prioridade sobre o ponteiro.
       if (event.pointerType === 'touch' || el.classList.contains('inclinando') || matchMedia('(prefers-reduced-motion: reduce)').matches) return

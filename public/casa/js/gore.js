@@ -139,37 +139,43 @@ Bau.gore = (function () {
         `<linearGradient id="g-gosma" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#050302"/><stop offset=".42" stop-color="#20140a"/><stop offset=".5" stop-color="#5a4424"/><stop offset=".58" stop-color="#1a1008"/><stop offset="1" stop-color="#050302"/></linearGradient>`);
     }
 
+    // Etapa 10.3: as portas mudaram de lugar para não ficar sob os quadros (js/decor.js). As marcas
+    // ligadas a elas foram desenhadas para shoji 1820 e ofuda 2200 e acompanham a posição atual.
+    const profPorta = (id, padrao) => (Bau.decor?.PORTAS || []).find(p => p.id === id)?.prof ?? padrao;
+    const dShoji = profPorta('shoji', 1820) - 1820, dOfuda = profPorta('ofuda', 2200) - 2200;
+
     /* CHÃO — trilha de pés descalços do saguão até o shoji, entrando nele */
     const t1 = [];
     for (let i = 0; i < 16; i++) {
-      const prof = 150 + i * 105, desvio = Math.max(0, i - 9) * 70;
+      const prof = 150 + i * (105 + dShoji / 15), desvio = Math.max(0, i - 9) * 70;
       t1.push([700 - desvio, prof, -Math.min(60, Math.max(0, i - 9) * 12)]);
     }
     trilha(chao, k, t1, { desbota: false });
 
     /* CHÃO — arrasto (algo foi levado até o shoji) */
-    criar('div', 'marca-plano', `left:0;top:${k.noChao(1380, 900)}px`, chao, img('0 0 1440 900', 1440, 900,
+    criar('div', 'marca-plano', `left:0;top:${k.noChao(1380 + dShoji, 900)}px`, chao, img('0 0 1440 900', 1440, 900,
       `<g filter="url(#f-organico)" opacity=".55"><path d="M760 900 C740 640 520 360 60 60" stroke="${SANGUE}" stroke-width="34" stroke-linecap="round" fill="none" stroke-dasharray="140 16 60 26 200 12"/>` +
       `<path d="M748 880 C728 640 510 380 70 80 M772 890 C752 640 534 350 50 50" stroke="#3a0504" stroke-width="4" fill="none" opacity=".8"/></g>`));
 
     /* CHÃO — da porta selada (ofuda) saem pegadas que sobem a parede e andam pelo TETO */
-    criar('div', 'marca-plano', `left:${1440 - 300}px;top:${k.noChao(2200, 200)}px`, chao,
+    criar('div', 'marca-plano', `left:${1440 - 300}px;top:${k.noChao(2200 + dOfuda, 200)}px`, chao,
       img('-150 -100 300 200', 300, 200, `<g filter="url(#f-organico)"><ellipse rx="120" ry="70" fill="#3a0504" opacity=".8"/><ellipse rx="80" ry="44" fill="${SANGUE}" opacity=".7"/></g>`));
     const t2 = [];
-    for (let i = 0; i < 4; i++) t2.push([1260 + i * 40, 2280 + i * 90, 25]);
+    for (let i = 0; i < 4; i++) t2.push([1260 + i * 40, 2280 + dOfuda + i * 90, 25]);
     trilha(chao, k, t2, {});
     // subindo a parede direita
     for (let i = 0; i < 5; i++) {
-      const { p, x } = naParede('D', 2620 + i * 50 + (i % 2) * 20, 46);
+      const { p, x } = naParede('D', 2620 + dOfuda + i * 50 + (i % 2) * 20, 46);
       criar('div', 'marca-plano', `left:${x}px;top:${640 - i * 120}px;transform:rotate(${i % 2 ? 8 : -8}deg)`, p, pe({ esquerdo: i % 2 === 0, op: 0.8 }));
     }
     // andando pelo teto até o fundo
     const t3 = [];
-    for (let i = 0; i < 14; i++) t3.push([1300 - i * 50, 2900 + i * 95, 27]);
+    for (let i = 0; i < 14; i++) t3.push([1300 - i * 50, 2900 + dOfuda + i * 95, 27]);
     trilha(teto, k, t3, { teto: true, desbota: true });
 
     /* PAREDES — mãos em volta das portas (alguém tentou sair) */
-    [['D', 650, 3], ['E', 1820, 4], ['D', 2200, 5], ['D', 3800, 3], ['E', -380, 3]].forEach(function (c) {
+    [['D', profPorta('colonial', 650), 3], ['E', profPorta('shoji', 1820), 4], ['D', profPorta('ofuda', 2200), 5],
+     ['D', profPorta('capiz', 3800), 3], ['E', profPorta('saguao', -380), 3]].forEach(function (c) {
       for (let i = 0; i < c[2]; i++) {
         const { p, x } = naParede(c[0], c[1] + rnd(-170, 170), 90);
         criar('div', 'marca-parede', `left:${x}px;top:${rnd(300, 640).toFixed(0)}px;transform:rotate(${rnd(-35, 35).toFixed(0)}deg)`, p,

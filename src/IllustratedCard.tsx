@@ -7,7 +7,8 @@ import '../public/casa/css/card-view.css'
 export default function IllustratedCard({ legend }: { legend: Lenda }) {
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const card = mountCard(legend, { unlocked: true })
+    // Só a arte: no Álbum quem vira é a carta inteira (etapa 10.4; ver card-view.js).
+    const card = mountCard(legend, { unlocked: true, interativa: false })
     root.current?.replaceChildren(card)
     return () => card.remove()
   }, [legend])

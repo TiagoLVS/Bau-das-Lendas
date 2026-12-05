@@ -31,6 +31,26 @@ async function register(request, name = 'Teste RA') {
 }
 const estado = page => page.evaluate(() => ({ ...document.documentElement.dataset }))
 // Recursos pesados que um visitante nunca deve baixar.
+// Linha do tempo do #status (diagnóstico da etapa 10.4): cada escrita, com instante, texto, quem
+// escreveu (pilha curta) e quantas leituras do QR de teste já houve; e as respostas de cota/progresso.
+function linhaDoStatus() {
+  const t0 = performance.now(), L = window.__status = []
+  const d = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent')
+  Object.defineProperty(Node.prototype, 'textContent', { configurable: true, get: d.get, set(v) {
+    if (this.id === 'status') {
+      const pilha = (new Error().stack || '').split('\n').slice(2, 5).map(l => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+/, '').replace(/\)$/, ''))
+      L.push({ t: Math.round(performance.now() - t0), texto: String(v).slice(0, 70), qrTeste: Number(document.documentElement.dataset.qrTeste) || 0, pilha })
+    }
+    return d.set.call(this, v)
+  } })
+  const f = window.fetch
+  window.fetch = function (url, ...r) {
+    const u = String(url?.url || url)
+    const p = f.call(this, url, ...r)
+    if (/draws\/status|album\/progress/.test(u)) p.then(() => L.push({ t: Math.round(performance.now() - t0), resposta: u.replace(/^.*\/api/, '/api') })).catch(() => {})
+    return p
+  }
+}
 const PESADOS = /\/(vendor\/jsQR\.js|vendor\/three\.module\.min\.js|ra-leitor\.js|qr-tracker\.js|modelos\/bau\.glb)$/
 
 // Câmera injetada: canvas com um dos QRs (troca com __camera.mostrarQr(i) / trocarQr(i, dataUrl))
@@ -157,6 +177,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
     // Começa mostrando o QR de teste (índice 1); depois o QR da conta (índice 0).
     await context.addInitScript(cameraInjetada, { qrs: [qrConta, qrTeste], atual: 1 })
+    await context.addInitScript(linhaDoStatus)
     const page = await context.newPage()
     const errors = [], chaves = []
     page.on('pageerror', error => errors.push(error.message))
@@ -174,7 +195,12 @@ try {
     // QR de teste: leitura confirmada, baú nunca aparece.
     await page.waitForFunction(() => Number(document.documentElement.dataset.qrTeste) >= 3, null, { timeout: 15000 })
     const leituraTeste = await page.locator('#status').innerText()
-    assert.match(leituraTeste, /QR de teste lido ✓ — primeira leitura \d+ ms após ligar a leitura/)
+    const linhaStatus = await page.evaluate(() => window.__status)
+    if (process.env.BAU_TEST_LINHA_STATUS) console.log('linha do #status:', JSON.stringify(linhaStatus))
+    assert.match(leituraTeste, /QR de teste lido ✓ — primeira leitura \d+ ms após ligar a leitura/, `linha do #status: ${JSON.stringify(linhaStatus)}`)
+    // Etapa 10.4: a confirmação aparece já na 1ª leitura (antes, leituras nos primeiros 400 ms da página
+    // eram descartadas sem mensagem pelo limitador que começava em 0).
+    assert.equal(linhaStatus.find(e => /QR de teste lido/.test(e.texto || ''))?.qrTeste, 1, `1ª leitura sem mensagem: ${JSON.stringify(linhaStatus)}`)
     assert.ok(await page.locator('#openChest').isHidden(), 'QR de teste nunca abre o baú')
     assert.equal(chaves.length, 0)
     ok(`QR de teste: "${leituraTeste.split(';')[0]}", sem baú nem sorteio`)

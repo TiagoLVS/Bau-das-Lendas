@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, type ComponentProps, type Ref, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, type ComponentProps, type Ref, useMemo, useRef, useState } from 'react'
 import HTMLFlipBook, { type BookSnapshot, type FlipBookHandle } from '@gullabs/react-flipbook'
 import { lendas, type Lenda } from './data/lendas'
 import './album.css'
@@ -91,12 +91,18 @@ type AlbumProps = {
   temporaria?: { cartas: Lenda[]; progresso: AlbumResult['progress'] }
 }
 
+const AVISO_APRESENTACAO_VAZIA = 'Nenhuma carta nesta apresentação ainda. Abra a Câmera, aponte para o QR da apresentação e toque em ABRIR BAÚ.'
+
 export default function Album({ aoFechar, usuario, carta = null, aoEntrar, temporaria }: AlbumProps) {
-  const [coletadas, setColetadas] = useState<Set<string>>(() => new Set())
-  const [descobertas, setDescobertas] = useState<Map<string, Lenda>>(() => new Map())
-  const [mensagem, setMensagem] = useState('Consultando sua coleção…')
+  // Apresentação (etapa 10.4): a coleção da aba já está pronta ao abrir o Álbum, então o primeiro quadro
+  // já a mostra. Antes, o estado começava vazio e só era preenchido num efeito depois da pintura: por
+  // um instante aparecia "—/60 · Nenhum registro descoberto" com a coleção completa. No site normal
+  // (sem `temporaria`), os valores iniciais continuam os de carregamento até a API responder.
+  const [coletadas, setColetadas] = useState<Set<string>>(() => new Set(temporaria?.cartas.map(c => c.id)))
+  const [descobertas, setDescobertas] = useState<Map<string, Lenda>>(() => new Map(temporaria?.cartas.map(c => [c.id, c] as const)))
+  const [mensagem, setMensagem] = useState(() => temporaria ? (temporaria.cartas.length ? '' : AVISO_APRESENTACAO_VAZIA) : 'Consultando sua coleção…')
   const [semSessao, setSemSessao] = useState(false)
-  const [progresso, setProgresso] = useState<AlbumResult['progress'] | null>(null)
+  const [progresso, setProgresso] = useState<AlbumResult['progress'] | null>(() => temporaria?.progresso ?? null)
   const [selecionada, setSelecionada] = useState<Lenda | null>(null)
   const [face, setFace] = useState(0)
   const [visiveis, setVisiveis] = useState<number[]>([0])
@@ -122,8 +128,9 @@ export default function Album({ aoFechar, usuario, carta = null, aoEntrar, tempo
 
   // Tocar/clicar na carta vira uma face (o toque que abriu a carta, arrastar, rolar o relato,
   // selecionar texto e links não viram: public/toque-carta.js). Teclado: botão "… para virar".
+  // Instalado antes da pintura (etapa 10.4): com useEffect, a carta aparecia ~13 ms antes de responder.
   const virarCarta = useCallback(() => setFace(f => (f + 1) % 3), [])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!idSelecionada || !inclinacaoRef.current) return
     return toqueParaVirar(inclinacaoRef.current, virarCarta)
   }, [idSelecionada, virarCarta])
@@ -148,8 +155,7 @@ export default function Album({ aoFechar, usuario, carta = null, aoEntrar, tempo
     setProgresso(temporaria.progresso)
     setSelecionada(atual => (atual && ids.has(atual.id) ? atual : null))
     setSemSessao(false)
-    setMensagem(temporaria.cartas.length ? ''
-      : 'Nenhuma carta nesta apresentação ainda. Abra a Câmera, aponte para o QR da apresentação e toque em ABRIR BAÚ.')
+    setMensagem(temporaria.cartas.length ? '' : AVISO_APRESENTACAO_VAZIA)
   }, [temporaria])
 
   useEffect(() => {

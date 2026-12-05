@@ -9,6 +9,30 @@ físico e nenhum Firefox foram medidos**; "celular" abaixo é **emulação** no 
 390×844 com toque) e "CPU 4×" é a desaceleração de CPU do DevTools.
 
 
+## Etapa 10.3 (05/12/2026): quadros afastados da parede e portas reposicionadas
+
+As mudanças são estáticas:
+- um `transform` fixo em cada quadro montado (6 px à frente da parede);
+- `pointer-events` nos filhos dos quadros, na folha aberta e na ficha;
+- novas posições de portas e marcas.
+
+Não há laço, verificação por quadro, filtro ou `will-change` novos. Os trechos, a histerese, o cache e
+a pausa em segundo plano não mudaram. Medição com `node scripts/medir-consumo.mjs`, no build normal
+anterior × corrigido, na mesma máquina, em duas rodadas alternadas (antes, depois, antes, depois);
+os valores são "rodada 1 / rodada 2":
+
+| Cenário | GPU (GPU inteira) | GTT | PSS do navegador | Camadas | fps da casa |
+| --- | --- | --- | --- | --- | --- |
+| Corredor parado | 27,9 / 35,7% → 27,6 / 28,2% | 1053 / 1059 → 1039 / 1057 MB | 586 / 564 → 552 / 548 MB | 281 / 282 → 290 / 287 | 60 → 60 |
+| Deslocamento contínuo | 51,8 / 51,1% → 52,9 / 51,3% | 1228 / 1292 → 1249 / 1244 MB | 598 / 590 → 591 / 590 MB | 188 / 181 → 184 / 172 | 60 → 60 |
+| Portão/jardim | 16,5 / 16,9% → 16,9 / 16,5% | 1136 / 1131 → 1148 / 1152 MB | 495 / 498 → 483 / 483 MB | 64 → 64 | 60 → 60 |
+| Volta à casa (fechar o Álbum) | 40,5 / 40,9% → 36,9 / 47,2% | 726 / 785 → 829 / 760 MB | 564 / 583 → 566 / 588 MB | 177 / 164 → 161 / 160 | 60 → 60 |
+
+O resultado é equivalente, dentro da variação entre rodadas. O único efeito consistente é o corredor
+parado com cerca de 6 a 8 camadas a mais (~3%), sem reflexo em GPU ou memória. Na regressão nova,
+depois de ir ao fundo do corredor e voltar: 7 trechos montados e cache 4/4. Álbum, Câmera e tela
+inicial continuam com a casa descarregada.
+
 ## Etapa 10.2 (05/12/2026): título recolhido na revelação
 
 Uma decisão por abertura (e por giro de tela durante ela) com medidas de DOM que a 10.1 já fazia,

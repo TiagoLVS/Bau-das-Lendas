@@ -43,7 +43,11 @@ O site é feito só com HTML, CSS e JavaScript, sem instalar nada.
 ## Alas, portas e aparições
 - **Alas**: papel de parede amarelado de casa assombrada (mofo, infiltração, garras, rasgos mostrando a madeira), com o desenho de cada país por cima. Saguão: damasco europeu. Brasil: azulejo colonial. Japão: seigaiha. China: laca com nuvens e greca. Índia: estampa de bloco com buta. Filipinas: banig.
 - **Referências**: fanous (Marrocos), papel picado (México), nazar (Turquia), fitas do Bonfim (Bahia), noren, chōchin, teru teru bōzu e tōrō (Japão), lanterna de palácio e portão da lua (China), lamparina de sino, jharokha e cravos (Índia), parol e capiz (Filipinas).
-- **Portas** (`js/decor.js`): abrem sozinhas quando você passa perto, ou com um clique. Dentro tem olhos, um rosto ou uma mão. No shoji, primeiro passa uma sombra atrás do papel.
+- **Portas** (`js/decor.js`): abrem sozinhas quando você passa perto, ou com um clique. Dentro tem olhos, um rosto ou uma mão. No shoji, primeiro passa uma sombra atrás do papel. Nenhuma porta pode ficar no lugar de um quadro (quadros em 600 + 320·i ±120, pares à esquerda): ao mover ou criar uma porta, use o vão entre dois quadros do mesmo lado. As marcas de `js/gore.js` ligadas ao shoji e à ofuda acompanham a posição deles (etapa 10.3).
+- **Carta ilustrada** (`js/card-view.js`, `mountCard`): na página de cartas, a miniatura vira sozinha
+  (frente/verso). Com `interativa: false` (usado pelo Álbum do site, etapa 10.4), ela só mostra a arte e
+  não é botão: no Álbum, quem vira é a carta inteira (três faces).
+- **Quadros na parede**: ficam `--quadro-afastamento` (6 px, em `css/estilo.css`) à frente da parede; no mesmo plano dela, o Firefox desenhava a parede por cima. Os filhos do quadro não recebem o ponteiro: o clique é do quadro inteiro (etapa 10.3).
 - **Sangue só como marca** (`js/gore.js`): pegadas descalças, mãos, arrastos e frases escritas a dedo, no chão, nas paredes e no teto. Nada espirra. As marcas viram imagem uma vez só, para ficar leve.
 - **Olhos** (`js/olhos.js`): traço fino estilo gravura, pálpebra pesada, íris com fibras. A pupila segue o mouse.
 - **Aparições** (`js/aparicoes.js`): sem monstros, acontecem a cada 7–12 s, na parede para onde você está olhando.

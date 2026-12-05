@@ -194,6 +194,8 @@ npm run test:qr-apresentacao               # arquivos de IMPRESSAO/ decodificado
 npm run build:apresentacao && npm run test:apresentacao   # modo de apresentação no navegador, API bloqueada
 npm run test:diagnostico                   # falha controlada: confere evidências (tests/artifacts/diagnostico/)
 BAU_TEST_ORIGIN=<site normal> node tests/escape-paineis-browser.mjs   # Escape no Álbum, conta e QR (sem API)
+npm run build:apresentacao && node tests/casa-quadros-browser.mjs     # quadros e portas da casa (alvo do clique, foco, trechos)
+#   + Firefox: TMPDIR=~/snap/firefox/common/pw BAU_TEST_FIREFOX=/snap/bin/firefox node tests/casa-quadros-browser.mjs
 node scripts/gerar-entrada-ritual.mjs      # regenera o pentagrama/sangue da entrada (determinístico)
 cd backend && .venv/bin/python -m pytest -q   # SQLite; PostgreSQL real com TEST_DATABASE_URL
 ```

@@ -69,7 +69,7 @@ async function prepareRa({ pending = false, complete = false, unauthorized = fal
   const document = { querySelector(selector) {
     if (!elements.has(selector)) elements.set(selector, element())
     return elements.get(selector)
-  }, createElement: element }
+  }, createElement: element, documentElement: { dataset: {} } }
   const objects = []
   class Object3D {
     constructor() {
@@ -135,6 +135,23 @@ globalThis.ready = criarLeitor({ user: { id: 'user-1' }, video: {}, container: {
   await new Promise(resolve => setImmediate(resolve)) // progresso carregado em paralelo
   return { elements, calls, mindar, storage, objects, leitor, ui, diaServidor, setTime: value => { clock = value } }
 }
+
+test('RA: leituras logo ao abrir a página já mostram o QR de teste e os avisos de outros QRs (etapa 10.4)', async () => {
+  const { mindar, ui, setTime, calls } = await prepareRa()
+  // Relógio da página em 120 ms: antes, o limitador começava em 0 e descartava as leituras sem mensagem.
+  setTime(120); mindar.onTeste(120)
+  assert.match(ui.statuses.at(-1), /^QR de teste lido ✓ — primeira leitura \d+ ms após ligar a leitura/)
+  const depoisDaPrimeira = ui.statuses.length
+  setTime(220); mindar.onTeste(220)                   // menos de 400 ms depois: continua limitado
+  assert.equal(ui.statuses.length, depoisDaPrimeira)
+  setTime(560); mindar.onTeste(560)
+  assert.equal(ui.statuses.length, depoisDaPrimeira + 1)
+  setTime(600); mindar.onOutraConta(600)
+  assert.match(ui.statuses.at(-1), /de outra conta/)
+  setTime(700); mindar.onDesconhecido(700)
+  assert.match(ui.statuses.at(-1), /não é do Baú das Lendas/)
+  assert.equal(calls.filter(c => c.path === '/draws').length, 0, 'QR de teste e outros QRs não sorteiam')
+})
 
 test('RA sorteia só no toque, reutiliza chave no retry e cria outra após escanear novamente', async () => {
   const { elements: e, calls, mindar, objects, setTime, diaServidor, ui } = await prepareRa()

@@ -17,13 +17,19 @@ Bau.decor = (function () {
      tipo: 'giro' (dobradiça) · 'corre' (desliza) · 'janela' (duas folhas)
      dentro: 'olhos' · 'rosto' · 'mao'
      ===================================================== */
+  // Etapa 10.3: nenhuma porta fica no lugar de um quadro. Quadros: profundidade 600 + 320·i (±120),
+  // pares à esquerda (E) e ímpares à direita (D); cada porta fica no vão entre dois quadros do mesmo
+  // lado, na mesma ala. Mudaram: shoji 1820→1560 (cobria o quadro 4), ofuda 2200→1880 (estava sobre o
+  // quadro 5), lua 3000→3160 (cobria o quadro 7; uma pilastra cortava o portão ao meio), jharokha
+  // 3400→3480 (encostava no quadro 8 e cruzava uma pilastra). As marcas de js/gore.js ligadas ao shoji
+  // e à ofuda acompanham estas posições.
   const PORTAS = [
     { id: 'saguao',   lado: 'E', prof: -380,    w: 190, h: 520, tipo: 'giro',   estilo: 'saguao',   dentro: 'olhos', nome: 'Porta do saguão' },
     { id: 'colonial', lado: 'D', prof: 650,  w: 200, h: 520, tipo: 'giro',   estilo: 'colonial', dentro: 'olhos', nome: 'Porta colonial' },
-    { id: 'shoji',    lado: 'E', prof: 1820, w: 300, h: 600, tipo: 'corre',  estilo: 'shoji',    dentro: 'olhos', nome: 'Shoji' },
-    { id: 'ofuda',    lado: 'D', prof: 2200, w: 200, h: 520, tipo: 'giro',   estilo: 'ofuda',    dentro: 'olhos', nome: 'Porta selada com ofuda' },
-    { id: 'lua',      lado: 'D', prof: 3000, w: 300, h: 300, top: 360, tipo: 'giro', estilo: 'lua', dentro: 'gigante', nome: 'Portão da lua' },
-    { id: 'jharokha', lado: 'E', prof: 3400, w: 220, h: 280, top: 230, tipo: 'janela', estilo: 'jharokha', dentro: 'olhos', nome: 'Janela jharokha' },
+    { id: 'shoji',    lado: 'E', prof: 1560, w: 300, h: 600, tipo: 'corre',  estilo: 'shoji',    dentro: 'olhos', nome: 'Shoji' },
+    { id: 'ofuda',    lado: 'D', prof: 1880, w: 200, h: 520, tipo: 'giro',   estilo: 'ofuda',    dentro: 'olhos', nome: 'Porta selada com ofuda' },
+    { id: 'lua',      lado: 'D', prof: 3160, w: 300, h: 300, top: 360, tipo: 'giro', estilo: 'lua', dentro: 'gigante', nome: 'Portão da lua' },
+    { id: 'jharokha', lado: 'E', prof: 3480, w: 220, h: 280, top: 230, tipo: 'janela', estilo: 'jharokha', dentro: 'olhos', nome: 'Janela jharokha' },
     { id: 'capiz',    lado: 'D', prof: 3800, w: 200, h: 520, tipo: 'giro',   estilo: 'capiz',    dentro: 'olhos', nome: 'Porta de capiz' }
   ];
 
@@ -218,10 +224,11 @@ Bau.decor = (function () {
     criar('div', 'lampada piscar2', `left:700px;top:${noTeto(4420, 40)}px`, teto);
     poca(4420);
 
-    /* Sala do Baú (RA) */
-    const sala = criar('div', 'porta-lateral', `left:${naDir(4310, 220)}px;top:200px;width:220px;height:700px`, dir);
+    /* Sala do Baú (RA) — etapa 10.3: 4310→4440, no vão entre os quadros 11 e 13 (cobria 40 px do 11) */
+    const SALA = 4440;
+    const sala = criar('div', 'porta-lateral', `left:${naDir(SALA, 220)}px;top:200px;width:220px;height:700px`, dir);
     sala.title = 'Sala do Baú — Realidade Aumentada';     // clique: delegação em corredor.js
-    criar('div', 'placa', `left:${naDir(4310, 220)}px;top:150px;width:220px`, dir, 'SALA DO BAÚ · RA');
+    criar('div', 'placa', `left:${naDir(SALA, 220)}px;top:150px;width:220px`, dir, 'SALA DO BAÚ · RA');
 
     /* portas */
     PORTAS.forEach(montarPorta);
