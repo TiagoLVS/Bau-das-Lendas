@@ -13,6 +13,12 @@ button,a { -webkit-tap-highlight-color:transparent; }
 h1 { font:600 clamp(34px,7vw,54px)/.95 'Cormorant Garamond',Georgia,serif;margin:15px 0 5px; }
 #status { max-width:390px;color:#d5ccca;font-size:13px;line-height:1.5;margin:12px 0; }
 #status a { pointer-events:auto; }
+/* Etapa 10.2: título recolhido durante a revelação quando a carta termina sobre ele (decisão pela
+   composição em ra-leitor.js, atributo data-titulo no #hud). Só opacidade: o layout e a área útil
+   da etapa 10.1 não mudam, e o título continua na árvore de acessibilidade. Some de uma vez (vale
+   no mesmo quadro de um giro de tela) e volta com um esmaecer curto. */
+#hud h1 { transition:opacity .18s ease-out; }
+#hud[data-titulo="recolhido"] h1 { opacity:0;transition:none; }
 #progress { font-size:11px;letter-spacing:.12em;color:#d7aca7;text-transform:uppercase; }
 #home { color:#d2c3c0;text-decoration:none;font-size:11px;letter-spacing:.14em;pointer-events:auto;white-space:nowrap; }
 .bottom { display:flex;align-items:center;flex-direction:column;gap:10px;text-align:center; }

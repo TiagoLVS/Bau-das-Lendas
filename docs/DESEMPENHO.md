@@ -9,6 +9,38 @@ físico e nenhum Firefox foram medidos**; "celular" abaixo é **emulação** no 
 390×844 com toque) e "CPU 4×" é a desaceleração de CPU do DevTools.
 
 
+## Etapa 10.2 (05/12/2026): título recolhido na revelação
+
+Uma decisão por abertura (e por giro de tela durante ela) com medidas de DOM que a 10.1 já fazia,
+mais um atributo no `#hud` e uma regra de opacidade no CSS. Nenhum trabalho por quadro, laço,
+temporizador ou recurso novo. Mesma máquina, build da apresentação com e sem a etapa
+(`DIST=<pasta> TELA=<tela> node scripts/medir-entrada-bau.mjs`), 10 aberturas seguidas:
+
+| | 320 × 568 antes | 320 × 568 depois | 1366 × 768 antes | 1366 × 768 depois |
+| --- | --- | --- | --- | --- |
+| Tarefas da página nas 10 aberturas | 9834 ms | 9876 ms | 9519 ms | 9556 ms |
+| GPU média durante as aberturas (GPU inteira) | 10,8% | 10,5% | 15,2% | 15,7% |
+| Duração de cada revelação | 1908–2077 ms | 1910–2106 ms | 1882–2047 ms | 1884–2051 ms |
+| Recursos do renderizador | 16/2/4 em todas | 16/2/4 em todas | 16/2/4 em todas | 16/2/4 em todas |
+| Listeners (da 2ª abertura em diante) | 225–227 | 225–226 | 225–227 | 225–226 |
+
+## Etapa 10.1 (05/12/2026): carta enquadrada na revelação
+
+Correção visual em `public/ra-leitor.js`: só durante a abertura, quatro cantos projetados por quadro
+(vetores reaproveitados) e, se preciso, redução e deslocamento da carta. A área útil é medida no DOM
+só ao abrir o baú e quando a janela muda. Nenhum laço novo, recurso por abertura ou trabalho em
+repouso. Mesma máquina, mesmo build, só o `ra-leitor.js` trocado
+(`DIST=<pasta> node scripts/medir-entrada-bau.mjs`), 10 aberturas seguidas:
+
+| | Antes (commit 507fefe) | Depois |
+| --- | --- | --- |
+| Tarefas da página nas 10 aberturas | 10 216 ms | 10 019 ms |
+| GPU média durante as aberturas (GPU inteira) | 19,3% | 18,4% |
+| Duração de cada revelação | 1899–2041 ms | 1919–2073 ms |
+| Recursos do renderizador (geometrias/texturas/programas) | 16/2/4 em todas | 16/2/4 em todas |
+| Listeners | 224–225 | 225–226 (+1: o de redimensionar, removido ao fechar a câmera) |
+| Câmera em repouso depois (5 s): GPU / tarefas | 14,0% / 2149 ms | 13,8% / 2067 ms |
+
 ## Etapa 10 (05/12/2026): entrada ritual, carta por toque e luz do baú
 
 Medido com `scripts/medir-entrada-bau.mjs` no build da apresentação (Chromium do Playwright,

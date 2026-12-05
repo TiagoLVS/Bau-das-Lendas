@@ -262,6 +262,120 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   const card3d=new THREE.Mesh(new THREE.PlaneGeometry(.42,.59),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,transparent:true,depthTest:false}));
   card3d.position.set(0,.05,.22);card3d.scale.setScalar(.13);card3d.visible=false;root.add(card3d);
+  // Diagnóstico (testes de enquadramento): referências da cena no próprio canvas, sem custo nem atributo.
+  if (renderer.domElement) renderer.domElement.__bauCena = { camera, carta: card3d };
+
+  // ---- Enquadramento da carta na revelação (etapa 10.1) ----
+  // A trajetória original é em unidades do QR (largura do QR = 1): com o QR grande ou perto da câmera,
+  // a carta subia para fora da tela. A cada quadro da abertura, depois da trajetória original, os quatro
+  // cantos da carta são projetados (câmera da cena + tamanho CSS do canvas) e, se preciso, a carta é
+  // reduzida proporcionalmente e deslocada no plano da câmera para caber numa região permitida:
+  // a tela inteira no começo da subida (a carta continua saindo do baú) e, ao terminar, a área útil
+  // (abaixo da linha de cima da câmera, acima dos controles de baixo, com margem). A área é medida no
+  // DOM só ao abrir o baú e quando a janela muda de tamanho/orientação; vetores reaproveitados.
+  const CANTOS_CARTA = [[-.21,-.295],[.21,-.295],[.21,.295],[-.21,.295]];
+  const MEIA_DIAGONAL_CARTA = Math.hypot(.21, .295);
+  const enq = { c: new THREE.Vector3(), v: new THREE.Vector3(), s: new THREE.Vector3(), area: null, suja: true };
+  on(window, 'resize', () => { enq.suja = true; if (phase === 'opening') avaliarTitulo(); });   // título: etapa 10.2
+  function medirAreaUtil() {
+    const tela = renderer.domElement?.getBoundingClientRect?.();
+    if (!tela || !tela.width || !tela.height) { enq.area = null; return; }
+    const linha = $('#hud .row')?.getBoundingClientRect(), baixo = $('#hud .bottom')?.getBoundingClientRect();
+    const vw = innerWidth, vh = innerHeight, margem = Math.max(8, Math.min(16, Math.min(vw, vh) * .03));
+    const tela0 = { l: Math.max(tela.left, 0) + 2, r: Math.min(tela.right, vw) - 2, tp: Math.max(tela.top, 0) + 2, b: Math.min(tela.bottom, vh) - 2 };
+    const util = { l: tela0.l + margem, r: tela0.r - margem,
+      tp: Math.max(tela0.tp, linha && linha.height ? linha.bottom : 0) + margem,
+      b: Math.min(tela0.b, baixo && baixo.height ? baixo.top : vh) - margem };
+    if (util.b - util.tp < 80) { util.tp = tela0.tp + margem; util.b = tela0.b - margem; }   // tela muito baixa: usa a tela toda
+    enq.area = { tela, tela0, util };
+    enq.suja = false;
+  }
+  function caixaDaCarta() {
+    const { tela } = enq.area, v = enq.v;
+    let l = Infinity, r = -Infinity, tp = Infinity, b = -Infinity;
+    for (const [x, y] of CANTOS_CARTA) {
+      v.set(x, y, 0).applyMatrix4(card3d.matrixWorld).project(camera);
+      if (!(v.z > -1 && v.z < 1)) return null;
+      const px = tela.left + (v.x + 1) / 2 * tela.width, py = tela.top + (1 - v.y) / 2 * tela.height;
+      if (px < l) l = px; if (px > r) r = px; if (py < tp) tp = py; if (py > b) b = py;
+    }
+    return { l, r, tp, b };
+  }
+  // `progresso` 0 → 1: região permitida da tela inteira até a área útil.
+  function enquadrarCarta(progresso) {
+    if (enq.suja || !enq.area) medirAreaUtil();
+    if (!enq.area) return;
+    const { tela, tela0, util } = enq.area, k = progresso * progresso * (3 - 2 * progresso);
+    const reg = { l: tela0.l + (util.l - tela0.l) * k, r: tela0.r + (util.r - tela0.r) * k, tp: tela0.tp + (util.tp - tela0.tp) * k, b: tela0.b + (util.b - tela0.b) * k };
+    root.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+    // Profundidade mínima: a carta inteira fica à frente da câmera (sem projeção invertida).
+    card3d.getWorldScale(enq.s);
+    const minimo = Math.max(camera.near * 4, 1.3 * MEIA_DIAGONAL_CARTA * enq.s.x);
+    card3d.getWorldPosition(enq.c);
+    enq.v.copy(enq.c).applyMatrix4(camera.matrixWorldInverse);
+    if (-enq.v.z < minimo) {
+      enq.v.z = -minimo; enq.c.copy(enq.v).applyMatrix4(camera.matrixWorld);
+      card3d.position.copy(root.worldToLocal(enq.c.clone())); card3d.updateMatrixWorld(true);
+    }
+    const focoPx = (tela.height / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+    for (let passada = 0; passada < 2; passada++) {
+      card3d.updateMatrixWorld(true);
+      let caixa = caixaDaCarta();
+      if (!caixa) return;
+      const escala = Math.min(1, (reg.r - reg.l) / (caixa.r - caixa.l), (reg.b - reg.tp) / (caixa.b - caixa.tp));
+      if (escala < 1) {
+        card3d.scale.multiplyScalar(escala); card3d.updateMatrixWorld(true);
+        caixa = caixaDaCarta(); if (!caixa) return;
+      }
+      const dx = caixa.l < reg.l ? reg.l - caixa.l : caixa.r > reg.r ? reg.r - caixa.r : 0;
+      const dy = caixa.tp < reg.tp ? reg.tp - caixa.tp : caixa.b > reg.b ? reg.b - caixa.b : 0;
+      if (!dx && !dy) break;
+      card3d.getWorldPosition(enq.c);
+      const profundidade = -enq.v.copy(enq.c).applyMatrix4(camera.matrixWorldInverse).z;
+      const mundoPorPx = profundidade / focoPx;
+      enq.v.set(dx * mundoPorPx, -dy * mundoPorPx, 0).applyQuaternion(camera.quaternion);
+      enq.c.add(enq.v);
+      card3d.position.copy(root.worldToLocal(enq.c.clone()));
+    }
+    card3d.updateMatrixWorld(true);
+  }
+  // ---- Título durante a revelação (etapa 10.2) ----
+  // O título "O ritual de descoberta" fica dentro da área útil da etapa 10.1 (abaixo da linha de cima).
+  // Quando a carta termina sobre ele, o título é recolhido enquanto a carta sobe: só por opacidade
+  // (ra.css), sem mudar o layout nem a área útil, e sem sair da árvore de acessibilidade (não recebe
+  // foco). A decisão usa a composição real, não um tamanho fixo de tela: a coluna que a carta pode
+  // ocupar (fim da trajetória projetado; altura da área útil × proporção da carta; folga para a
+  // subida) contra o retângulo do texto do título. Calculada ao abrir o baú e ao redimensionar/girar
+  // a tela durante a abertura; nenhum trabalho por quadro. O atributo sai ao mostrar a carta,
+  // suspender, reiniciar ou destruir.
+  const hud = $('#hud'), titulo = $('#hud h1');
+  const PROPORCAO_CARTA = .42 / .59, FIM_DA_SUBIDA = new THREE.Vector3(0, .05 + .68, .22 + .8);
+  function marcarTitulo(recolher) {
+    if (!hud) return;
+    if (recolher) { if (hud.dataset.titulo !== 'recolhido') hud.dataset.titulo = 'recolhido'; }
+    else if (hud.dataset.titulo) delete hud.dataset.titulo;
+  }
+  function avaliarTitulo() {
+    if (phase !== 'opening' || !titulo) { marcarTitulo(false); return; }
+    let recolher = true;                          // sem medida confiável: não arrisca cobrir a carta
+    try {
+      medirAreaUtil(); enq.suja = true;           // o 1º quadro da abertura mede de novo, como na 10.1
+      const faixa = document.createRange(); faixa.selectNodeContents(titulo);
+      const t = faixa.getBoundingClientRect();
+      if (enq.area && t.width && t.height) {
+        const { tela, util } = enq.area;
+        const altura = util.b - util.tp, largura = Math.min(altura * PROPORCAO_CARTA, util.r - util.l);
+        root.updateMatrixWorld(true); camera.updateMatrixWorld(true);
+        const p = enq.v.copy(FIM_DA_SUBIDA).applyMatrix4(root.matrixWorld).project(camera);
+        let cx = p.z > -1 && p.z < 1 && Number.isFinite(p.x) ? tela.left + (p.x + 1) / 2 * tela.width : (util.l + util.r) / 2;
+        cx = Math.max(util.l + largura / 2, Math.min(util.r - largura / 2, cx));
+        const folga = Math.max(12, largura * .15);  // na subida a carta pode passar um pouco mais larga
+        recolher = cx - largura / 2 - folga < t.right && cx + largura / 2 + folga > t.left
+          && util.tp - folga < t.bottom && util.b + folga > t.top;
+      }
+    } catch (erro) { console.warn('Título na revelação:', erro?.message||erro); }
+    marcarTitulo(recolher);
+  }
   // Luz da revelação: brilho quente na abertura do baú + halo atrás da carta que sobe. Dois sprites
   // com UMA textura de brilho criada aqui (reaproveitada em todas as aberturas, liberada em destruir()
   // pelo tracker.dispose). Ficam no grupo do QR (acompanham o baú) e só aparecem durante a abertura;
@@ -328,7 +442,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
   };
 
   function showReward() {
-    phase='reward';card3d.visible=false;apagarBrilho();needsRender=true;
+    phase='reward';card3d.visible=false;apagarBrilho();marcarTitulo(false);needsRender=true;
     try { const info=renderer.info; document.documentElement.dataset.gl=`${info.memory.geometries}/${info.memory.textures}/${info.programs?.length??0}`; } catch { /* diagnóstico opcional */ }
     setFace(faceA,current,0);
     setFace(faceB,current,1);
@@ -411,7 +525,8 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
       };
       image.src=art.src;
     }
-    phase='opening';openingAt=performance.now();
+    phase='opening';openingAt=performance.now();enq.suja=true;
+    avaliarTitulo();                              // antes de a carta aparecer (360 ms)
     card3d.visible=false;
     openButton.hidden=true;
     status('O baú foi aberto... algo está saindo de dentro dele!');
@@ -432,7 +547,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
   function fecharRecompensa() {
     tilt?.destruir();tilt=null;
     reward.hidden=true;reward.classList.remove('entrance');
-    card3d.visible=false;apagarBrilho();setLid(0);innerGlow.intensity=0;needsRender=true;
+    card3d.visible=false;apagarBrilho();marcarTitulo(false);setLid(0);innerGlow.intensity=0;needsRender=true;
   }
   on(rescanButton,'click',()=>{
     if(phase!=='reward'||progress?.complete) return;
@@ -456,11 +571,13 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
       const lid=easeOutCubic(elapsed/850);
       setLid(lid);
       innerGlow.intensity=8*lid;
-      const t=easeOutCubic((elapsed-340)/1300);
+      // Movimento reduzido: a carta aparece direto na posição final, já enquadrada (sem voar).
+      const t=reducedMotion()?1:easeOutCubic((elapsed-340)/1300);
       card3d.visible=elapsed>=360;
       card3d.position.set(0,.05+.68*t,.22+.8*t);
       card3d.scale.setScalar(.13+1.08*t);
       card3d.rotation.z=Math.sin(t*Math.PI)*-.06;
+      if(card3d.visible) { try { enquadrarCarta(t); } catch (erro) { console.warn('Enquadramento da carta:', erro?.message||erro); } }
       if(brilho) {
         // Sobe com a tampa, fica enquanto a carta sai e apaga até o fim da revelação (1,75 s).
         // Movimento reduzido: brilho fraco e fixo, sem halo seguindo a carta.
@@ -502,7 +619,9 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
       if (!ativo) return;
       ativo = false; tracker.stopScanning(); renderer.setAnimationLoop(null);
       detected = false; openButton.hidden = true;
-      if (phase === 'opening' || phase === 'requesting') { phase = 'ready'; apagarBrilho(); }
+      // Abertura interrompida: a carta 3D sai da cena (antes ficava parada sobre o baú ao retomar; 10.2).
+      if (phase === 'opening' || phase === 'requesting') { phase = 'ready'; apagarBrilho(); card3d.visible = false; needsRender = true; }
+      marcarTitulo(false);
     },
     // Apresentação reiniciada: descarta carta, chave, animação em andamento e respostas atrasadas.
     reiniciar(novoProgresso) {
@@ -516,7 +635,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
     // Saída, logout ou troca de conta: libera listeners, cena e o que estiver na tela.
     destruir() {
       if (!vivo) return;
-      this.suspender(); vivo = false; sinal.abort();
+      this.suspender(); vivo = false; sinal.abort(); marcarTitulo(false);
       tilt?.destruir(); tilt = null;
       reward.hidden = true; reward.classList.remove('entrance'); faceA.replaceChildren(); faceB.replaceChildren();
       tracker.dispose(); texture.dispose();

@@ -41,7 +41,8 @@ async function janelaGpu(ms) {
 }
 const metricas = async cdp => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]))
 
-const servidor = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--mode', 'apresentacao', '--port', String(PORTA), '--strictPort'], { stdio: 'ignore' })
+// DIST: outra pasta do build da apresentação (ex.: comparação antes/depois); padrão dist-apresentacao/.
+const servidor = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--mode', 'apresentacao', '--port', String(PORTA), '--strictPort', ...(process.env.DIST ? ['--outDir', process.env.DIST] : [])], { stdio: 'ignore' })
 const origin = `http://localhost:${PORTA}`
 for (let i = 0; i < 100; i++) { try { if ((await fetch(origin)).ok) break } catch {} await dormir(100) }
 

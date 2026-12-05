@@ -60,7 +60,7 @@ test('429 do proxy (HTML, sem JSON) tem mensagem própria e Retry-After em segun
 async function prepareRa({ pending = false, complete = false, unauthorized = false, slowDraw = null } = {}) {
   const elements = new Map()
   function element() {
-    return { handlers: {}, style: { setProperty() {} }, classList: { add() {}, remove() {} },
+    return { handlers: {}, dataset: {}, style: { setProperty() {} }, classList: { add() {}, remove() {} },
       addEventListener(event, handler) { this.handlers[event] = handler }, append() {}, focus() {}, querySelectorAll() { return [] },
       replaceChildren() { this.innerHTML = '' },
       getContext() { return { clearRect() {}, createLinearGradient() { return { addColorStop() {} } },
@@ -83,7 +83,9 @@ async function prepareRa({ pending = false, complete = false, unauthorized = fal
     Group: Object3D, Mesh: Object3D, AmbientLight: Object3D, DirectionalLight: Object3D,
     PointLight: Object3D, MeshStandardMaterial: Object3D, BoxGeometry: Object3D,
     CanvasTexture: Object3D, PlaneGeometry: Object3D, MeshBasicMaterial: Object3D,
-    MathUtils: { lerp: (a, b, t) => a + (b - a) * t },
+    MathUtils: { lerp: (a, b, t) => a + (b - a) * t, degToRad: g => g * Math.PI / 180 },
+    // Vetores do enquadramento da carta (sem canvas real aqui, o enquadramento não age).
+    Vector3: class { set() { return this } copy() { return this } },
   }
   let mindar
   class MindARThree {

@@ -114,6 +114,16 @@ categoria, sem repetidas até completar as 60. Categorias esgotadas saem do sort
   halo breve e a luz apaga ao terminar (mesmo tempo de antes: 1,75 s). Com movimento reduzido, o
   brilho é fraco e fixo. A animação só apresenta a carta já sorteada: não sorteia de novo nem gasta
   outra abertura. "Reiniciar" e fechar a câmera apagam a luz.
+- **Carta inteira na tela (etapa 10.1):** com o QR grande ou perto da câmera, a carta subia para
+  fora do topo. Agora ela sai do baú e termina inteira na área útil da câmera (abaixo da linha de
+  cima, acima dos controles), reduzida proporcionalmente se não couber; o mesmo vale ao girar o
+  celular no meio da revelação. Com movimento reduzido, aparece direto nessa posição.
+- **Título sem encobrir a carta (etapa 10.2):** onde a carta termina sobre o título "O ritual de
+  descoberta" (celular em pé ou deitado, tablet, computador com o QR à esquerda), o título some
+  enquanto a carta sobe e volta ao terminar, ao tocar em NOVO BAÚ, reiniciar, fechar a câmera ou
+  deixar a aba. Em telas largas onde a carta não chega a ele, o título fica. FECHAR CÂMERA, a frase de
+  estado, o contador e os botões continuam visíveis. Limitação: em celular em pé, a frase de estado
+  e o contador ainda passam por cima da carta durante a subida (~1,2 s).
 
 ## Progresso só na memória da aba
 

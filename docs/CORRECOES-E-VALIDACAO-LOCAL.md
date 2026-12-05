@@ -6,6 +6,168 @@ mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitH
 ou implantado. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
 
+## Etapa 10.2 — título da câmera sem encobrir a carta na revelação (05/12/2026)
+
+Sem commit, na branch `modo-teste` (mesma pasta e base da 10.1: commit `507fefe` + alterações da
+10.1, preservadas). Backend, banco, raridades, QR, `IMPRESSAO/` e o modelo do baú sem mudança.
+
+**Medição antes de corrigir** (build da apresentação, câmera simulada; sonda que mede, a cada quadro,
+a área do texto de cada elemento do HUD sobre a carta projetada). O título "O ritual de descoberta"
+fica dentro da área útil da 10.1 (abaixo da linha de cima), então não era só 320 × 568:
+
+| Composição | Título sobre a carta |
+| --- | --- |
+| Celular em pé (320 × 568 a 412 × 915) | ~1,2 s por abertura |
+| Celular deitado (568 × 320, 740 × 360, 844 × 390) | a revelação inteira |
+| 768 × 1024 e 1024 × 768 | ~1,2 s |
+| 1366 × 768, QR à esquerda | ~1,2 s; QR no centro: 10 quadros, de passagem |
+| 1600 × 600 e 1920 × 1080 | não |
+
+Uma regra só de largura (CSS) deixaria casos de fora ou esconderia o título sem necessidade em tela
+larga. Por isso a decisão usa a composição real.
+
+**Correção:**
+- `public/ra-leitor.js` (bloco "Título durante a revelação (etapa 10.2)"): ao abrir o baú (antes de
+  a carta aparecer, aos 360 ms) e quando a tela muda de tamanho ou gira durante a abertura,
+  compara a coluna que a carta pode ocupar com o retângulo do texto do título. A coluna considera o
+  fim da trajetória projetado, a altura da área útil da 10.1 × a proporção da carta, mais uma folga
+  para a subida. Se elas se cruzam, `#hud` recebe `data-titulo="recolhido"`. Reaproveita
+  `medirAreaUtil()` e os vetores da 10.1; nenhum trabalho por quadro, temporizador ou biblioteca.
+- O atributo sai ao mostrar a carta, reiniciar a coleção, suspender (aba oculta, câmera parada,
+  sessão perdida) e destruir (fechar a câmera, sair, trocar de conta). Um erro no pedido do sorteio
+  acontece antes da abertura, e o título nem chega a sair.
+- `public/ra.css`: `#hud[data-titulo="recolhido"] h1 { opacity:0 }`. Some de uma vez e volta com um
+  esmaecer de 0,18 s (instantâneo com movimento reduzido). Só opacidade: o layout e a área útil
+  não mudam (sem saltos nem nova medição), e o título continua na árvore de acessibilidade (não é
+  focável). O cabeçalho, FECHAR CÂMERA/INÍCIO, `#status` (`role=status`), o contador e os botões
+  continuam visíveis.
+- A carta mantém exatamente o tamanho e a posição da 10.1 (mesmos números finais medidos antes e
+  depois nas 16 composições).
+- **Defeito anterior encontrado pela regressão nova e corrigido:** se a câmera era suspensa no meio
+  da revelação (aba em segundo plano), `suspender()` cancelava a abertura mas deixava a carta 3D
+  visível; ao voltar, ela ficava parada sobre o baú. Agora sai da cena. A abertura pendente continua
+  recuperável pela mesma chave, como antes: nada de novo sorteio.
+
+**Testes ajustados:** `tests/enquadramento-carta-browser.mjs` mede, em cada quadro, o estado visual
+efetivo do título (opacidade acumulada, `visibility`, `display`) e a área do texto dele sobre a
+carta; `tests/ra-browser.mjs` confere o título no site normal; `tests/api-ra.test.mjs`: o elemento
+falso ganhou `dataset`.
+
+| Execução (em sequência; build normal temporário no rascunho, servido na 5185; API e PostgreSQL descartáveis em 8001/55433; `dist/` e a 5175 intocados) | Resultado |
+| --- | --- |
+| `tests/enquadramento-carta-browser.mjs` com o código anterior (10.1) | **falhou**: 1366 × 768, QR grande, título visível sobre a carta aos 795 ms |
+| mesma suíte com a correção, rodadas 1 a 4 | falharam por erros do próprio teste (amostras filtradas pelo tamanho da página em vez do iframe; giro cedo/tarde demais), corrigidos; e a rodada 4 achou o defeito de suspensão acima |
+| rodadas 5 e `final` | **14/14** cada |
+| `npm test` | 60/60 |
+| `tests/apresentacao-browser.mjs` | 1ª rodada: **falhou** em "um clique = uma face" no **Álbum** (React; a câmera não está na página nesse ponto, e nada do Álbum mudou); 2ª e 3ª rodadas: **22/22** cada. Tratada como intermitente; evidências em `tests/artifacts/diagnostico/apresentacao/2026-12-05T14-45-13-938Z-retapa102-p53533/` |
+| Site normal: `ra-browser` (com a checagem do título) 13, `visual` (computador e celular emulado), `inclinacao` 9, `escape-paineis` 3 | todas passaram |
+| Custo (10 aberturas, antes × depois) | equivalente; ver [DESEMPENHO.md](DESEMPENHO.md#etapa-102-05122026-título-recolhido-na-revelação) |
+
+A regressão (14 verificações) agora cobre:
+- **Composições:** 1366 × 768, 1600 × 600, 1920 × 1080, 1024 × 768, 320 × 568, 360 × 640,
+  740 × 360 e 568 × 320. O título é recolhido onde a carta termina sobre ele e **mantido** em
+  1600 × 600 e 1920 × 1080.
+- **Antes e depois:** título visível antes de abrir e depois de terminar, inclusive na abertura
+  seguinte (NOVO BAÚ).
+- **Giros no meio da subida:** retrato ↔ paisagem num celular, e retrato (390 × 844) → computador
+  (1920 × 1080). Neste, o título volta no primeiro quadro.
+- **Movimento reduzido** em 320 × 568 e 1366 × 768.
+- **Interrupções no meio da animação:** reiniciar, suspender/retomar e fechar/reabrir a câmera. O
+  título é restaurado, nenhuma carta antiga reaparece e a abertura seguinte funciona.
+
+**Evidências** (pastas locais ignoradas pelo Git):
+- `tests/artifacts/etapa10.2-titulo/`: capturas do meio da subida em 16 composições, antes e
+  depois, com `sonda.json` de cada lado; a sonda usada (`sonda.mjs`); a captura do site normal em
+  390 × 844 (`site-normal-390x844-revelacao.png`).
+- `tests/artifacts/diagnostico/enquadramento-carta/`: rodadas `antes-etapa102` (falha),
+  `etapa102-4` (falha da suspensão) e `etapa102-final`.
+
+**Limitações:**
+- A frase de estado (`#status`, "O baú foi aberto…") e o contador ("1 / 60 REGISTROS…") continuam
+  sobre a carta em celular em pé (~1,2 s). São informação da câmera e foram mantidos de propósito.
+  A dica de baixo e o eyebrow só cruzam a carta de passagem (150–300 ms).
+- A decisão usa a posição do QR ao abrir o baú (e a cada giro). Se a câmera se mover muito durante
+  os 1,75 s, numa tela larga a carta pode passar pelo título.
+- Em celular deitado (568 × 320, 740 × 360) a carta continua pequena (≈ 80 × 110 px), porque a
+  área útil da 10.1 é baixa. Isso não mudou nesta etapa.
+- **Não testado:** celular e câmera físicos, Firefox, Safari e leitor de tela. O toque e o giro
+  foram emulados no Chromium.
+
+**Para levar à `new-implements`** (junto com a 10.1, sem nada da apresentação):
+- em `public/ra-leitor.js`: o bloco "Título durante a revelação (etapa 10.2)"; `avaliarTitulo()`
+  no clique de ABRIR BAÚ e no `resize`; `marcarTitulo(false)` em `showReward`, `fecharRecompensa`,
+  `suspender` e `destruir`; `card3d.visible = false` em `suspender`;
+- em `public/ra.css`: as duas regras do `#hud h1`;
+- os ajustes de `tests/api-ra.test.mjs` e `tests/ra-browser.mjs`.
+
+## Etapa 10.1 — carta inteira na tela durante a revelação (05/12/2026)
+
+Sem commit, na branch `modo-teste` (pasta movida pelo usuário para
+`/home/tiagopa/bau-das-lendas/modo-teste/Bau-das-Lendas`; base: commit `507fefe`). Backend, banco,
+raridades, QR e `IMPRESSAO/` sem mudança. Blender não foi usado (o problema não está no `bau.glb`).
+
+**Reprodução (antes de corrigir):** build da apresentação, câmera simulada, tela 1366 × 768 (canvas
+1366 × 680 CSS), vídeo 1280 × 720 (cobrindo a tela), QR de 700 px desenhado em (290, 10) no vídeo,
+movimento normal. A regressão nova (`tests/enquadramento-carta-browser.mjs`) falhou: aos **621 ms** da
+abertura a carta já estava **28 px acima do topo** da tela, e no fim da subida tinha saído inteira.
+Evidências: `tests/artifacts/diagnostico/enquadramento-carta/<…>-rantes-correcao-<pid>/` e
+`tests/artifacts/etapa10.1-enquadramento/` (capturas e vídeo "antes").
+
+**Causa:**
+- A carta 3D é filha do grupo do QR e seguia uma trajetória fixa em unidades do QR (largura do QR = 1):
+  0,73 acima do centro, 1,02 mais perto da câmera e escala 1,21.
+- Com o QR grande na tela (ou a câmera perto dele), uma unidade vale centenas de pixels, e a carta
+  passa da borda de cima. Nada considerava a área visível.
+- O painel HTML da carta (que aparece depois) não tinha o problema: ele já cabia na tela em todos os
+  cenários medidos.
+
+**Correção** (`public/ra-leitor.js`, só durante a abertura):
+- Depois da trajetória original, os quatro cantos da carta são projetados com a câmera da cena e o
+  tamanho CSS do canvas. Se a carta não cabe, ela é reduzida proporcionalmente e deslocada no plano da
+  câmera, na profundidade em que está (duas passadas, por causa da perspectiva).
+- A região permitida vai da tela inteira, no começo da subida (a carta continua saindo do baú), até a
+  área útil ao terminar: abaixo da linha de cima da câmera e acima dos controles de baixo, com margem.
+- Profundidade mínima: a carta nunca fica atrás da câmera.
+- A área é medida no DOM só ao abrir o baú e quando a janela muda de tamanho ou orientação (inclusive
+  no meio da animação).
+- Com movimento reduzido, a carta aparece direto na posição final enquadrada.
+- O halo acompanha a carta corrigida; o brilho da abertura continua no baú. O tempo da revelação
+  não mudou.
+- Um erro no enquadramento é capturado e a revelação continua.
+
+**Testes ajustados:** `api-ra.test.mjs` (o THREE falso ganhou `Vector3`); `scripts/medir-entrada-bau.mjs`
+aceita `DIST` para comparar builds.
+
+| Execução (em sequência; build normal temporário na 5185, fora do `dist/`; API/PostgreSQL descartáveis em 8001/55433) | Resultado |
+| --- | --- |
+| `tests/enquadramento-carta-browser.mjs` com o código anterior | **falhou** (reprodução acima) |
+| mesma suíte com a correção, rodada `depois-1` | **falhou** no próprio teste: com movimento reduzido a sequência dura ~0,6 s e o teste esperava amostras depois de 1,5 s; a espera foi corrigida |
+| rodadas `depois-2` e `final` | 7/7 cada: 1366 × 768 (QR grande, pequeno, médio na borda esquerda, grande perto do topo), 1600 × 600 (grande, médio na borda direita), 320 × 568 (grande, pequeno), 360 × 640 (grande, médio perto de baixo), 740 × 360 (grande, médio); redimensionar 1366×768 ↔ 768×1024 no meio da subida; movimento reduzido. Cada abertura: carta dentro da tela em todos os quadros, inteira na área útil ao terminar, proporção mantida, sem saltos, painel HTML na tela, recursos 3D constantes |
+| `npm test` | 60/60 |
+| `tests/apresentacao-browser.mjs` (reinício durante a animação, luz, várias aberturas, toque) | 22/22 |
+| Site normal: `ra-browser` 13, `visual` (desktop e celular emulado), `inclinacao` 9, `escape-paineis` 3 | todas passaram |
+| Custo (10 aberturas, antes × depois) | equivalente; ver [DESEMPENHO.md](DESEMPENHO.md#etapa-101-05122026-carta-enquadrada-na-revelação) |
+
+**Limitações:**
+- Na tela de 320 × 568, o título da câmera ("O ritual de descoberta") é desenhado por cima da carta
+  durante a subida (≈1,4 s), até o painel da carta cobrir a tela. É texto, não controle; excluí-lo da
+  área útil deixaria só ~100 px de altura. **Resolvido na etapa 10.2** (título recolhido durante a
+  revelação, sem reduzir a carta).
+- QR tão grande que sai do vídeo não é lido. Os cenários cobrem até 700 px num vídeo de 720.
+- **Não testado:** celular e câmera físicos, Firefox e Safari.
+
+**Para levar à `new-implements` (só esta correção visual, sem nada da apresentação):** em
+`public/ra-leitor.js`:
+- o bloco "Enquadramento da carta na revelação (etapa 10.1)", logo após a criação de `card3d`
+  (incluindo `__bauCena`);
+- no `quadro()`, a linha `const t=reducedMotion()?1:…` e a chamada `enquadrarCarta(t)`;
+- no clique de ABRIR BAÚ, `enq.suja=true`;
+- junto, o ajuste de `tests/api-ra.test.mjs`.
+
+Depende da luz da etapa 10 (`brilho`) apenas porque o halo copia a posição da carta: se a etapa 10
+não for levada junto, ignore as linhas do halo. `tests/enquadramento-carta-browser.mjs` roda no
+build da apresentação; para a `new-implements`, a mesma medição precisaria de uma conta de teste.
+
 ## Etapa 10 — entrada ritual, carta por toque e luz do baú (05/12/2026)
 
 Sem commit, na branch `modo-teste`. Backend, banco, raridades, QR e `IMPRESSAO/` não mudaram (o

@@ -190,10 +190,20 @@ try {
     // Primeira tentativa perde a conexão; a segunda recupera a MESMA abertura.
     let derrubar = true
     await context.route('**/api/draws', route => { if (derrubar) { derrubar = false; return route.abort() } return route.continue() })
+    // Etapa 10.2 (título): visível ao aguardar e depois de um erro no pedido; recolhido durante a
+    // revelação (celular em pé: a carta termina sobre ele); restaurado com a carta revelada.
+    const titulo = () => page.evaluate(() => ({ op: getComputedStyle(document.querySelector('#hud h1')).opacity, attr: document.querySelector('#hud').dataset.titulo ?? null }))
+    assert.deepEqual(await titulo(), { op: '1', attr: null }, 'título visível com a câmera aguardando a abertura')
     await page.locator('#openChest').click()
     await page.locator('#openChest:not([hidden])').waitFor()
+    assert.deepEqual(await titulo(), { op: '1', attr: null }, 'título visível depois do erro no pedido')
     await page.locator('#openChest').click()
+    await page.waitForFunction(() => document.querySelector('#hud').dataset.titulo === 'recolhido' && getComputedStyle(document.querySelector('#hud h1')).opacity === '0', null, { timeout: 15000 })
+    await page.waitForFunction(() => document.querySelector('#ar canvas')?.__bauCena?.carta.visible, null, { timeout: 5000 })
+    await page.screenshot({ path: `${shots}/ra-revelacao-titulo-recolhido.png` })
     await page.locator('#rewardOverlay:not([hidden])').waitFor({ timeout: 15000 })
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#hud h1')).opacity === '1', null, { timeout: 3000 })
+    assert.equal((await titulo()).attr, null, 'título restaurado com a carta revelada')
     assert.equal(chaves.length, 2); assert.equal(chaves[0], chaves[1], 'repetição usa a mesma chave')
     const progresso = await (await context.request.get(`${origin}/api/album/progress`)).json()
     assert.equal(progresso.obtained, 1, 'uma abertura, uma carta persistida')
