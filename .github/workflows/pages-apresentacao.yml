@@ -1,0 +1,84 @@
+# Publica o MODO DE APRESENTAÇÃO do Baú das Lendas no GitHub Pages (etapa 11; docs/GITHUB-PAGES.md).
+# Endereço: https://tiagolvs.github.io/Bau-das-Lendas/ (base /Bau-das-Lendas/).
+# - Dispara só por push na branch modo-teste (inclusive o push que adiciona este arquivo). Não há
+#   execução manual (workflow_dispatch): ela exige o arquivo no branch padrão (main), que não muda aqui.
+#   Para repetir uma publicação, use "Re-run all jobs" na execução da modo-teste.
+# - Publica somente dist-pages/ (a apresentação: sem conta, API ou banco). Nada de backend, testes ou
+#   ambientes virtuais. Sem segredos nem token pessoal: só o GITHUB_TOKEN com as permissões abaixo.
+# - Se o build, a conferência do artefato ou um teste falhar, nada é publicado.
+name: Pages · apresentação
+
+on:
+  push:
+    branches: [modo-teste]
+
+# Uma implantação por vez: a que está em andamento termina; das que esperam, só a mais recente segue.
+# Assim uma versão anterior nunca substitui a mais nova.
+concurrency:
+  group: pages-apresentacao
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build:
+    name: Build e verificações
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout do commit que disparou a execução
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Dependências (lockfile)
+        run: npm ci
+
+      # Os dois builds locais só para validação: tests/apresentacao.test.mjs confere que o normal não
+      # leva nada da apresentação e vice-versa. Nenhum dos dois é publicado.
+      - name: Builds normal e da apresentação (validação)
+        run: |
+          npm run build
+          npm run build:apresentacao
+
+      - name: Build do Pages (base /Bau-das-Lendas/) e conferência do artefato
+        run: npm run build:pages
+
+      - name: Testes (Node)
+        run: npm test
+        env:
+          BAU_EXIGIR_PAGES: '1'
+
+      - name: Enviar o artefato do Pages (somente dist-pages/)
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist-pages
+
+  deploy:
+    name: Publicar no GitHub Pages
+    needs: build
+    # Proteção extra: só a modo-teste publica (o gatilho já é só ela).
+    if: github.ref == 'refs/heads/modo-teste'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Conferir a configuração do Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Publicar
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

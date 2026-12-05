@@ -1,13 +1,18 @@
 window.Bau = window.Bau || {};
+// Base do site (etapa 11): "/" no uso local; "/Bau-das-Lendas/" no GitHub Pages. As páginas da casa
+// ficam em <base>casa/. Mesma regra de public/caminhos.js (este arquivo não é módulo).
+Bau.BASE = location.pathname.replace(/(?:casa\/)?[^/]*$/, '');
+// Caminho interno absoluto dos dados ("/casa/img/…") → dentro da base; o resto volta igual.
+Bau.recurso = function (c) { return typeof c === 'string' && c.charAt(0) === '/' && c.charAt(1) !== '/' ? Bau.BASE + c.slice(1) : c; };
 Bau.ROTAS = {
-  inicio: '/',
-  explorar: '/',
-  lendas: '/?album=1',
-  grimorio: '/?album=1',
-  cartas: '/casa/cartas.html',
-  conta: '/?conta=1',
-  portais: '/?qr=1',   // QR do baú da conta + QR de teste
-  ra: '/ra.html'
+  inicio: Bau.BASE,
+  explorar: Bau.BASE,
+  lendas: Bau.BASE + '?album=1',
+  grimorio: Bau.BASE + '?album=1',
+  cartas: Bau.BASE + 'casa/cartas.html',
+  conta: Bau.BASE + '?conta=1',
+  portais: Bau.BASE + '?qr=1',   // QR do baú da conta + QR de teste
+  ra: Bau.BASE + 'ra.html'
 };
 
 /* ---------- casa como página inicial do site ----------
@@ -19,7 +24,7 @@ Bau.ROTAS = {
   if (!embutida) {
     const destino = new URLSearchParams();
     if (query.get('brilho')) destino.set('brilho', query.get('brilho'));
-    location.replace('/' + (destino.toString() ? '?' + destino : ''));
+    location.replace(Bau.BASE + (destino.toString() ? '?' + destino : ''));
     return;
   }
   Bau.embutida = true;

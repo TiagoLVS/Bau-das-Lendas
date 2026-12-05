@@ -6,6 +6,114 @@ mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitH
 ou implantado. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
 
+## Etapa 11 — apresentação preparada para o GitHub Pages (05/12/2026)
+
+Sem commit, push ou publicação, na branch `modo-teste`, sobre o commit `3e40c21` (local = remoto;
+contém as etapas 10.3 e 10.4). Guia para publicar: [GITHUB-PAGES.md](GITHUB-PAGES.md).
+Endereço esperado: https://tiagolvs.github.io/Bau-das-Lendas/ (base `/Bau-das-Lendas/`). Backend, banco,
+SQL, catálogo, raridades, IDs, `IMPRESSAO/` e o QR (`BAU_DAS_LENDAS:APRESENTACAO:V1`) sem mudança.
+
+**Problema:** o `base` do Vite só reescreve o que passa pelo Vite (`index.html`, CSS e JS do React). A
+câmera, a casa, as fontes e os módulos de `public/` e `apresentacao/estatico/` são copiados como estão,
+e usavam caminhos a partir da raiz (`/ra-leitor.js`, `/vendor/…`, `/fontes/…`, `/casa/…`,
+`/lendas-ra.json`). Numa subpasta, eles iriam para `https://tiagolvs.github.io/…`, fora do projeto. O
+artefato gerado com o código anterior tinha **91 referências quebradas ou fora da base**.
+
+**Inventário e regra adotada** (detalhes em GITHUB-PAGES.md, "Como os caminhos funcionam"):
+
+| Onde | Mudança |
+| --- | --- |
+| `src/` (React) | `src/caminhos.ts` (`import.meta.env.BASE_URL`): iframe da câmera, endereço da casa, links do Álbum e imagens e cada URL de `srcset` (`LegendImage`) |
+| `public/caminhos.js` (novo) | base pelo endereço da página (raiz ou `casa/`); `recurso()`/`recursoSrcSet()` para dados com caminho a partir da raiz. Não usa `import.meta`, porque também entra no bundle via `card-view.js`/`card-art.js` |
+| câmera (`ra-apresentacao.html/.js`, `ra.html`, `ra.js`, `ra-leitor.js`, `qr-tracker.js`) | importmap `./vendor/…`, CSS e scripts relativos; `import`/`import()` relativos; jsQR, `bau.glb` e artes por `recurso()`; `ra.js` aberto na apresentação volta à base, não a `/` |
+| `qr-pose.js` | `lerQrDoBau(valor, origem, base = '/')`: o QR de teste ou de conta é `<origem><base>ra.html`; o marcador da apresentação não depende de endereço |
+| casa | `config.js`: `Bau.BASE`, `Bau.recurso`, rotas e redirecionamento na base. `main.js`/`cartas-flip.js`: catálogo e link de cartas. `cartas.js`: imagens dos quadros. `card-view.js`: arte e verso. `index.html`/`cartas.html`: fontes e links `../` |
+| fontes, `privacidade.html`, `marcador.html` | `url(arquivo.woff2)` relativo ao CSS; links `./` |
+
+Os dados não mudam (catálogo, `legend-images.js`, `card-art.js`, SQL): a resolução acontece no uso.
+Links externos, `data:` e as rotas da API (`/api/…`, só do site normal) não são tocados. As mensagens
+entre página e iframes continuam com origem, janela e formato conferidos, nunca com `*`.
+
+**Build do Pages:** `npm run build:pages`, em `scripts/pages.mjs`.
+- Roda `vite build --mode apresentacao --base /Bau-das-Lendas/ --outDir dist-pages`: mantém o modo de
+  apresentação (`modo.js` verdadeiro e câmera própria); não é `--mode pages`.
+- O `dist-pages/` fica separado do `dist-apresentacao/` (base `/`, do `npm run apresentar`).
+- Depois do build, confere o artefato: `index.html` na raiz, sem pasta duplicada, e toda referência
+  que o navegador resolve sozinho (HTML, CSS, importmap, `import`/`import()`) existindo e dentro da
+  base. Também barra backend, testes, `.env`, `.git` e mapas de código.
+- Resultado: **140 arquivos, 175 referências, 12 MB**.
+
+**Workflow:** `.github/workflows/pages-apresentacao.yml`.
+- Gatilho só por push na `modo-teste`; o job de publicação também exige
+  `github.ref == refs/heads/modo-teste`.
+- Node 24 e `npm ci`.
+- Os builds normal e da apresentação, só para validação.
+- `build:pages` e `npm test` com `BAU_EXIGIR_PAGES=1`.
+- Envia só `dist-pages/`; publica com `deploy-pages` no ambiente `github-pages`.
+- Permissões: `contents: read` no build; `pages: write` e `id-token: write` na publicação.
+- `concurrency` sem cancelar a implantação em andamento.
+- Actions fixadas por SHA: checkout v7.0.1, setup-node v7.1.0, configure-pages v6.0.0,
+  upload-pages-artifact v5.0.0, deploy-pages v5.0.1.
+- Sem `workflow_dispatch`, porque exige o arquivo no branch padrão (documentação oficial).
+
+**Testes novos:**
+- `tests/pages.test.mjs` (Node):
+  - regra da base em 10 endereços;
+  - `recurso`/`recursoSrcSet`;
+  - QR numa base;
+  - artefato;
+  - servidor estático (MIME, 404 real, 301).
+- `tests/servidor-estatico.mjs`: servidor como o Pages, só sob a base, **sem fallback para o
+  `index.html`** e sem os cabeçalhos do preview.
+- `tests/pages-subpasta-browser.mjs` (navegador, API bloqueada), 11 verificações:
+  - artefato;
+  - 22 recursos com 200, MIME e corpo certos; 404 real; nada fora da base; `/Bau-das-Lendas` → 301;
+  - entrada e aviso;
+  - casa com ida e volta pelo Álbum;
+  - câmera com o QR impresso, baú GLB, 3 baús, carta virando, luz apagada e trilhas encerradas;
+  - Álbum com o 1º contador já em "3/60" e "60/60";
+  - arte da carta 011 servida da base, e o clique nela avança uma face;
+  - recarregar zera;
+  - acesso direto a `casa/index.html`, `ra.html` e `ra-apresentacao.html` e `?album=1`, tudo dentro
+    da base;
+  - no fim: 356 pedidos, todos na base, sem 404 inesperado, sem `/api` e sem erro de página.
+
+**Testes ajustados:**
+- `api-ra.test.mjs` e `qr-tracker.test.mjs`: o contexto simulado ganhou `recurso` e `BASE`.
+- `ra-browser.mjs`: dois links do `ra.html`, agora relativos, são conferidos pelo destino resolvido em
+  vez do texto literal do atributo. Ver a falha abaixo.
+
+| Execução (em sequência; build normal temporário na 5185 com API/PostgreSQL descartáveis em 8001/55433; `dist/` e sua 5175/5176 intocados) | Resultado |
+| --- | --- |
+| Simulação do workflow numa cópia limpa (só arquivos do Git, sem `.env`/`.venv`): `npm ci`, `build`, `build:apresentacao`, `build:pages`, `npm test` com `BAU_EXIGIR_PAGES=1` | tudo ok; **65/65**, nenhum pulado |
+| `pages-subpasta-browser` contra o artefato do código anterior | **falhou**: 91 referências fora da base ou inexistentes |
+| `pages-subpasta-browser` com as mudanças, rodadas 1 a 3 | falharam por erros do próprio teste: painel da carta cobrindo "Fechar câmera"; `decode()` do simulador de câmera; chaves de sorteio de 7 caracteres, que a página ignora corretamente (mínimo 8). Corrigidos no teste |
+| rodadas 4 e final | **11/11** cada |
+| `tests/apresentacao-browser.mjs`, série de 3 rodadas (local, base `/`) | **22/22, 22/22, 22/22** |
+| Enquadramento da carta / casa | 14/14 / 8/8 |
+| Site normal: navegação 15, inclinação 9, interface, integração do mundo, cartas oficiais, assets, integração, visual, segurança 5, Escape 3, contas 5, apresentação × normal 4 | todas passaram |
+| `ra-browser` (site normal) | **falhou** na 1ª execução: conferia o `href` literal `/?conta=1&retorno=ritual` e `#help a[href="/?qr=1"]`, que viraram `./?…` com o mesmo destino. Ajustado para conferir o destino; depois **13/13** |
+| `npm run apresentar` | sobe na 5176 com base `/`; câmera e fontes com o MIME certo |
+
+**Evidências:**
+- `tests/artifacts/etapa11-pages/`: logs do build, da simulação do workflow, da suíte da subpasta
+  (final e contra o artefato anterior), da `ra-browser` antes e depois do ajuste, e o resumo.
+- `tests/artifacts/diagnostico/pages-subpasta/` e `tests/artifacts/diagnostico/apresentacao/`, com
+  `etapa11-serie1` a `serie3`.
+
+**Cabeçalhos:** o Pages não envia os cabeçalhos do `vite preview` (CSP, `X-Frame-Options`,
+`Permissions-Policy`, COOP…). No endereço publicado eles não estão ativos. Continuam valendo:
+- o `allow` do iframe da câmera;
+- a validação das mensagens;
+- o importmap fixo;
+- a ausência de armazenamento do navegador.
+
+**Limitações:**
+- **Não executados:** o workflow nos runners do GitHub, a publicação, o teste no endereço HTTPS
+  publicado e em celular ou câmera físicos.
+- Os testes de navegador rodaram só no Chromium headless deste computador. O workflow roda apenas os
+  testes do Node e a conferência do artefato, porque os de navegador dependem de GPU.
+
 ## Etapa 10.4 — investigação das falhas do Álbum e da câmera (05/12/2026)
 
 Sem commit, na branch `modo-teste`, sobre o commit `0b879f4` com a etapa 10.3 local (preservada).

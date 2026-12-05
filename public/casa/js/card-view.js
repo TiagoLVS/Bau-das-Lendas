@@ -1,4 +1,5 @@
 import { cardBack } from '../../card-art.js'
+import { recurso } from '../../caminhos.js'
 
 let audio
 function flipSound() {
@@ -52,7 +53,7 @@ export function mountCard(legend, { unlocked = false, extra = false, preview = f
   }
   function image(path, alt, parent) {
     const img = document.createElement('img')
-    img.src = path; img.alt = alt; img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false
+    img.src = recurso(path); img.alt = alt;   // dados com caminho a partir da raiz → dentro da base (etapa 11) img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false
     img.addEventListener('error', () => {
       const text = document.createElement('span'); text.className = 'cx-ausente'
       text.textContent = 'Imagem indisponível'; text.setAttribute('role', 'img'); text.setAttribute('aria-label', alt)

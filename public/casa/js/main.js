@@ -7,6 +7,7 @@ import { collection } from './colecao.js';
 import { houseCatalog } from './house-catalog.js';
 import { exhibitCards } from '../../card-art.js';
 import { APRESENTACAO } from '../../modo.js';
+import { recurso } from '../../caminhos.js';
 
 // Aberta fora do site, config.js já redirecionou para "/": não monta a casa à toa.
 if (!Bau.embutida) await new Promise(() => {});
@@ -18,7 +19,7 @@ try {
   try { if (APRESENTACAO) throw Error('apresentação'); catalog = await api('/legends'); }
   catch {
     // O catálogo público é curatorial. Não substitui a coleção autenticada.
-    const response = await fetch('/lendas-ra.json');
+    const response = await fetch(recurso('/lendas-ra.json'));
     if (!response.ok) throw Error('Catálogo indisponível.');
     catalog = await response.json();
   }
@@ -174,7 +175,7 @@ try {
   function abrirDossie(i) { abrirNoAlbum(L[i].id); }
   Bau.abrirDossie = abrirDossie;
   Bau.abrirExposicao = function (id) {
-    const destino = '/casa/cartas.html?carta=' + encodeURIComponent(id);
+    const destino = recurso('/casa/cartas.html') + '?carta=' + encodeURIComponent(id);
     // Apresentação: em outra aba, para não trocar a página que guarda a coleção desta aba.
     if (APRESENTACAO) window.open(destino, '_blank', 'noopener');
     else window.top.location.assign(destino);

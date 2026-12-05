@@ -9,19 +9,19 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "/vendor/three.module.min.js",
-        "three/addons/": "/vendor/addons/"
+        "three": "./vendor/three.module.min.js",
+        "three/addons/": "./vendor/addons/"
       }
     }
   </script>
-  <link rel="stylesheet" href="/fontes/fontes-site.css" />
-  <link rel="stylesheet" href="/ra.css" />
+  <link rel="stylesheet" href="fontes/fontes-site.css" />
+  <link rel="stylesheet" href="ra.css" />
 </head>
 <body>
   <div id="ar"></div>
   <div id="hud">
     <div>
-      <div class="row"><span class="eyebrow">ARQUIVO DAS SOMBRAS · RITUAL</span><a id="home" href="/">← INÍCIO</a></div>
+      <div class="row"><span class="eyebrow">ARQUIVO DAS SOMBRAS · RITUAL</span><a id="home" href="./">← INÍCIO</a></div>
       <h1>O ritual de descoberta</h1>
       <span id="progress">Verificando sua conta…</span>
       <p id="status" role="status" aria-live="polite">Toque em INICIAR CÂMERA para começar.</p>
@@ -31,7 +31,7 @@
       <button class="action" id="openChest" hidden>ABRIR BAÚ</button>
       <div id="convite" hidden>
         <p>Entre na sua conta para ler o QR e colecionar cartas.</p>
-        <a class="action secondary" id="entrarParaLer" href="/?conta=1&amp;retorno=ritual">Entrar para ler o QR</a>
+        <a class="action secondary" id="entrarParaLer" href="./?conta=1&amp;retorno=ritual">Entrar para ler o QR</a>
       </div>
       <button class="action secondary" id="verificarConta" hidden>VERIFICAR A CONTA DE NOVO</button>
       <p id="hint">Mantenha o QR do baú da sua conta inteiro visível, com boa luz. O baú só abre quando você pedir.</p>
@@ -40,9 +40,9 @@
         <ul>
           <li>Ver a imagem da câmera não exige conta. Ler o QR, abrir o baú e guardar cartas exigem entrar na conta.</li>
           <li>Precisa de HTTPS (ou localhost), permissão de câmera e, para o baú, WebGL (gráficos 3D).</li>
-          <li>Cada conta tem o próprio QR do baú; há também um QR de teste, que só confere a leitura. <a href="/?qr=1">Ver ou imprimir o seu QR e o QR de teste</a>.</li>
+          <li>Cada conta tem o próprio QR do baú; há também um QR de teste, que só confere a leitura. <a href="./?qr=1">Ver ou imprimir o seu QR e o QR de teste</a>.</li>
           <li>Abrir a página ou reconhecer o QR não entrega carta: só o toque em ABRIR BAÚ.</li>
-          <li>Sem câmera? Volte à <a href="/">casa</a> ou veja suas cartas no <a href="/?album=1">Álbum</a>.</li>
+          <li>Sem câmera? Volte à <a href="./">casa</a> ou veja suas cartas no <a href="./?album=1">Álbum</a>.</li>
         </ul>
       </details>
     </div>
@@ -64,11 +64,11 @@
         <button class="action" id="flipButton">GIRAR CARTA →</button>
         <div id="tiltControl"></div>
         <button class="action secondary" id="rescanButton">ESCANEAR NOVAMENTE</button>
-        <span class="reward-caption" id="demoNotice">Coleção salva na sua conta. <a href="/?album=1">Abrir meu grimório</a></span>
+        <span class="reward-caption" id="demoNotice">Coleção salva na sua conta. <a href="./?album=1">Abrir meu grimório</a></span>
       </div>
     </div>
   </div>
   <!-- jsQR, Three.js e o baú só são carregados (por ra-leitor.js) com sessão confirmada. -->
-  <script type="module" src="/ra.js"></script>
+  <script type="module" src="ra.js"></script>
 </body>
 </html>

@@ -5,8 +5,8 @@
 //  - Cada toque em ABRIR BAÚ gera uma chave; a página principal sorteia no máximo uma vez por chave.
 //  - Mensagens: só da janela-mãe e da mesma origem, com formato conferido; respostas de uma rodada
 //    anterior (antes de "Reiniciar apresentação") são descartadas.
-import { APRESENTACAO } from '/modo.js';
-import { PreviaCamera, erroDeCamera } from '/ra-camera.js';
+import { APRESENTACAO } from './modo.js';
+import { PreviaCamera, erroDeCamera } from './ra-camera.js';
 
 const $ = (selector) => document.querySelector(selector);
 const html = document.documentElement;
@@ -139,7 +139,7 @@ function prepararLeitor() {
   if (leitor || preparando) return;
   const minha = ++geracao;
   html.dataset.leitor = 'carregando'; avisoLeitor = '';
-  preparando = import('/ra-leitor.js').then(({ criarLeitor }) => criarLeitor({
+  preparando = import('./ra-leitor.js').then(({ criarLeitor }) => criarLeitor({
     user: { id: 'apresentacao' }, video: previa.video, container: $('#ar'), apresentacao: fonte,
     ui: {
       status: texto => { if (minha === geracao) status(texto); },

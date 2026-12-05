@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { estimateQrPose, lerQrDoBau } from '/qr-pose.js';
+import { estimateQrPose, lerQrDoBau } from './qr-pose.js';
+import { BASE } from './caminhos.js';
 
 // Detector do QR do baú da conta (um por conta). Não usa imagem MIND, plano invisível ou alvo extra.
 // `codigo` = código do QR da conta logada: só esse QR vira alvo do baú. O QR de teste, o QR de
@@ -125,7 +126,7 @@ export class QRTrackerThree {
     const pixels = this.context.getImageData(0,0,width,height);
     const result = this.decoder(pixels.data,width,height,{ inversionAttempts: 'dontInvert' });
     let pose = null;
-    const lido = result ? lerQrDoBau(result.data, window.location.origin) : null;
+    const lido = result ? lerQrDoBau(result.data, window.location.origin, BASE) : null;
     // Alvo do baú: no site normal, só o QR da conta logada; no modo de apresentação, só o QR de
     // apresentação (alvoApresentacao). Os demais são avisados e nunca posicionam nem abrem o baú.
     const alvo = this.alvoApresentacao ? lido?.tipo === 'apresentacao'

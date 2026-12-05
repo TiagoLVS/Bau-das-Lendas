@@ -108,7 +108,7 @@ async function prepareRa({ pending = false, complete = false, unauthorized = fal
   // Estado da cota informado pelo "servidor" (os testes mudam para simular o dia seguinte).
   const diaServidor = { available: true, complete, next_draw_at: null, timezone: 'America/Sao_Paulo' }
   const context = vm.createContext({ document, THREE, QRTrackerThree: MindARThree, console, crypto, legendImages, AbortController, toqueParaVirar,
-    jsQR: () => null, ui,
+    jsQR: () => null, ui, recurso: caminho => caminho, recursoSrcSet: srcset => srcset,
     window: { addEventListener() {}, location: { reload() {} } },
     performance: { now: () => clock }, innerWidth: 800, innerHeight: 600,
     sessionStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },

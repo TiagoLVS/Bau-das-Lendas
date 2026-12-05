@@ -17,6 +17,7 @@ import { CAMINHO_RA } from './urls'
 import ControlesApresentacao from './apresentacao/ControlesApresentacao'
 import AvisoApresentacao from './apresentacao/AvisoApresentacao'
 import type { ColecaoTemporaria } from './apresentacao/colecao-temporaria.js'
+import { recurso } from './caminhos'
 
 // Modo de apresentação: decidido NA COMPILAÇÃO (vite build --mode apresentacao → dist-apresentacao/).
 // O Vite troca import.meta.env.MODE por um texto fixo; no build normal esta constante vira `false`
@@ -225,7 +226,7 @@ function enderecoCasa(z: number | null) {
   const brilho = query.get('brilho') // modo projetor da casa
   if (brilho) destino.set('brilho', brilho)
   if (z !== null) destino.set('z', String(z))
-  return `/casa/index.html?${destino}`
+  return recurso(`/casa/index.html?${destino}`)
 }
 
 type EstadoCasa = 'carregando' | 'pronta' | 'erro'

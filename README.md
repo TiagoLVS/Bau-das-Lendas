@@ -24,6 +24,12 @@ um modo de testes com progresso temporário (**Entendi, continuar**). Câmera �
 (`dist-apresentacao/`); o site normal continua com contas e uma carta por dia. Detalhes,
 celular (HTTPS) e testes: [docs/MODO-APRESENTACAO.md](docs/MODO-APRESENTACAO.md).
 
+**GitHub Pages (etapa 11):** a mesma apresentação pode ser publicada em
+**https://tiagolvs.github.io/Bau-das-Lendas/** pelo workflow `.github/workflows/pages-apresentacao.yml`
+(push na `modo-teste`). O build é `npm run build:pages`, com saída em `dist-pages/` e base
+`/Bau-das-Lendas/`; a conferência é `npm run test:pages`. Passo a passo, cabeçalhos e rollback:
+[docs/GITHUB-PAGES.md](docs/GITHUB-PAGES.md).
+
 ## Como o site é organizado
 
 - **Cabeçalho:** marca à esquerda; ao centro **Início · Álbum · Câmera** (Álbum no centro
@@ -182,7 +188,8 @@ por HTTPS com `/api` encaminhado ao FastAPI na mesma origem; inclua essa origem 
 `ALLOWED_ORIGINS` e use `COOKIE_SECURE=true`. Não exponha o PostgreSQL à internet nem
 desligue proteções do navegador. Para os QR Codes usarem esse endereço, crie `.env.local`
 com `VITE_PUBLIC_URL=https://seu-endereco` (somente a URL; nunca credenciais em `VITE_*`).
-A hospedagem pública fica para outra etapa.
+A hospedagem pública do site normal (com conta e API) fica para outra etapa. A apresentação, que é só
+estática, já pode ir para o GitHub Pages: [docs/GITHUB-PAGES.md](docs/GITHUB-PAGES.md).
 
 ## Testes
 
@@ -195,6 +202,7 @@ npm run build:apresentacao && npm run test:apresentacao   # modo de apresentaç�
 npm run test:diagnostico                   # falha controlada: confere evidências (tests/artifacts/diagnostico/)
 BAU_TEST_ORIGIN=<site normal> node tests/escape-paineis-browser.mjs   # Escape no Álbum, conta e QR (sem API)
 npm run build:apresentacao && node tests/casa-quadros-browser.mjs     # quadros e portas da casa (alvo do clique, foco, trechos)
+npm run build:pages && npm run test:pages                             # GitHub Pages: apresentação numa subpasta, servidor estático sem fallback
 #   + Firefox: TMPDIR=~/snap/firefox/common/pw BAU_TEST_FIREFOX=/snap/bin/firefox node tests/casa-quadros-browser.mjs
 node scripts/gerar-entrada-ritual.mjs      # regenera o pentagrama/sangue da entrada (determinístico)
 cd backend && .venv/bin/python -m pytest -q   # SQLite; PostgreSQL real com TEST_DATABASE_URL

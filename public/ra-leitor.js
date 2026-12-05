@@ -2,10 +2,11 @@
 // sessão; visitantes nunca baixam Three.js, jsQR nem o baú. Usa o vídeo da prévia já aberta.
 // Ciclo: criarLeitor() → ativar() (lê QR e desenha) ⇄ suspender() → destruir().
 import * as THREE from 'three';
-import { QRTrackerThree } from '/qr-tracker.js';
-import { api } from '/api.js';
-import { legendImages } from '/legend-images.js';
-import { toqueParaVirar } from '/toque-carta.js';
+import { QRTrackerThree } from './qr-tracker.js';
+import { api } from './api.js';
+import { legendImages } from './legend-images.js';
+import { toqueParaVirar } from './toque-carta.js';
+import { recurso, recursoSrcSet } from './caminhos.js';
 
 const $ = (selector) => document.querySelector(selector);
 const flipLabels = ['FACE 1 DE 3 · FRENTE E ATRIBUTOS', 'FACE 2 DE 3 · HISTÓRIA DA LENDA', 'FACE 3 DE 3 · VERSO DA COLEÇÃO'];
@@ -21,7 +22,7 @@ function carregarJsQR() {
   if (typeof globalThis.jsQR === 'function') return Promise.resolve();
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
-    script.src = '/vendor/jsQR.js';
+    script.src = recurso('/vendor/jsQR.js');
     script.onload = () => resolve();
     script.onerror = () => reject(Error('O leitor de QR não carregou. Recarregue a página.'));
     document.head.append(script);
@@ -29,10 +30,10 @@ function carregarJsQR() {
 }
 
 // Baú exportado de bau.blend (public/modelos/bau.glb). Se falhar, usa o baú geométrico.
-const CHEST_GLB = '/modelos/bau.glb';
+const CHEST_GLB = recurso('/modelos/bau.glb');
 const markChest = kind => { if (document.documentElement) document.documentElement.dataset.bau = kind; };
 async function loadChestModel() {
-  const { GLTFLoader } = await import('/vendor/addons/loaders/GLTFLoader.js');
+  const { GLTFLoader } = await import('./vendor/addons/loaders/GLTFLoader.js');
   const gltf = await new GLTFLoader().loadAsync(CHEST_GLB);
   const model = gltf.scene;
   const lid = model.getObjectByName('Tampa');
@@ -52,8 +53,8 @@ function makeFace(entry, stage) {
   if (stage === 0) {
     const path = /^\/lendas\/[\w.-]+$/.test(entry.imagem || '') ? entry.imagem : '';
     const image = legendImages.find(art => art.id === entry.id && art.src);
-    const src = image?.src || path;
-    const art = src ? `<img src="${escapeHtml(src)}" srcset="${escapeHtml(image?.srcSet || '')}" sizes="(max-width:600px) 72vw, 275px" decoding="async" alt="Ilustração de ${name}" />` : '<span class="placeholderSymbol" aria-hidden="true">✦</span>';
+    const src = recurso(image?.src || path);   // dados com caminho a partir da raiz → dentro da base
+    const art = src ? `<img src="${escapeHtml(src)}" srcset="${escapeHtml(recursoSrcSet(image?.srcSet || ''))}" sizes="(max-width:600px) 72vw, 275px" decoding="async" alt="Ilustração de ${name}" />` : '<span class="placeholderSymbol" aria-hidden="true">✦</span>';
     const threat = entry.ameaca == null ? '—' : `${Number(entry.ameaca)}/100`;
     const encounter = entry.encontro == null ? '—' : `${Number(entry.encontro)}/10`;
     return `<div class="faceContent">
@@ -471,7 +472,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
     stage.style.setProperty('--from-y',`${y}px`);
     reward.hidden=false;reward.classList.remove('entrance');void reward.offsetWidth;reward.classList.add('entrance');
     $('#flipButton').focus();
-    import('/card-tilt.js').then(({anexarInclinacao})=>{
+    import('./card-tilt.js').then(({anexarInclinacao})=>{
       if(!vivo||phase!=='reward'||tilt) return;
       tilt=anexarInclinacao($('#cardTilt'),$('#tiltControl'));
     }).catch(()=>{});
@@ -526,7 +527,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
         const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
         context.drawImage(image,256-w/2,265-h/2,w,h);texture.needsUpdate=true;
       };
-      image.src=art.src;
+      image.src=recurso(art.src);
     }
     phase='opening';openingAt=performance.now();enq.suja=true;
     avaliarTitulo();                              // antes de a carta aparecer (360 ms)

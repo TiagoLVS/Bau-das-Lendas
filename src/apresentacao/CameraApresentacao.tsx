@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import type { ColecaoTemporaria } from './colecao-temporaria.js'
+import { recurso } from '../caminhos'
 
 // Câmera do modo de apresentação DENTRO da página principal: um iframe da mesma origem com
 // /ra-apresentacao.html. Assim a página que guarda a coleção (memória da aba) continua viva ao
@@ -65,7 +66,7 @@ export default function CameraApresentacao({ colecao, aoAbrirAlbum, aoFechar }: 
     <iframe
       ref={ref}
       className="camera-moldura"
-      src="/ra-apresentacao.html"
+      src={recurso('/ra-apresentacao.html')}
       title="Câmera do modo de apresentação"
       allow="camera; accelerometer; gyroscope"
     />

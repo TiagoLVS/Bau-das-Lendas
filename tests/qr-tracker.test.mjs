@@ -15,7 +15,7 @@ async function trackerFixture({ secure = true, denied = false } = {}) {
   const context = { drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }) }
   const document = { hidden: false, addEventListener() {}, removeEventListener() {},
     createElement: type => type === 'video' ? video : { getContext: () => context } }
-  const sandbox = vm.createContext({ THREE: { ...Three, WebGLRenderer: Renderer }, estimateQrPose, lerQrDoBau,
+  const sandbox = vm.createContext({ THREE: { ...Three, WebGLRenderer: Renderer }, estimateQrPose, lerQrDoBau, BASE: '/',
     document, devicePixelRatio: 1, requestAnimationFrame() { return 1 }, cancelAnimationFrame() {},
     window: { isSecureContext: secure, location: { origin: 'http://localhost:5175' }, addEventListener() {}, removeEventListener() {} },
     navigator: { mediaDevices: { async getUserMedia() {

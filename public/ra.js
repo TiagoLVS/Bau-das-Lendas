@@ -3,13 +3,14 @@
 //  2. Sessão (/auth/me): verificada em paralelo; 401 é o estado normal de visitante, não erro.
 //  3. Leitura do QR + baú + sorteio (ra-leitor.js): só com sessão válida e câmera ativa.
 // O servidor continua exigindo sessão em POST /api/draws; nada aqui autoriza um sorteio.
-import { api } from '/api.js';
-import { PreviaCamera, erroDeCamera, permissaoDaCamera } from '/ra-camera.js';
-import { APRESENTACAO } from '/modo.js';
+import { api } from './api.js';
+import { PreviaCamera, erroDeCamera, permissaoDaCamera } from './ra-camera.js';
+import { APRESENTACAO } from './modo.js';
+import { BASE } from './caminhos.js';
 
 // Build da apresentação: esta é a câmera do site normal (com conta e API). Lá a câmera abre dentro
 // da página principal (/ra-apresentacao.html); um link antigo para /ra.html só volta ao início.
-if (APRESENTACAO) { window.location.replace('/'); await new Promise(() => {}); }
+if (APRESENTACAO) { window.location.replace(BASE); await new Promise(() => {}); }   // início, dentro da base (etapa 11)
 
 const $ = (selector) => document.querySelector(selector);
 const STATUS = $('#status'), PROGRESSO = $('#progress'), CONVITE = $('#convite');
@@ -77,7 +78,7 @@ function prepararLeitor(user) {
   if (preparando) return;
   encerrarLeitor();
   const minha = ++geracao;
-  preparando = import('/ra-leitor.js').then(({ criarLeitor }) => criarLeitor({
+  preparando = import('./ra-leitor.js').then(({ criarLeitor }) => criarLeitor({
     user, video: previa.video, container: $('#ar'),
     ui: {
       status: texto => { if (minha === geracao) status(texto); },

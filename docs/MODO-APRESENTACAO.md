@@ -213,6 +213,10 @@ O navegador só libera a câmera em **contexto seguro**: `https://…` ou `http:
 
   O projeto não abre túnel público nem expõe a rede por conta própria, e não é preciso
   desligar nenhuma proteção do navegador.
+- **Pelo GitHub Pages (etapa 11):** depois da publicação, o celular abre
+  **https://tiagolvs.github.io/Bau-das-Lendas/**, que já é HTTPS e não depende deste computador.
+  Basta permitir a câmera. Publicação, workflow e o que muda em relação ao uso local (sem os cabeçalhos
+  de segurança do preview): [GITHUB-PAGES.md](GITHUB-PAGES.md).
 - WebGL é necessário para o baú 3D. Sem ele aparece uma mensagem, e o Álbum e a casa
   continuam funcionando.
 

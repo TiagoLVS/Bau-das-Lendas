@@ -53,11 +53,13 @@ export function estimateQrPose(corners, width, height, fov = 60) {
 // não são mais aceitos. O QR do modo de apresentação é um texto fixo (qr-apresentacao.js), comparado
 // por igualdade exata. Devolve { tipo: 'conta', codigo } | { tipo: 'teste' } | { tipo: 'apresentacao' } | null.
 export const QR_TESTE = 'teste-leitura';
-export function lerQrDoBau(value, origin) {
+// base: caminho do site (etapa 11; "/" no uso local, "/Bau-das-Lendas/" no GitHub Pages). O QR de teste
+// e o da conta apontam para <origem><base>ra.html; o QR da apresentação é um marcador, sem endereço.
+export function lerQrDoBau(value, origin, base = '/') {
   if (value === QR_APRESENTACAO) return { tipo: 'apresentacao' };
   let url;
   try { url = new URL(value); } catch { return null; }
-  if (url.origin !== new URL(origin).origin || url.pathname !== '/ra.html' || url.search) return null;
+  if (url.origin !== new URL(origin).origin || url.pathname !== `${base}ra.html` || url.search) return null;
   const hash = url.hash.replace(/^#/, '');
   if (hash === QR_TESTE) return { tipo: 'teste' };
   const conta = /^bau=([A-Za-z0-9_-]{16,64})$/.exec(hash);

@@ -5,6 +5,7 @@ import './album.css'
 import { api, type AlbumResult, type User } from './api'
 import LegendImage from './LegendImage'
 import IllustratedCard from './IllustratedCard'
+import { recurso } from './caminhos'
 // @ts-expect-error módulo público compartilhado com as páginas estáticas e a RA
 import { anexarInclinacao } from '../public/card-tilt.js'
 // @ts-expect-error módulo público compartilhado com a carta revelada na câmera
@@ -312,7 +313,7 @@ export default function Album({ aoFechar, usuario, carta = null, aoEntrar, tempo
               <button type="button" className="grimorio-acao" onClick={() => aoEntrar('inscrever')}>Inscrever-se</button>
             </>
           ) : semSessao ? (
-            <a href="/?conta=1&retorno=album">Entrar</a>
+            <a href={recurso('/?conta=1&retorno=album')}>Entrar</a>
           ) : !modoTemporario && mensagem !== 'Consultando sua coleção…' ? (
             <button type="button" className="grimorio-acao" onClick={() => window.dispatchEvent(new Event('bau-auth-change'))}>Tentar novamente</button>
           ) : null}
@@ -357,7 +358,7 @@ export default function Album({ aoFechar, usuario, carta = null, aoEntrar, tempo
         {onde} · Arraste o canto da folha ou use as setas
         {' · '}
         {/* Na apresentação, em outra aba: trocar de página aqui descartaria a coleção da aba. */}
-        <a href="/casa/cartas.html?carta=saci-perere" {...(modoTemporario ? { target: '_blank', rel: 'noopener' } : {})}>
+        <a href={recurso('/casa/cartas.html?carta=saci-perere')} {...(modoTemporario ? { target: '_blank', rel: 'noopener' } : {})}>
           Saci Pererê em exposição
         </a>
       </p>

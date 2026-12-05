@@ -119,7 +119,8 @@ try {
     await page.waitForFunction(() => document.documentElement.dataset.sessao === 'visitante')
     assert.doesNotMatch(await page.locator('#progress').innerText(), /CARREGANDO 60/i, 'sem carregamento permanente')
     const entrar = page.getByRole('link', { name: 'Entrar para ler o QR' })
-    assert.equal(await entrar.getAttribute('href'), '/?conta=1&retorno=ritual')
+    // Etapa 11: o link é relativo à página (funciona na raiz e numa subpasta); confere-se o destino.
+    assert.equal(new URL(await entrar.getAttribute('href'), page.url()).href, `${origin}/?conta=1&retorno=ritual`)
     assert.match(await page.locator('#convite').innerText(), /Entre na sua conta para ler o QR e colecionar cartas/)
     await page.locator('#start').click()
     await page.waitForFunction(() => document.documentElement.dataset.camera === 'ativa')
@@ -362,7 +363,8 @@ try {
     assert.equal(await page.locator('#status a[href="/?album=1"]').count(), 1)
     await page.locator('#start').click()
     await page.waitForFunction(() => document.documentElement.dataset.camera === 'ativa')
-    assert.equal(await page.locator('#help a[href="/?qr=1"]').count(), 1, 'ajuda aponta para o QR da conta e o QR de teste')
+    // Etapa 11: links do ra.html relativos à página; confere-se o destino resolvido.
+    assert.equal(await page.locator('#help a').evaluateAll(as => as.filter(a => a.href === `${location.origin}/?qr=1`).length), 1, 'ajuda aponta para o QR da conta e o QR de teste')
     ok('WebGL indisponível: aviso e link para o Álbum; a prévia da câmera continua funcionando')
     await context.close()
   }

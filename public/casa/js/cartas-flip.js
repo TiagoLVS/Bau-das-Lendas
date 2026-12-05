@@ -4,6 +4,7 @@ import { mountCard } from './card-view.js'
 import { exhibitCards, canonicalCardId, cardBack } from '../../card-art.js'
 import { anexarInclinacao } from '../../card-tilt.js'
 import { APRESENTACAO } from '../../modo.js'
+import { recurso } from '../../caminhos.js'
 
 const $ = id => document.getElementById(id)
 let legends = [], filter = 'todas', requested = canonicalCardId(new URLSearchParams(location.search).get('carta'))
@@ -99,7 +100,7 @@ try {
 } catch {
   catalogFallback = true
   try {
-    const response = await fetch('/lendas-ra.json')
+    const response = await fetch(recurso('/lendas-ra.json'))
     if (!response.ok) throw Error(`Catálogo indisponível (${response.status}).`)
     legends = await response.json()
   } catch (error) {

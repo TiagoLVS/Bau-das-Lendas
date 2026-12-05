@@ -81,7 +81,7 @@ Bau.cartas = (function () {
     const nativo = NATIVO[p] || p;
     const intensidade = Math.max(0, Math.min(5, Math.round(Number(l.intensidade) || 0)));
     const dots = '●'.repeat(intensidade) + '○'.repeat(5 - intensidade);
-    const imagem = caminho(l.imagem);
+    const imagem = (Bau.recurso || (c => c))(caminho(l.imagem));   // dentro da base do site (etapa 11)
     const coletada = o.coletada ? '<div class="abs carta-coletada">NO GRIMÓRIO</div>' : '';
     // Quadro da parede: miniatura de 320 px (≈1/6 dos pixels decodificados) em telas comuns; a
     // arte original só em telas de alta densidade. O livro e a mesa continuam com a arte original.

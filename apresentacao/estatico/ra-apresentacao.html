@@ -9,13 +9,13 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "/vendor/three.module.min.js",
-        "three/addons/": "/vendor/addons/"
+        "three": "./vendor/three.module.min.js",
+        "three/addons/": "./vendor/addons/"
       }
     }
   </script>
-  <link rel="stylesheet" href="/fontes/fontes-site.css" />
-  <link rel="stylesheet" href="/ra.css" />
+  <link rel="stylesheet" href="fontes/fontes-site.css" />
+  <link rel="stylesheet" href="ra.css" />
 </head>
 <body>
   <!-- Câmera do MODO DE APRESENTAÇÃO: só existe no build da apresentação (dist-apresentacao/) e só
@@ -70,8 +70,8 @@
 
   <div id="isolada" class="isolada" hidden>
     <p>Esta é a câmera do modo de apresentação. Ela só funciona dentro da página da apresentação.</p>
-    <p><a href="/">Abrir a apresentação</a></p>
+    <p><a href="./">Abrir a apresentação</a></p>
   </div>
-  <script type="module" src="/ra-apresentacao.js"></script>
+  <script type="module" src="ra-apresentacao.js"></script>
 </body>
 </html>
