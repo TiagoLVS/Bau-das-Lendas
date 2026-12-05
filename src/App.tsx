@@ -10,7 +10,7 @@
   type ReactNode,
 } from 'react'
 
-import Conta, { type ModoConta } from './Conta'
+import Conta, { capturarTokenDeRedefinicao, type ModoConta } from './Conta'
 import { api, notifyAuth, type User } from './api'
 import { CAMINHO_RA } from './urls'
 
@@ -90,9 +90,14 @@ function EntradaComVelas() {
   )
 }
 
+// Link de recuperação de senha (/?redefinir#token=…): lido uma única vez, ao carregar o
+// módulo, e removido do endereço na hora (ver Conta.tsx). O token fica só nesta variável.
+const tokenRedefinicao = capturarTokenDeRedefinicao()
+
 function estadoInicial(): { painel: Painel; modo: ModoConta; carta: string | null } {
   const query = new URLSearchParams(window.location.search)
-  const modo: ModoConta = query.get('modo') === 'inscrever' ? 'inscrever' : 'entrar'
+  const pedido = query.get('modo')
+  const modo: ModoConta = pedido === 'inscrever' || pedido === 'esqueci' || pedido === 'redefinir' ? pedido : 'entrar'
   const carta = query.get('carta')
   if (query.has('conta')) return { painel: 'conta', modo, carta }
   // ?lendas era o dossiê independente, removido: o destino compatível é o próprio livro.
@@ -120,11 +125,26 @@ function useSessao() {
     void carregar()
     const aoMudar = () => void carregar()
     const aoVoltar = (evento: PageTransitionEvent) => { if (evento.persisted) void carregar() }
+    // Sessão revogada em outro aparelho (troca de senha, "sair de todos", exclusão): revalida ao
+    // voltar para a aba/janela, no máximo a cada 30 s — sem polling contínuo. Uma resposta 401 de
+    // qualquer rota autenticada também revalida na hora (evento disparado por public/api.js).
+    let ultima = Date.now()
+    const aoVoltarParaAba = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - ultima < 30000) return
+      ultima = Date.now()
+      void carregar()
+    }
     window.addEventListener('bau-auth-change', aoMudar)
+    window.addEventListener('bau-sessao-perdida', aoMudar)
     window.addEventListener('pageshow', aoVoltar)
+    window.addEventListener('focus', aoVoltarParaAba)
+    document.addEventListener('visibilitychange', aoVoltarParaAba)
     return () => {
       window.removeEventListener('bau-auth-change', aoMudar)
+      window.removeEventListener('bau-sessao-perdida', aoMudar)
       window.removeEventListener('pageshow', aoVoltar)
+      window.removeEventListener('focus', aoVoltarParaAba)
+      document.removeEventListener('visibilitychange', aoVoltarParaAba)
     }
   }, [carregar])
 
@@ -290,6 +310,13 @@ export default function App() {
     notifyAuth()
   }, [sessao])
 
+  // Troca de senha, "sair de todos" ou exclusão: o servidor já revogou; limpa a conta da tela.
+  const sessaoEncerrada = useCallback(() => {
+    sessao.definir(null)
+    setModoConta('entrar')
+    notifyAuth()
+  }, [sessao])
+
   const naInicio = painel === null && !casaAberta
 
   return (
@@ -446,7 +473,8 @@ export default function App() {
                 <p className="painel-sobre">
                   Identidade
                 </p>
-                <h2>{sessao.user ? 'Minha conta' : modoConta === 'inscrever' ? 'Inscrever-se' : 'Entrar'}</h2>
+                <h2>{sessao.user ? 'Minha conta' : modoConta === 'inscrever' ? 'Inscrever-se'
+                  : modoConta === 'esqueci' ? 'Esqueci minha senha' : modoConta === 'redefinir' ? 'Nova senha' : 'Entrar'}</h2>
               </div>
 
               <button
@@ -463,9 +491,11 @@ export default function App() {
               carregando={sessao.carregando}
               erroSessao={sessao.erro}
               modo={modoConta}
+              tokenRedefinicao={tokenRedefinicao}
               aoTrocarModo={setModoConta}
               aoAutenticar={autenticar}
               aoSair={sair}
+              aoSessaoEncerrada={sessaoEncerrada}
               aoAbrirColecao={() => abrirAlbum()}
               aoAbrirQr={() => setPainel('portais')}
             />

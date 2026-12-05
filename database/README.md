@@ -10,7 +10,12 @@ Lendas, usando somente o **Query Tool do pgAdmin**. Não precisa de Docker, Pyth
 | 2 | `00_criar_usuario.sql` | `postgres` | Cria a role de login `bau_app` (senha escolhida por você) e a torna dona do banco. Recomendado. |
 | 3 | `01_estrutura.sql` | **`bau_das_lendas`** | Cria as 5 tabelas do backend + `alembic_version`, confere a estrutura e registra a revisão `0001`. |
 | 4 | `02_catalogo.sql` | **`bau_das_lendas`** | Insere/atualiza as 60 lendas (textos, imagens e atributos). |
-| 5 | `03_validacao.sql` | **`bau_das_lendas`** | Só leitura: confere estrutura, revisão, 60 IDs, numeração e relações. |
+| 5 | `04_contas_privacidade.sql` | **`bau_das_lendas`** | Cria `password_resets` (recuperação de senha), confere e muda a revisão de `0001` para `0002`. |
+| 6 | `03_validacao.sql` | **`bau_das_lendas`** | Só leitura: confere estrutura, revisão `0002`, 60 IDs, numeração e relações. |
+
+O número do arquivo não é a ordem: o `04` vem **antes** do `03`, porque a validação já espera a
+revisão `0002`. **Banco que já existe** (o seu): veja
+[Atualizar um banco existente para a revisão 0002](#atualizar-um-banco-existente-para-a-revisão-0002-etapa-de-04122026).
 
 Requisitos: PostgreSQL 13 ou mais novo (testado no 18) e pgAdmin 4 conectado como
 superusuário (normalmente `postgres`) ou role com permissão para criar bancos e roles.
@@ -63,12 +68,17 @@ esperado e o encontrado.
 
 Na mesma aba, abra `02_catalogo.sql` e execute. Mensagem: `Catálogo sincronizado: 60 lendas.`
 
-### 6. Validação
+### 6. Contas e privacidade (revisão 0002)
+
+Na mesma aba, abra `04_contas_privacidade.sql` e execute. Mensagens: `Estrutura verificada.
+Banco atualizado da revisão 0001 para a 0002.` e `password_resets pertence à role bau_app.`
+
+### 7. Validação
 
 Abra `03_validacao.sql` e execute. Todas as linhas obrigatórias devem mostrar **OK**;
 as linhas **INFO** são contagens (contas, cartas, sorteios), sem dados pessoais.
 
-### 7. Configurar o backend
+### 8. Configurar o backend
 
 No arquivo `backend/.env` (copie de `backend/.env.example`):
 
@@ -79,6 +89,44 @@ DATABASE_URL=postgresql+psycopg://bau_app:SUA_SENHA@localhost:5432/bau_das_lenda
 Troque servidor e porta se o PostgreSQL não estiver na mesma máquina ou não usar 5432.
 Se a senha tiver `@ : / # %`, codifique-a (por exemplo, `@` vira `%40`). Depois siga o
 [guia do backend](../backend/README.md) e teste `http://127.0.0.1:8000/api/health`.
+
+## Atualizar um banco existente para a revisão 0002 (etapa de 04/12/2026)
+
+A etapa de contas e privacidade precisa de **uma tabela nova**, `password_resets` (pedidos de
+recuperação de senha: guarda só o resumo SHA-256 do código, a validade e quando foi usado). As
+tabelas existentes (`users`, `legends`, `user_cards`, `draw_requests`, `auth_sessions`) **não
+mudam**: contas, senhas, cartas, sorteios e sessões ficam como estão. Sem esta atualização, a
+nova versão da API responde **503** em `/api/health` ("Banco desatualizado…") e o atalho
+`iniciar-local` para com essa mensagem.
+
+Ordem exata, para o banco `bau_das_lendas` que já funciona:
+
+1. **Backup antes de tudo.** pgAdmin › botão direito em `bau_das_lendas` › **Backup…** ›
+   formato *Custom*, um nome de arquivo com a data › **Backup**. Guarde o arquivo fora do
+   repositório (ele tem os dados das contas).
+2. Feche a API, se estiver rodando (Ctrl+C no terminal do atalho).
+3. Botão direito em **`bau_das_lendas` › Query Tool** (o título da aba deve mostrar
+   `bau_das_lendas/...`). Conecte como `postgres` (superusuário) ou como `bau_app`.
+4. Abra `database/04_contas_privacidade.sql` e execute (F5). Mensagens esperadas:
+   `Estrutura verificada. Banco atualizado da revisão 0001 para a 0002.` e
+   `password_resets pertence à role bau_app.`
+5. Na mesma aba, abra `03_validacao.sql` e execute: todas as linhas obrigatórias **OK**
+   (agora são 7 tabelas, revisão `0002`, 6 chaves estrangeiras, 5 unicidades e 4 índices).
+6. Reinicie pelo atalho (`bash scripts/iniciar-local.sh`).
+
+Alternativa sem pgAdmin (mesmo resultado): na pasta `backend`,
+`.venv/bin/alembic upgrade head` — usa o `DATABASE_URL` do seu `.env`.
+
+Garantias do `04`: roda numa única transação; recusa (sem gravar nada) se o banco não tiver a
+base (`01_estrutura.sql` não executado), se estiver numa revisão diferente de `0001`/`0002`, ou
+se já existir uma `password_resets` com estrutura diferente — a mensagem mostra o esperado e o
+encontrado. Executar de novo num banco já na `0002` não muda nada. Não usa `DROP`/`TRUNCATE`,
+não repete o seed e não mexe em permissões além de passar a posse da tabela nova para `bau_app`
+(como o `01` faz com as demais). `01_estrutura.sql` pode continuar sendo reexecutado: num banco
+na `0002` ele confere as tabelas da `0001` e mantém a revisão.
+
+Para desfazer (só se necessário): restaure o backup do passo 1. Não use `alembic stamp` para
+"forçar" uma revisão.
 
 ## Etapa de 01/12/2026 (uma carta por dia, raridades, segurança): nada a executar
 
@@ -103,7 +151,7 @@ e o Alembic continuam na revisão `0001`.
 
 ## Repetir e atualizar com segurança
 
-- `01_estrutura.sql` e `02_catalogo.sql` podem ser executados de novo a qualquer momento.
+- `01_estrutura.sql`, `02_catalogo.sql` e `04_contas_privacidade.sql` podem ser executados de novo a qualquer momento.
   Em um banco correto, a estrutura não muda; o catálogo é atualizado por **UPSERT** (por
   `id`), preservando contas, senhas (hash), cartas conquistadas, sorteios e IDs.
 - Nenhum arquivo usa `DROP DATABASE`, `DROP SCHEMA`, `DROP TABLE` ou `TRUNCATE`.
@@ -136,7 +184,13 @@ falha se o SQL estiver desatualizado em relação ao JSON.
 `backend/tests/test_database_sql.py` (requer `TEST_DATABASE_URL` de um banco de testes)
 executa cada arquivo como um texto único, do mesmo jeito que o Query Tool envia, e confere:
 
-- estrutura e dados idênticos aos produzidos por `alembic upgrade head` + seed Python;
+- estrutura e dados idênticos aos produzidos por `alembic upgrade head` + seed Python
+  (01 + 02 + 04 comparados com a revisão `0002`: colunas, tipos, nulabilidade, constraints e
+  índices com os mesmos nomes);
+- banco na revisão `0001` com conta, carta, sorteio e sessão → `04` → nada perdido (a sessão
+  continua válida), revisão `0002`, mesma estrutura de um banco criado do zero, `alembic upgrade
+  head` não recria nada, `03` toda OK; repetir `04` e `01` não muda dados nem revisão;
+- `04` recusa banco sem base, revisão desconhecida e `password_resets` divergente, sem gravar;
 - `alembic upgrade head` aceita o banco criado pelo SQL sem recriar nada;
 - reexecutar 01 e 02 preserva contas, cartas e sorteios (mesma chave devolve a mesma carta);
 - um banco antigo criado pelo Alembic é atualizado sem perda;

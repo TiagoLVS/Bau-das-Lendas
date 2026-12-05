@@ -1,5 +1,5 @@
 # Baú das Lendas — uso local sem Docker (Windows PowerShell).
-# Ordem: confere pré-requisitos → inicia a API (uvicorn, sem --reload) → espera /api/health
+# Ordem: confere pré-requisitos → inicia a API (python -m app.servidor = uvicorn sem interpretar X-Forwarded-For, sem --reload) → espera /api/health
 # → `npm start` (build novo obrigatório + vite preview em http://localhost:5175).
 # Ctrl+C encerra o site; a API iniciada por este script é encerrada em seguida.
 #
@@ -34,7 +34,7 @@ New-Item -ItemType Directory -Force 'backend\logs' | Out-Null
 $log = 'backend\logs\api-local.log'
 Write-Host "Iniciando a API em http://127.0.0.1:$apiPort (log: $log)…"
 $api = Start-Process -FilePath (Resolve-Path $py) -WorkingDirectory 'backend' -NoNewWindow -PassThru `
-  -ArgumentList '-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$apiPort" `
+  -ArgumentList '-m', 'app.servidor', '--host', '127.0.0.1', '--port', "$apiPort" `
   -RedirectStandardOutput $log -RedirectStandardError 'backend\logs\api-local-erros.log'
 try {
   $saudavel = $false
@@ -42,7 +42,8 @@ try {
     if ($api.HasExited) { Falha "a API encerrou ao iniciar. Veja backend\logs (banco ativo? DATABASE_URL correta?)." }
     try { $saudavel = (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$apiPort/api/health" -TimeoutSec 2).StatusCode -eq 200 } catch { Start-Sleep -Milliseconds 500 }
   }
-  if (-not $saudavel) { Falha 'a API não respondeu em /api/health. Veja backend\logs (o PostgreSQL está ativo?).' }
+  # 503 = banco na revisão antiga (aplique database/04_contas_privacidade.sql) ou indisponível; o log traz o motivo.
+  if (-not $saudavel) { Falha 'a API não respondeu em /api/health. Veja backend\logs (o PostgreSQL está ativo? O banco foi atualizado com database/04_contas_privacidade.sql?).' }
   Write-Host "API saudável: http://127.0.0.1:$apiPort/api/health"
   Write-Host 'Gerando o build e servindo dist\ em http://localhost:5175 (Ctrl+C para encerrar)…'
   $env:BAU_API_PORT = "$apiPort"

@@ -12,7 +12,7 @@ test('02_catalogo.sql corresponde exatamente ao JSON oficial', async () => {
 })
 
 test('arquivos SQL usam apenas SQL do PostgreSQL executável no Query Tool', async () => {
-  for (const file of ['00_criar_banco.sql', '00_criar_usuario.sql', '01_estrutura.sql', '02_catalogo.sql', '03_validacao.sql']) {
+  for (const file of ['00_criar_banco.sql', '00_criar_usuario.sql', '01_estrutura.sql', '02_catalogo.sql', '03_validacao.sql', '04_contas_privacidade.sql']) {
     const sql = await read(`database/${file}`)
     const code = sql.split('\n').filter(line => !line.trim().startsWith('--')).join('\n')
     assert.doesNotMatch(code, /^\s*\\[a-z]/m, `${file}: comando de psql`)

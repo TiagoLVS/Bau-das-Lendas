@@ -27,12 +27,12 @@ Uso local normal: `bash scripts/iniciar-local.sh` (Linux) ou `scripts\iniciar-lo
 
 ```bash
 # Linux (uso local por HTTP: declare o ambiente)
-APP_ENV=development .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+APP_ENV=development .venv/bin/python -m app.servidor --host 127.0.0.1 --port 8000
 ```
 
 ```powershell
 # Windows
-$env:APP_ENV = 'development'; .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+$env:APP_ENV = 'development'; .venv\Scripts\python.exe -m app.servidor --host 127.0.0.1 --port 8000
 ```
 
 **Ambiente (`APP_ENV`).** `development` = uso local por HTTP (`COOKIE_SECURE=false` aceito;
@@ -45,7 +45,13 @@ Produção exige HTTPS real (certificado/TLS no servidor ou proxy): marcar o coo
 tentativas, proxies confiáveis, tamanho do corpo, fuso da cota): `backend/.env.example` e
 `docs/SEGURANCA.md`.
 
-Desenvolvimento (recarrega ao editar o código): acrescente `--reload`. Não use esse modo
+`python -m app.servidor` é o `uvicorn` com `proxy_headers=False`: o Uvicorn não interpreta
+`X-Forwarded-For`; quem decide a origem do IP é a API, com `TRUSTED_PROXIES`. **Não use
+`uvicorn app.main:app` puro**: o Uvicorn 0.54 confia por padrão no loopback e aceita o IP
+que o cliente escolher (falha corrigida em 04/12/2026; ver `docs/SEGURANCA.md`, "Origem do IP").
+Se precisar do `uvicorn` diretamente, acrescente `--no-proxy-headers`.
+
+Desenvolvimento (recarrega ao editar o código): acrescente `--reload` ao `python -m app.servidor`. Não use esse modo
 como caminho de uso.
 
 `python -m alembic upgrade head` é uma verificação única por máquina (ou após uma futura
@@ -76,8 +82,17 @@ e só cria `backend/.env` se o arquivo ainda não existir.
 - Erros de validação nunca devolvem o conteúdo enviado (senhas); falhas de banco viram 503
   sem detalhes internos.
 - Em publicação: HTTPS, `/api/` encaminhado ao FastAPI na mesma origem do site,
-  `COOKIE_SECURE=true`. Recuperação de senha, confirmação de e-mail e limite de tentativas
-  de login não estão implementados.
+  `COOKIE_SECURE=true`. Confirmação de e-mail no cadastro não está implementada.
+- Contas e privacidade (desde 04/12/2026; detalhes em `docs/CONTAS-E-PRIVACIDADE.md`): troca de
+  senha (senha atual), recuperação por e-mail (token de uso único guardado só como SHA-256),
+  sair de todos os aparelhos, exportação e exclusão da conta (senha atual). Toda mudança de
+  credencial e a exclusão travam a linha da conta; trocar ou recuperar a senha revoga todas as
+  sessões. E-mail: `EMAIL_BACKEND` = `local` (caixa `.eml` em `backend/var/caixa-de-saida`, só
+  fora de produção), `smtp` (TLS verificado) ou `none`.
+- Limite de tentativas (desde 01/12/2026): login por IP e por e-mail, cadastro por IP, 429 com
+  `Retry-After` (contadores em memória deste processo). A origem do IP segue a política de
+  `docs/SEGURANCA.md` ("Origem do IP", corrigida em 04/12/2026): API iniciada por
+  `python -m app.servidor` e `TRUSTED_PROXIES` só com o proxy de entrada.
 
 ## Rotas
 
@@ -87,12 +102,24 @@ e só cria `backend/.env` se o arquivo ainda não existir.
 | `POST /api/auth/login` | `{email,password}`; inicia sessão |
 | `POST /api/auth/logout` | Revoga a sessão atual e remove o cookie |
 | `GET /api/auth/me` | Usuário atual (sem hash) |
+| `POST /api/auth/logout-all` | Autenticado; revoga **todas** as sessões da conta e remove o cookie |
+| `POST /api/auth/password/change` | Autenticado; `{current_password,new_password,new_password_confirm}` → 204, revoga todas as sessões |
+| `GET /api/auth/password/recovery` | `{available, minutes}`: se a recuperação por e-mail está configurada (igual para todos) |
+| `POST /api/auth/password/forgot` | `{email}` → **202** genérico sempre (o e-mail é enviado depois da resposta, se a conta existir); 503 uniforme sem envio configurado |
+| `POST /api/auth/password/reset` | `{token,new_password,new_password_confirm}` → 204 ou 400 genérico (inválido/expirado/usado) |
+| `POST /api/account/export` | Autenticado; `{password}` → download JSON (`attachment`, `no-store`) só da própria conta |
+| `POST /api/account/delete` | Autenticado; `{password, confirm_loss: true}` → 204; apaga conta, cartas, sorteios, sessões e recuperações |
 | `GET /api/legends` | Catálogo público com as 60 lendas |
 | `GET /api/album` | Autenticado; 60 posições, cartas conquistadas e progresso |
 | `GET /api/album/progress` | Autenticado; `total`, `obtained`, `remaining`, `complete` |
 | `GET /api/qr` | Autenticado; `{"token": …}`: código do QR do baú da conta (HMAC do `JWT_SECRET`; ver `docs/QR-POR-CONTA.md`) |
 | `POST /api/draws` | Autenticado; headers `Idempotency-Key` e `X-Bau-Qr` (código do QR **da própria conta**; ausente ou de outra conta → 403); corpo vazio ou `{}` |
-| `GET /api/health` | Consulta ao banco; 503 em falha |
+| `GET /api/health` | Consulta ao banco e confere a revisão (`0002`); 503 em falha ou banco desatualizado |
+
+**Limpeza** (sem rota HTTP): `.venv/bin/python -m app.limpeza [--simular] [--reter-horas 24]`
+apaga sessões expiradas e pedidos de recuperação encerrados; nunca toca contas, cartas ou
+sorteios. **Banco:** revisão Alembic `0002` (`alembic/versions/0002_contas_privacidade.py`,
+SQL equivalente em `database/04_contas_privacidade.sql`).
 
 **Sorteio (desde 01/12/2026):** uma carta nova **por dia** por conta (meia-noite de
 America/Sao_Paulo; `DRAW_TIMEZONE`), escolhida no servidor (`secrets.randbelow`) por
@@ -130,6 +157,10 @@ Cobertura: cadastro/login/logout, cookies, revogação/expiração, CSRF/CORS, v
 eco de senha, seed idempotente, paridade migration × modelos, isolamento entre contas,
 60 cartas sem repetição, constraints, rollback, indisponibilidade do banco, oito sorteios
 simultâneos reais (PostgreSQL) e a instalação por SQL (`tests/test_database_sql.py`).
+Contas e privacidade (`tests/test_contas.py`, `tests/test_email.py`): troca e recuperação de
+senha, revogação de todas as sessões, link de uso único (duas conclusões simultâneas em
+PostgreSQL), corrida login × troca de senha, exclusão × sorteio/login sem órfãos, exportação
+sem segredos, limpeza, limites, origem dos links e SMTP contra um servidor falso local com TLS.
 
 `conta_teste.py` (somente testes de navegador) grava cartas para uma conta `@example.com`
 criada pela API e remove as contas de teste ao final. Exige `BAU_TEST_DATABASE_URL`, recusa

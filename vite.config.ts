@@ -5,7 +5,25 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
 // Porta da API FastAPI local (uvicorn). O site continua em localhost:5175 (origem de cookies e CSRF).
-const api = { target: `http://127.0.0.1:${process.env.BAU_API_PORT || 8000}`, changeOrigin: false }
+//
+// Este proxy é o de ENTRADA no uso local: descarta os cabeçalhos de encaminhamento que o cliente
+// mandou (ele poderia escolher o próprio "IP") e grava X-Forwarded-For com o endereço real da
+// conexão. A API só lê esse valor se TRUSTED_PROXIES incluir este proxy (padrão: não inclui, e o
+// limite por IP usa o endereço da conexão: 127.0.0.1/::1). Ver docs/SEGURANCA.md, "Origem do IP".
+const CABECALHOS_DE_ENCAMINHAMENTO = ['forwarded', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto',
+  'x-forwarded-port', 'x-forwarded-prefix', 'x-real-ip', 'x-client-ip', 'x-cluster-client-ip', 'true-client-ip',
+  'cf-connecting-ip', 'fastly-client-ip', 'forwarded-for', 'x-originating-ip']
+const api = {
+  target: `http://127.0.0.1:${process.env.BAU_API_PORT || 8000}`,
+  changeOrigin: false,
+  configure(proxy: { on(evento: 'proxyReq', fn: (proxyReq: { removeHeader(n: string): void; setHeader(n: string, v: string): void },
+    req: { socket: { remoteAddress?: string } }) => void): void }) {
+    proxy.on('proxyReq', (proxyReq, req) => {
+      for (const nome of CABECALHOS_DE_ENCAMINHAMENTO) proxyReq.removeHeader(nome)
+      if (req.socket.remoteAddress) proxyReq.setHeader('X-Forwarded-For', req.socket.remoteAddress)
+    })
+  },
+}
 
 // ---------------------------------------------------------------- cabeçalhos das páginas
 // Quem serve HTML e arquivos estáticos no uso local é o Vite (preview = build; server = dev).
@@ -14,14 +32,14 @@ const api = { target: `http://127.0.0.1:${process.env.BAU_API_PORT || 8000}`, ch
 //
 // O único script inline do site é o importmap da câmera (public/ra.html): liberado pelo hash,
 // recalculado a cada início. Estilos inline (atributos style= da casa/React e o <style> da câmera)
-// exigem 'unsafe-inline' em style-src. Fontes: Google Fonts (pendência: hospedar localmente).
+// exigem 'unsafe-inline' em style-src. Fontes: locais (public/fontes/), nenhuma origem externa.
 const importmap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(readFileSync('public/ra.html', 'utf8'))?.[1] ?? ''
 const hashImportmap = `'sha256-${createHash('sha256').update(importmap).digest('base64')}'`
 export const CSP = [
   "default-src 'self'",
   `script-src 'self' ${hashImportmap}`,
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self'",                 // fontes hospedadas em public/fontes/ (sem Google Fonts)
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
   "connect-src 'self'",

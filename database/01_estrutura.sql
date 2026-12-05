@@ -11,7 +11,9 @@
 --      (tipos, nulabilidade, defaults, constraints e índices, com os mesmos
 --      nomes gerados pela migration 0001);
 --   3. somente se tudo for equivalente, registra a revisão '0001' em
---      alembic_version, para que futuras migrations não tentem recriar tabelas;
+--      alembic_version, para que futuras migrations não tentem recriar tabelas
+--      (num banco já atualizado para a 0002 por 04_contas_privacidade.sql, a
+--      revisão é mantida);
 --   4. se a role do aplicativo (bau_app) existir, transfere a ela a posse das
 --      tabelas, permitindo que o backend aplique futuras migrations.
 -- Qualquer divergência aborta a transação inteira (nada é gravado) e a
@@ -194,6 +196,9 @@ BEGIN
         RAISE NOTICE 'Estrutura verificada. Revisão Alembic 0001 registrada.';
     ELSIF versoes = ARRAY['0001'] THEN
         RAISE NOTICE 'Estrutura verificada. O banco já estava na revisão 0001; nada mudou.';
+    ELSIF versoes = ARRAY['0002'] THEN
+        -- 0002 só acrescenta password_resets (04_contas_privacidade.sql); as tabelas acima são as mesmas.
+        RAISE NOTICE 'Estrutura verificada. O banco já está na revisão 0002 (04_contas_privacidade.sql); nada mudou.';
     ELSE
         RAISE EXCEPTION 'alembic_version contém %, diferente da revisão 0001 descrita por este arquivo.', versoes
             USING HINT = 'Este banco foi atualizado por migrations mais novas. Atualize-o pelo backend (alembic upgrade head).';

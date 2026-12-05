@@ -7,6 +7,7 @@
   para vários trabalhadores em produção use um armazenamento compartilhado (ver docs/SEGURANCA.md).
 """
 import ipaddress
+import logging
 import math
 import threading
 import time
@@ -50,34 +51,80 @@ class LimitesDeAutenticacao:
         self.login_ip = JanelaFixa(settings.login_ip_limit, settings.auth_window_seconds, chaves, relogio)
         self.login_email = JanelaFixa(settings.login_email_limit, settings.auth_window_seconds, chaves, relogio)
         self.cadastro_ip = JanelaFixa(settings.register_ip_limit, settings.register_window_seconds, chaves, relogio)
+        # Recuperação de senha: pedidos por IP e por e-mail (exista ou não a conta) e uso do link por IP.
+        self.recuperacao_ip = JanelaFixa(settings.reset_request_ip_limit, settings.reset_window_seconds, chaves, relogio)
+        self.recuperacao_email = JanelaFixa(settings.reset_request_email_limit, settings.reset_window_seconds, chaves, relogio)
+        self.redefinicao_ip = JanelaFixa(settings.reset_confirm_ip_limit, settings.reset_window_seconds, chaves, relogio)
+        # Confirmações de senha em ações sensíveis (troca, exportação, exclusão), por conta.
+        self.acao_sensivel = JanelaFixa(settings.sensitive_action_limit, settings.sensitive_window_seconds, chaves, relogio)
         self.proxies = [ipaddress.ip_network(p, strict=False) for p in settings.trusted_proxies]
 
-    def _confiavel(self, endereco):
-        try:
-            ip = ipaddress.ip_address(endereco)
-        except ValueError:
-            return False
-        return any(ip in rede for rede in self.proxies)
+    def _confiavel(self, ip):
+        return ip is not None and any(ipaddress.ip_address(ip) in rede for rede in self.proxies)
 
     def ip_do_cliente(self, request):
-        """IP de quem conectou. X-Forwarded-For só vale se a conexão vier de um proxy confiável;
-        nesse caso usa o último endereço da cadeia que não for de proxy confiável."""
-        direto = request.client.host if request.client else 'desconhecido'
-        if not self.proxies or not self._confiavel(direto):
+        """IP usado nos limites. Política (docs/SEGURANCA.md, "Origem do IP"):
+        - o Uvicorn NÃO interpreta cabeçalhos (python -m app.servidor): request.client é a conexão TCP;
+        - X-Forwarded-For só é lido se essa conexão vier de um proxy em TRUSTED_PROXIES; então vale o
+          último endereço da cadeia que não é proxy confiável (valores à esquerda, escritos pelo
+          cliente, são ignorados). Valor malformado → usa a própria conexão (o cliente não escolhe a chave)."""
+        direto = normalizar_ip(request.client.host) if request.client else None
+        direto = direto or 'desconhecido'
+        cadeia = _cadeia(request.headers)
+        if not self.proxies or not self._confiavel(direto if direto != 'desconhecido' else None):
+            _avisar_se_reescrito(direto, cadeia)
             return direto
-        cadeia = [p.strip() for p in request.headers.get('x-forwarded-for', '').split(',') if p.strip()]
-        for endereco in reversed(cadeia):
-            if not self._confiavel(endereco):
-                return endereco if _valido(endereco) else direto
+        for item in reversed(cadeia):
+            ip = normalizar_ip(item)
+            if ip is None:
+                return direto
+            if not self._confiavel(ip):
+                return ip
         return direto
 
 
-def _valido(endereco):
+def normalizar_ip(valor):
+    """Forma canônica de um endereço (ou None se inválido): IPv4 mapeado em IPv6 vira IPv4,
+    IPv6 em forma curta minúscula, sem colchetes, porta nem zona."""
+    if not isinstance(valor, str):
+        return None
+    v = valor.strip().strip('"')
+    if v.startswith('['):
+        v = v[1:v.find(']')] if ']' in v else ''
+    elif v.count(':') == 1 and '.' in v:
+        v = v.split(':', 1)[0]                     # IPv4:porta
+    v = v.split('%', 1)[0]                          # zona IPv6 (fe80::1%eth0)
+    if not v or len(v) > 45:
+        return None
     try:
-        ipaddress.ip_address(endereco)
-        return True
+        ip = ipaddress.ip_address(v)
     except ValueError:
-        return False
+        return None
+    if ip.version == 6 and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return str(ip)
+
+
+def _cadeia(headers):
+    """X-Forwarded-For como uma cadeia só (cabeçalhos repetidos unidos na ordem), sem vazios."""
+    valores = headers.getlist('x-forwarded-for') if hasattr(headers, 'getlist') else [headers.get('x-forwarded-for', '')]
+    return [p.strip() for v in valores if v for p in v.split(',') if p.strip()][-64:]   # as da direita (escritas pelos proxies)
+
+
+_avisado = False
+
+
+def _avisar_se_reescrito(direto, cadeia):
+    """Sinal de que um servidor ASGI à frente já reescreveu o IP a partir do X-Forwarded-For
+    (ex.: `uvicorn app.main:app` sem --no-proxy-headers). Avisa uma vez no log; não muda a resposta."""
+    global _avisado
+    if _avisado or not cadeia or normalizar_ip(cadeia[-1]) != direto:
+        return
+    _avisado = True
+    logging.getLogger(__name__).warning(
+        'O IP da conexão coincide com o X-Forwarded-For: o servidor parece estar reescrevendo o IP do '
+        'cliente, o que permite contornar o limite por IP. Inicie a API com `python -m app.servidor` '
+        '(ou uvicorn com --no-proxy-headers). Ver docs/SEGURANCA.md.')
 
 
 def mensagem_espera(segundos):

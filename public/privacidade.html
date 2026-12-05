@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#08090a" />
+  <title>Aviso de privacidade · Baú das Lendas</title>
+  <link rel="stylesheet" href="/fontes/fontes-site.css" />
+  <style>
+    :root { color-scheme: dark; --osso: #cec8ba; --suave: #a9a69e; --vinho: #a65a5f; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #08090a; color: var(--osso); font: 400 16px/1.7 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    main { width: min(760px, 100%); margin: 0 auto; padding: 40px 16px 80px; }
+    h1, h2 { font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif; font-weight: 500; line-height: 1.2; }
+    h1 { font-size: clamp(32px, 7vw, 48px); margin: 0 0 8px; }
+    h2 { font-size: 26px; margin: 40px 0 8px; border-top: 1px solid #cec8ba26; padding-top: 24px; }
+    p, li { color: var(--suave); overflow-wrap: anywhere; }
+    strong { color: var(--osso); font-weight: 600; }
+    a { color: var(--osso); }
+    a:focus-visible { outline: 2px solid var(--osso); outline-offset: 3px; }
+    .pendente { border: 1px dashed var(--vinho); padding: 12px 16px; color: #e2b9b4; }
+    .voltar { display: inline-block; min-height: 44px; padding: 10px 0; font-size: 12px; letter-spacing: .16em; text-transform: uppercase; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { text-align: left; vertical-align: top; padding: 8px 8px 8px 0; border-bottom: 1px solid #cec8ba1f; color: var(--suave); }
+    th { color: var(--osso); font-weight: 500; }
+    @media (max-width: 520px) { table, tbody, tr, th, td { display: block; } thead { display: none; } td { border: 0; padding: 2px 0; } tr { border-bottom: 1px solid #cec8ba1f; padding: 10px 0; } td:first-child { color: var(--osso); } }
+  </style>
+</head>
+<body>
+<main>
+  <p><a class="voltar" href="/?conta">← Voltar ao Baú das Lendas</a></p>
+  <h1>Aviso de privacidade</h1>
+  <p>Este texto descreve, em linguagem simples, o que o Baú das Lendas faz com os seus dados <strong>de acordo com o funcionamento atual do site</strong>. Ele não é uma garantia de conformidade jurídica.</p>
+  <p class="pendente" role="note"><strong>Versão preliminar.</strong> Os dados de quem é o responsável pelo site, o contato para pedidos sobre dados, a base legal, onde o site está hospedado e por quanto tempo cópias de segurança e registros técnicos são guardados <strong>ainda não foram definidos</strong> e serão informados aqui antes da publicação.</p>
+
+  <h2>Quem é o responsável</h2>
+  <p class="pendente">[A preencher pelo responsável antes de publicar: nome ou razão social, forma de contato para assuntos de privacidade e, se houver, o encarregado (DPO).]</p>
+
+  <h2>Que dados guardamos e para quê</h2>
+  <table>
+    <thead><tr><th>Dado</th><th>Para quê</th></tr></thead>
+    <tbody>
+      <tr><td>Nome que você escolheu, e-mail e data de cadastro</td><td>Identificar a sua conta, mostrar seu nome no site e enviar os e-mails descritos abaixo.</td></tr>
+      <tr><td>Senha</td><td>Entrar na conta. Guardamos apenas um resumo protegido (Argon2id), nunca a senha em si.</td></tr>
+      <tr><td>Cartas conquistadas e a data de cada uma</td><td>Montar o seu álbum e aplicar a regra de uma carta nova por dia.</td></tr>
+      <tr><td>Histórico de aberturas do baú (data, carta e raridade, mais uma chave técnica de cada abertura)</td><td>Evitar que uma mesma abertura conte duas vezes, mesmo se a internet falhar no meio.</td></tr>
+      <tr><td>Sessões abertas (identificador e validade)</td><td>Manter você conectado e permitir encerrar o acesso em todos os aparelhos.</td></tr>
+      <tr><td>Pedidos de recuperação de senha (resumo do código, horário e validade)</td><td>Permitir criar uma nova senha pelo link enviado por e-mail. O código em si não é guardado.</td></tr>
+    </tbody>
+  </table>
+  <p><strong>Endereço IP:</strong> é usado, só na memória do servidor, para limitar tentativas repetidas de entrar, de se cadastrar e de recuperar a senha. Esse contador some quando o servidor reinicia. Além disso, o servidor pode anotar em registros técnicos (logs) o endereço IP, o horário e o endereço da página pedida em cada acesso — nunca senhas nem o conteúdo dos formulários.</p>
+
+  <h2>Cookie de sessão</h2>
+  <p>Ao entrar, o site grava <strong>um único cookie</strong>, chamado <code>bau_session</code>, que só serve para manter você conectado. Ele não pode ser lido por scripts da página, só é enviado ao próprio site e vale, por padrão, por <strong>2 horas</strong>. Sair da conta, trocar a senha, usar “Sair de todos os aparelhos” ou excluir a conta encerra a sessão no servidor na hora.</p>
+  <p>O site não usa cookies de publicidade nem ferramentas de estatística de terceiros. Durante a abertura do baú, a página da câmera guarda temporariamente, só naquela aba, uma chave técnica da abertura em andamento.</p>
+
+  <h2>Câmera e sensores de movimento</h2>
+  <p>A câmera só é ligada quando você toca no botão para isso e o navegador pede a sua permissão. <strong>As imagens são processadas no seu próprio aparelho e não são enviadas ao servidor</strong>: o site procura o QR Code no vídeo e, quando você está conectado, envia apenas o código lido no QR para abrir o baú. Nada é gravado nem fotografado.</p>
+  <p>Os sensores de inclinação do aparelho, quando disponíveis, são usados só no próprio aparelho para efeitos visuais (inclinar a carta e a cena). Esses dados não são enviados.</p>
+
+  <h2>E-mails</h2>
+  <p>O site envia e-mails apenas para: (1) o link de criação de uma nova senha, quando você pede “Esqueci minha senha”; e (2) um aviso de segurança quando a sua senha é alterada. Não enviamos propaganda.</p>
+  <p class="pendente">[A preencher: qual serviço de envio de e-mail será usado e onde ele guarda as mensagens. Enquanto não houver um serviço configurado, a recuperação de senha por e-mail fica indisponível.]</p>
+
+  <h2>Baixar e excluir os seus dados</h2>
+  <p>Em <strong>Minha conta › Baixar meus dados</strong>, você confirma a sua senha e recebe um arquivo com tudo o que está guardado sobre a sua conta: nome, e-mail, data de cadastro, cartas com as datas, histórico do baú, sessões ativas e pedidos de recuperação. Por segurança, o arquivo não traz a senha, cookies, códigos de acesso nem o código do seu QR.</p>
+  <p>Em <strong>Minha conta › Excluir minha conta</strong>, você confirma a senha e a perda da coleção. A conta, as cartas, o histórico, as sessões e os pedidos de recuperação são apagados do banco de dados imediatamente, e o acesso é encerrado em todos os aparelhos. Isso não pode ser desfeito.</p>
+
+  <h2>Por quanto tempo guardamos</h2>
+  <p>Os dados da conta ficam guardados enquanto ela existir. Sessões vencidas e pedidos de recuperação encerrados são removidos por uma limpeza periódica do servidor.</p>
+  <p><strong>Limites da exclusão:</strong> cópias de segurança (backups) do banco e registros técnicos (logs) feitos antes da exclusão podem continuar existindo até serem substituídos, e mensagens já enviadas continuam na sua caixa de e-mail e no serviço de envio, conforme as regras desses serviços.</p>
+  <p class="pendente">[A preencher: prazo de guarda dos backups e dos logs, e onde o site está hospedado.]</p>
+
+  <h2>Base legal e seus direitos</h2>
+  <p class="pendente">[A preencher pelo responsável: a base legal de cada tratamento e como exercer os direitos previstos na Lei Geral de Proteção de Dados (LGPD) que não estão disponíveis diretamente na tela da conta.]</p>
+  <p>Você já pode, por conta própria e a qualquer momento: ver seus dados (baixar meus dados), corrigir a senha (alterar senha), encerrar acessos (sair de todos os aparelhos) e excluir a conta.</p>
+
+  <p><a class="voltar" href="/?conta">← Voltar ao Baú das Lendas</a></p>
+</main>
+</body>
+</html>

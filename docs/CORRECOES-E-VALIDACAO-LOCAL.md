@@ -6,6 +6,125 @@ mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitH
 ou implantado. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
 
+## Etapa 8 — contas e privacidade (04/12/2026, noite)
+
+Branch local `new-implements` (base: commit `9a100d5` + etapa 7 ainda sem commit), sem commit.
+Fluxos, rotas, e-mail, retenção e roteiro manual: **[CONTAS-E-PRIVACIDADE.md](CONTAS-E-PRIVACIDADE.md)**.
+
+**Implementado (código local, testado):** alterar senha; sair de todos os aparelhos; esqueci
+minha senha + tela de nova senha (token de uso único, 30 min, só o SHA-256 no banco, link da
+origem configurada, token no fragmento); caixa de saída local de e-mails (desenvolvimento) e
+adaptador SMTP com TLS verificado (produção); baixar meus dados (JSON); excluir minha conta;
+reconferência da senha no login (corrida com troca/exclusão); a tela limpa a conta ao perceber
+sessão revogada (401 ou volta à aba, sem polling contínuo); aviso de privacidade
+(`/privacidade.html`); fontes locais (sem Google Fonts; CSP sem origens externas); comando de
+limpeza `python -m app.limpeza`; `/api/health` exige o banco na revisão 0002; 429 do proxy
+(HTML, `Retry-After` em data) tratado no cliente. Documentação do nginx completada
+(`limit_req_zone` no `http`, `limit_req_status 429`, limite só nas rotas de autenticação,
+resposta JSON com `Retry-After`).
+
+**Não configurado (serviço externo):** e-mail real (SMTP) — sem ele, em produção, a recuperação
+fica indisponível (503 uniforme). **Pendente de você:** dados administrativos do aviso de
+privacidade (responsável, contato, base legal, hospedagem, retenção de backups/logs, provedor
+de e-mail).
+
+**Banco:** nova migration `0002_contas_privacidade` (tabela `password_resets`; as tabelas da
+0001 não mudam) e `database/04_contas_privacidade.sql` equivalente para o pgAdmin.
+
+**Arquivos novos:** `backend/alembic/versions/0002_contas_privacidade.py`,
+`backend/app/services/{contas,email}.py`, `backend/app/routers/conta.py`, `backend/app/limpeza.py`,
+`backend/tests/{test_contas,test_email}.py`, `database/04_contas_privacidade.sql`,
+`public/privacidade.html`, `public/fontes/` (19 WOFF2, 2 CSS, 6 licenças),
+`tests/contas-browser.mjs`, `docs/CONTAS-E-PRIVACIDADE.md`, `docs/FONTES-LOCAIS.md`.
+**Alterados:** `backend/app/{main.py,models,schemas,core/config.py,core/rate_limit.py,db/session.py,routers/auth.py,services/collection.py}`,
+`backend/tests/{conftest,test_database_sql,test_seguranca}.py`, `backend/.env.example`,
+`database/{01_estrutura,03_validacao}.sql`, `src/{App,Conta}.tsx`, `src/style.css`,
+`index.html`, `public/{api.js,ra.html}`, `public/casa/{index,cartas}.html`, `vite.config.ts`,
+`scripts/iniciar-local.{sh,ps1}` (mensagem de banco desatualizado), `tests/{api-ra,database-sql}.test.mjs`,
+`package.json` (`test:contas`), `.gitignore` (`backend/var/`), READMEs, SEGURANCA, este arquivo.
+
+**Comandos executados** (venv temporária; PostgreSQL 18 descartável em 127.0.0.1:55433 com o
+banco criado do zero pelos SQLs 00 → 01 → 02 → 04 → 03; API de teste na 8001 por
+`python -m app.servidor` com `EMAIL_BACKEND=local` numa pasta temporária; build servido em
+5175; seu `.env`, seu banco e a porta 8000 não usados; nenhuma mensagem enviada a pessoas):
+
+| Comando | Resultado |
+| --- | --- |
+| SQLs `00 → 01 → 02 → 04 → 03` num banco novo (PostgreSQL 18 descartável) | 01 registra `0001`; 04 → `0002`; tabelas de `bau_app`; 03: 21 linhas, todas OK/INFO; repetir 01 e 04 não muda nada |
+| `pytest -q` (SQLite) | 71 passaram, 70 ignorados (variantes que exigem PostgreSQL) |
+| `TEST_DATABASE_URL=… pytest -q` (PostgreSQL) | 136 passaram, 5 ignorados (variantes SQLite dos testes de concorrência) |
+| ↳ `test_database_sql.py` | 01+02+04 idêntico ao Alembic `0002`; banco `0001` com conta/carta/sorteio/sessão → 04 sem perdas, repetível; recusas sem gravar |
+| ↳ `test_contas.py` (21 casos × 2 bancos) | troca, sair de todos, recuperação (genérica, expirada, reutilizada, substituída), origem do link com `Host` malicioso, envio indisponível/falho, limites, exportação sem segredos, exclusão isolada e com rollback, limpeza, banco indisponível, `/api/health` com revisão antiga, caixa 0700/0600 |
+| ↳ concorrência (PostgreSQL) | duas conclusões do mesmo link: só uma vence (3 rodadas); login × troca de senha: 401, nenhuma sessão; exclusão × sorteio e login: 401, nenhum órfão. **Mutação conferida:** sem a trava/reconferência, os 3 testes falham |
+| ↳ `test_email.py` (SMTP falso local, certificado gerado na hora) | STARTTLS e TLS direto com autenticação; certificado não confiável, servidor sem STARTTLS, senha errada e timeout viram falha sem enviar; recuperação de ponta a ponta |
+| `npm test` | 36/36 (inclui 429 do proxy em HTML e `Retry-After` em data) |
+| `npm run build` | ok |
+| `node tests/contas-browser.mjs` (2 rodadas) | 5/5 cada: fontes locais sem requisição externa; troca de senha pelo teclado em 360 px; outro aparelho e câmera perdem a sessão; sair de todos; recuperação pela caixa local com token fora do endereço; exportação e exclusão |
+| `node tests/{seguranca,navegacao,ra}-browser.mjs` | segurança 5, navegação 15, câmera 13 |
+| `node tests/interface-browser.mjs` | aprovado nos 6 tamanhos (antes do ajuste final do `api.js`) |
+| `tests/backend-http-smoke.mjs`; `npm run test:proxy` | aprovado; 9 verificações |
+| log da API de teste | nenhum e-mail, token ou senha |
+
+**Não executado:** e-mail real (só caixa local e SMTP falso); `iniciar-local.sh` completo
+(exige o seu `.env`/banco: o trecho novo passou só em `bash -n`); `iniciar-local.ps1` (sem
+Windows aqui); `alembic upgrade head` e o `04` no **seu** banco; suítes de navegador não ligadas
+a contas além das listadas (world-integration, cards-official, assets, visual, inclinacao etc.);
+Firefox/Safari; leitores de tela; aparelhos físicos (câmera do celular simulada não é teste físico).
+
+**Ação sua, nesta ordem:** (1) backup do banco no pgAdmin; (2) Query Tool em `bau_das_lendas`
+→ `database/04_contas_privacidade.sql`; (3) `03_validacao.sql` (todas OK); (4) reiniciar por
+`bash scripts/iniciar-local.sh`. Detalhes em [database/README.md](../database/README.md).
+
+## Etapa 7 — origem do IP no limite de tentativas (04/12/2026)
+
+Branch local `new-implements` (base: commit `9a100d5`), sem commit. Detalhes, topologias de
+produção e tabela antes/depois: **[SEGURANCA.md](SEGURANCA.md#origem-do-ip-no-limite-de-tentativas-correção-de-04122026)**.
+
+**Problema:** o Uvicorn (0.54, `proxy_headers` ligado e confiando em 127.0.0.1/::1 por padrão)
+reescrevia o IP do cliente a partir do `X-Forwarded-For` repassado pelo proxy do Vite, antes da
+verificação de `TRUSTED_PROXIES`; cadastros e logins com cabeçalhos falsos renovavam o limite
+por IP (201, 201, 201 com limite 2). Limite por e-mail, autenticação e cota diária não afetados.
+
+**Correção:** `python -m app.servidor` (Uvicorn sem interpretar cabeçalhos) em inicializadores e
+comandos manuais; a API é a única que lê `X-Forwarded-For`, só de `TRUSTED_PROXIES` (padrão
+vazio; `*`/`0.0.0.0/0`/`::/0` recusados), com normalização de IPv4/IPv6 e tratamento de
+cadeias repetidas, longas e malformadas; o proxy do Vite (dev e preview) descarta os cabeçalhos
+de encaminhamento do cliente e grava o endereço real; aviso no log se o IP parecer reescrito.
+Limites, 429 e `Retry-After` inalterados.
+
+**Arquivos:** `backend/app/servidor.py` (novo), `backend/app/core/rate_limit.py`,
+`backend/app/core/config.py`, `vite.config.ts`, `scripts/iniciar-local.{sh,ps1}`,
+`backend/.env.example`, `backend/tests/test_seguranca.py`, `tests/proxy-ip-http.mjs` (novo),
+`package.json` (`npm run test:proxy`), README, backend/README, SEGURANCA, este arquivo e notas
+nos registros históricos que citavam `uvicorn app.main:app` (CARTAS-INTEGRADAS,
+AUDITORIA-FINAL, integracao, verificacao). Também `public/ra-leitor.js`: a suíte da câmera
+expôs uma corrida antiga (a resposta da cota do dia sobrescrevia por um instante o "QR de teste
+lido ✓"); o status agora não é apagado enquanto o QR de teste continua sendo lido.
+
+**Comandos executados** (venv temporária; SQLite descartável na regressão HTTP; PostgreSQL 18
+descartável em 127.0.0.1:55433 pelos SQLs de `database/`; API de teste na 8001 iniciada por
+`python -m app.servidor`; seu `.env`, seu banco e a porta 8000 não usados):
+
+| Comando | Resultado |
+| --- | --- |
+| `BAU_API_COMANDO=antigo node tests/proxy-ip-http.mjs` (antes da correção) | 4 cenários falham (201/201/201; 401/401/401) |
+| `node tests/proxy-ip-http.mjs` (depois) | 9 verificações aprovadas |
+| idem com `BAU_API_COMANDO=antigo` e Vite corrigido | acesso direto à API ainda falha → as duas camadas são necessárias |
+| eco atrás do Vite (dev e preview) | só `x-forwarded-for: ::1` chega à API |
+| `pytest -q` (SQLite / PostgreSQL) | 46 passaram, 42 ignorados / 86 passaram, 2 ignorados |
+| `npm test` | 35/35 |
+| `npm run build` | ok |
+| `node tests/{seguranca,navegacao,ra}-browser.mjs`, `tests/backend-http-smoke.mjs` | segurança 5, navegação 15, câmera 13 (2 rodadas), smoke aprovado |
+
+**Não executado:** `scripts/iniciar-local.ps1` (revisado, sem Windows aqui); o atalho
+`iniciar-local.sh` completo (exige o seu `.env`/banco); demais suítes de navegador não ligadas à
+autenticação (não mudaram nesta etapa); Firefox/Safari/aparelhos físicos.
+
+**Ação sua:** nenhuma no banco. Basta reiniciar pelo inicializador (`bash scripts/iniciar-local.sh`).
+Se você inicia a API à mão, troque `uvicorn app.main:app ...` por
+`APP_ENV=development .venv/bin/python -m app.servidor --host 127.0.0.1 --port 8000` (pasta
+`backend`). Mantenha `TRUSTED_PROXIES` vazio no uso local.
+
 ## Etapa 6 — segurança, uma carta por dia e raridades (01/12/2026)
 
 Feito na branch local `new-implements` (sem criar/trocar branch, sem commit). Detalhes:
@@ -417,8 +536,10 @@ sensores reais, rede móvel, PowerShell/Windows.
 ## Como repetir os testes
 
 Use uma API ligada a um **banco de testes** (nunca o de uso): crie `bau_das_lendas_test`
-pelos SQLs de `database/` e rode a API apontando para ele, por exemplo
-`DATABASE_URL=postgresql+psycopg://...bau_das_lendas_test uvicorn ...`. Depois:
+pelos SQLs de `database/` (00 → 01 → 02 → 04 → 03) e rode a API apontando para ele, na pasta
+`backend`, por exemplo
+`APP_ENV=development DATABASE_URL=postgresql+psycopg://...bau_das_lendas_test EMAIL_OUTBOX_DIR=/tmp/caixa-teste .venv/bin/python -m app.servidor --port 8001`
+(e `BAU_API_PORT=8001 npm start`). Depois:
 
 ```bash
 npm test                                          # Node
@@ -435,6 +556,9 @@ node tests/cards-official-browser.mjs
 node tests/assets-browser.mjs
 node tests/integration-browser.mjs
 node tests/visual-browser.mjs
+node tests/seguranca-browser.mjs
+BAU_TEST_CAIXA=/tmp/caixa-teste node tests/contas-browser.mjs   # mesma pasta do EMAIL_OUTBOX_DIR da API
+npm run test:proxy                                # sobe a própria API (SQLite temporário)
 cd backend && TEST_DATABASE_URL=postgresql+psycopg://...bau_test .venv/bin/python -m pytest -q
 ```
 
@@ -472,10 +596,15 @@ cd backend && TEST_DATABASE_URL=postgresql+psycopg://...bau_test .venv/bin/pytho
 | `hauntings`, `interface`, `world-integration`, `assets` | Resolvido e testado | Expectativas atualizadas com cobertura equivalente | Suítes passam | — |
 | `cards-official` sem conta demo | Resolvido e testado | `conta_teste.py` em banco de testes | Passa; contas removidas | — |
 | `npm start` com build obrigatório | Resolvido e testado | `prestart`/`start`/`preview` | Build quebrado bloqueia; porta ocupada avisa | — |
-| Atalho Linux | Resolvido e testado | `iniciar-local.sh` | Executado | — |
+| Atalho Linux (versão de 30/11, com `uvicorn app.main:app`) | Resolvido e testado na época | `iniciar-local.sh` | Fluxo completo executado em 30/11 | — |
+| Atalho Linux (revisão atual: `python -m app.servidor`, `APP_ENV`, aviso de banco desatualizado) | Implementado, validado em partes | `iniciar-local.sh` | `bash -n`; escolha de `APP_ENV` com `.env` fictícios; mesmo comando da API usado nos testes. **Fluxo completo não executado** com o seu `.env`/banco | Rodar uma vez na sua máquina após aplicar o 04 |
 | Atalho Windows | Implementado sem validação | `iniciar-local.ps1` | Não executado | Máquina Windows |
 | Fluidez da casa | Resolvido e medido (emulação) | Escritas só quando mudam; trechos; casa descarregada sob painéis | Corredor 99% → 35% de GPU; 51–60 fps no celular emulado com CPU 4× | Celular antigo físico |
 | Fontes | Parcial | 4 lendas verificadas | Exibidas no livro | Pesquisa das demais (ver FONTES.md) |
 | Artes | Parcial | 9 vinculadas (17/60) | Testes de imagens e cartas | 43 artes a produzir |
+| Contas: troca/recuperação de senha, sair de todos, exportar, excluir (etapa 8) | Implementado e testado localmente | `routers/auth.py`, `routers/conta.py`, `services/contas.py`, `Conta.tsx` | pytest (SQLite e PostgreSQL, concorrência real), `contas-browser` | E-mail real não configurado |
+| Aviso de privacidade | Implementado, dados administrativos pendentes | `public/privacidade.html` | `contas-browser` | Preencher responsável, contato, base legal, hospedagem, retenção |
+| Fontes locais (sem Google Fonts) | Resolvido e testado | `public/fontes/`, CSP | `contas-browser` (nenhuma requisição externa) | — |
+| Banco desta máquina na revisão 0002 | Pendente (sua ação) | `database/04_contas_privacidade.sql` | Instalação nova e atualização testadas em banco descartável | Backup + executar no seu pgAdmin |
 | Banco desta máquina com artes/fontes novas | Pendente (sua ação) | `02_catalogo.sql` gerado | Seed testado no banco descartável | Executar uma vez no seu pgAdmin |
 | RA, câmera e sensores reais | Pendente de hardware | — | Simulados | Celular com HTTPS (roteiro em DESEMPENHO.md) |

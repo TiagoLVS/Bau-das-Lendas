@@ -30,11 +30,16 @@ pontuação: a leitura das histórias é a parte educativa.
   (o login volta para a câmera). **Com conta:** leitura do **QR do baú da conta** (jsQR), baú 3D
   (`public/modelos/bau.glb`) e sorteio no toque em ABRIR BAÚ, validado pelo servidor. Logout
   ou sessão expirada param a leitura; a prévia continua.
+- **Minha conta** (desde 04/12/2026): alterar senha, sair de todos os aparelhos, baixar meus
+  dados (JSON), excluir a conta; no login, **Esqueci minha senha** (link por e-mail, uso único,
+  30 min). [Aviso de privacidade](public/privacidade.html) (`/privacidade.html`) ligado no
+  login, cadastro e conta — com dados do responsável **ainda a preencher**. Fontes servidas pelo
+  próprio site (sem Google Fonts). Ver [contas e privacidade](docs/CONTAS-E-PRIVACIDADE.md).
 
 Documentos: [uso local e validação desta etapa](docs/CORRECOES-E-VALIDACAO-LOCAL.md) ·
 [banco pelo pgAdmin](database/README.md) · [backend](backend/README.md) ·
 [desempenho e consumo](docs/DESEMPENHO.md) · [divergências dos PDFs](docs/DIVERGENCIAS-PDFS.md) ·
-[QR por conta](docs/QR-POR-CONTA.md) · [sorteio e raridades](docs/SORTEIO-E-RARIDADES.md) · [segurança](docs/SEGURANCA.md) · [fontes](docs/FONTES.md) · [artes](docs/IMAGENS.md) · [checklist no celular](docs/CHECKLIST-CELULAR.md).
+[QR por conta](docs/QR-POR-CONTA.md) · [sorteio e raridades](docs/SORTEIO-E-RARIDADES.md) · [segurança](docs/SEGURANCA.md) · [contas e privacidade](docs/CONTAS-E-PRIVACIDADE.md) · [fontes tipográficas locais](docs/FONTES-LOCAIS.md) · [fontes](docs/FONTES.md) · [artes](docs/IMAGENS.md) · [checklist no celular](docs/CHECKLIST-CELULAR.md).
 
 ## Arquitetura
 
@@ -67,7 +72,7 @@ powershell -ExecutionPolicy Bypass -File scripts\iniciar-local.ps1
 ```
 
 O atalho confere `backend/.venv`, `backend/.env` e `node_modules`, inicia a API
-(`uvicorn`, **sem** `--reload`) em `127.0.0.1:8000`, espera `/api/health`, e então roda
+(`python -m app.servidor`: uvicorn sem `--reload` e sem interpretar cabeçalhos de proxy) em `127.0.0.1:8000`, espera `/api/health`, e então roda
 **`npm start`**, que **gera um build novo** e só depois serve `dist/` em
 **<http://localhost:5175>**. Se o build falhar, nada é iniciado. Se a porta 5175 ou 8000
 estiver ocupada, ele avisa e para (não encerra processos nem troca de porta). **Ctrl+C**
@@ -81,7 +86,8 @@ Sem o atalho, em dois terminais:
 # APP_ENV=development = uso local por HTTP. Sem APP_ENV (nem no .env), a API assume produção e
 # recusa iniciar com COOKIE_SECURE=false; o atalho acima já escolhe development sozinho.
 cd backend
-APP_ENV=development .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+APP_ENV=development .venv/bin/python -m app.servidor --host 127.0.0.1 --port 8000
+# (app.servidor = uvicorn sem interpretar X-Forwarded-For; não use `uvicorn app.main:app` puro)
 ```
 
 ```bash
@@ -122,7 +128,20 @@ quando o catálogo mudar (ver abaixo).
    (gere com `python -c "import secrets; print(secrets.token_urlsafe(48))"`),
    `COOKIE_SECURE=false` e `ALLOWED_ORIGINS=["http://localhost:5175"]`.
    Depois, uma vez: `cd backend && .venv/bin/python -m alembic upgrade head` (num banco
-   instalado pelos SQLs isso só confirma a revisão `0001`; nada é recriado).
+   instalado pelos SQLs 01 → 02 → 04 isso só confirma a revisão `0002`; nada é recriado).
+
+### Atualização de 04/12/2026 (contas e privacidade): uma ação no banco
+
+Esta versão precisa da revisão **0002** do banco (tabela nova `password_resets`; nada existente
+muda). Antes de iniciar: **backup** no pgAdmin → Query Tool em `bau_das_lendas` →
+`database/04_contas_privacidade.sql` → `03_validacao.sql` (tudo OK) → `bash scripts/iniciar-local.sh`.
+Sem isso, `/api/health` responde 503 "Banco desatualizado" e o atalho para com essa mensagem.
+Passo a passo: [database/README.md](database/README.md#atualizar-um-banco-existente-para-a-revisão-0002-etapa-de-04122026).
+
+**E-mail no uso local:** sem configuração, os e-mails (link de recuperação, aviso de troca de
+senha) vão para a **caixa de saída local** `backend/var/caixa-de-saida/` (arquivos `.eml`,
+privados, ignorados pelo Git); nada é enviado a ninguém. E-mail real (SMTP) e limpeza periódica
+(`python -m app.limpeza`): [contas e privacidade](docs/CONTAS-E-PRIVACIDADE.md).
 4. **Frontend:** `npm ci` (instala as dependências travadas; não precisa repetir a cada uso).
 
 ### Quando o catálogo, as artes ou as fontes mudarem
@@ -135,7 +154,7 @@ quando o catálogo mudar (ver abaixo).
 
 ### Desenvolvimento
 
-`npm run dev` (Vite com recarga automática, só em `localhost`; `BAU_DEV_EXPOR=1 npm run dev` para abrir na rede/túnel) e `uvicorn ... --reload` continuam disponíveis
+`npm run dev` (Vite com recarga automática, só em `localhost`; `BAU_DEV_EXPOR=1 npm run dev` para abrir na rede/túnel) e `python -m app.servidor --reload` (na pasta `backend`) continuam disponíveis
 para quem altera o código. Não são o caminho de uso: o build servido por `npm start` é o que
 deve ser testado.
 
@@ -153,6 +172,7 @@ A hospedagem pública fica para outra etapa.
 
 ```bash
 npm test                                   # testes Node (cliente, RA simulada, catálogo/SQL, imagens)
+npm run test:proxy                         # regressão HTTP real da origem do IP (SQLite temporário)
 npm run build                              # TypeScript + bundle
 cd backend && .venv/bin/python -m pytest -q   # SQLite; PostgreSQL real com TEST_DATABASE_URL
 ```

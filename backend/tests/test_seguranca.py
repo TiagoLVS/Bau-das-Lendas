@@ -23,7 +23,9 @@ class Relogio:
 
 def config(**extra):
     base = dict(auth_window_seconds=900, login_ip_limit=1000, login_email_limit=1000, register_window_seconds=3600,
-                register_ip_limit=1000, rate_limit_max_keys=10000, trusted_proxies=[])
+                register_ip_limit=1000, rate_limit_max_keys=10000, trusted_proxies=[],
+                reset_window_seconds=3600, reset_request_ip_limit=1000, reset_request_email_limit=1000,
+                reset_confirm_ip_limit=1000, sensitive_window_seconds=900, sensitive_action_limit=1000)
     return SimpleNamespace(**{**base, **extra})
 
 
@@ -137,6 +139,56 @@ def test_x_forwarded_for_so_vale_de_proxy_confiavel(client, app):
     assert limites.ip_do_cliente(pedido('10.0.0.2', 'lixo')) == '10.0.0.2'
 
 
+def test_origem_do_ip_normaliza_e_nao_deixa_o_cliente_escolher(caplog):
+    """Complementa tests/proxy-ip-http.mjs (HTTP real). Aqui: formatos e casos de borda."""
+    from starlette.datastructures import Headers
+    from app.core import rate_limit
+    from app.core.rate_limit import normalizar_ip
+    # Formas equivalentes viram a mesma chave; inválidos viram None.
+    assert {normalizar_ip(v) for v in ('2001:db8::1', '2001:0DB8:0:0:0:0:0:1', '[2001:db8::1]', '[2001:db8::1]:443')} == {'2001:db8::1'}
+    assert {normalizar_ip(v) for v in ('198.51.100.7', '::ffff:198.51.100.7', '198.51.100.7:8080', ' "198.51.100.7" ')} == {'198.51.100.7'}
+    assert normalizar_ip('fe80::1%eth0') == 'fe80::1'
+    for invalido in ('lixo', '', '300.1.1.1', 'unknown', '[2001:db8::1', 'a' * 500, None, '1.2.3.4.5'):
+        assert normalizar_ip(invalido) is None, invalido
+
+    def pedido(direto, *xff):
+        brutos = [(b'x-forwarded-for', v.encode()) for v in xff]
+        return SimpleNamespace(client=SimpleNamespace(host=direto), headers=Headers(raw=brutos))
+    confiavel = LimitesDeAutenticacao(config(trusted_proxies=['127.0.0.1', '::1']))
+    # Cabeçalho repetido = uma cadeia, na ordem; IPv4 mapeado na conexão é normalizado.
+    assert confiavel.ip_do_cliente(pedido('::ffff:127.0.0.1', '6.6.6.6', '198.51.100.20')) == '198.51.100.20'
+    # Cadeia enorme: valem as entradas da direita (as do proxy), não as 64 primeiras.
+    longa = ', '.join(['6.6.6.6'] * 200 + ['198.51.100.21'])
+    assert confiavel.ip_do_cliente(pedido('127.0.0.1', longa)) == '198.51.100.21'
+    # Só proxies confiáveis na cadeia → a própria conexão; malformado à direita → a própria conexão.
+    assert confiavel.ip_do_cliente(pedido('127.0.0.1', '127.0.0.1, ::1')) == '127.0.0.1'
+    assert confiavel.ip_do_cliente(pedido('127.0.0.1', '198.51.100.22, lixo')) == '127.0.0.1'
+    assert confiavel.ip_do_cliente(pedido('::1', '')) == '::1'
+    # Sem proxies confiáveis: nunca lê o cabeçalho.
+    nenhum = LimitesDeAutenticacao(config())
+    assert nenhum.ip_do_cliente(pedido('198.51.100.30', '203.0.113.1')) == '198.51.100.30'
+    assert nenhum.ip_do_cliente(SimpleNamespace(client=None, headers=Headers(raw=[]))) == 'desconhecido'
+    # Sinal de IP já reescrito por um servidor à frente (uvicorn sem --no-proxy-headers): avisa 1 vez.
+    rate_limit._avisado = False
+    with caplog.at_level('WARNING'):
+        nenhum.ip_do_cliente(pedido('203.0.113.77', '203.0.113.77'))
+        nenhum.ip_do_cliente(pedido('203.0.113.78', '203.0.113.78'))
+    avisos = [r for r in caplog.records if 'app.servidor' in r.getMessage()]
+    assert len(avisos) == 1
+    rate_limit._avisado = False
+
+
+def test_inicializacao_suportada_desliga_proxy_headers_do_uvicorn(monkeypatch):
+    """`python -m app.servidor` (usado pelos inicializadores) roda o uvicorn sem interpretar proxy."""
+    chamadas = []
+    monkeypatch.setattr('uvicorn.run', lambda *a, **k: chamadas.append((a, k)))
+    from app import servidor
+    servidor.main(['--port', '8123'])
+    (alvo,), opcoes = chamadas[0]
+    assert alvo == 'app.main:app' and opcoes['proxy_headers'] is False and opcoes['forwarded_allow_ips'] == ''
+    assert opcoes['host'] == '127.0.0.1' and opcoes['port'] == 8123
+
+
 # ---------------------------------------------------------------- corpo
 
 def test_limite_de_corpo(client):
@@ -173,6 +225,10 @@ def test_producao_rejeita_cookie_inseguro_e_origem_http():
     assert Settings(**base, app_env='development', cookie_secure=False).app_env == 'development'
     with pytest.raises(ValidationError, match='TRUSTED_PROXIES'):
         Settings(**base, app_env='development', cookie_secure=False, trusted_proxies=['qualquer'])
+    for irrestrito in (['*'], ['0.0.0.0/0'], ['::/0'], ['127.0.0.1', '0.0.0.0/0']):
+        with pytest.raises(ValidationError, match='TRUSTED_PROXIES'):
+            Settings(**base, app_env='development', cookie_secure=False, trusted_proxies=irrestrito)
+    assert Settings(**base, app_env='development', cookie_secure=False, trusted_proxies=['127.0.0.1', '::1']).trusted_proxies
     with pytest.raises(ValidationError, match='DRAW_TIMEZONE'):
         Settings(**base, app_env='development', cookie_secure=False, draw_timezone='Lua/Base')
 

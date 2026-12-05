@@ -67,7 +67,9 @@ def daily_status(db, user_id):
 def draw(db, user_id, key):
     # Autenticação já iniciou a transação. O commit na rota libera o lock.
     # PostgreSQL READ COMMITTED: consultas seguintes veem o commit do lock anterior.
-    db.scalar(select(User).where(User.id == user_id).with_for_update())
+    if db.scalar(select(User).where(User.id == user_id).with_for_update()) is None:
+        # Conta excluída entre a autenticação e a trava: nada é gravado (sem cartas órfãs).
+        raise HTTPException(401, 'Sessão encerrada ou expirada.')
     # 1. Mesma chave: devolve a resposta original (mesmo após virar o dia ou reiniciar).
     previous = db.scalar(select(DrawRequest).where(
         DrawRequest.user_id == user_id, DrawRequest.idempotency_key == key))

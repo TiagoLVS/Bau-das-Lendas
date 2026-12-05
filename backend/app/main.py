@@ -11,12 +11,15 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.rate_limit import LimitesDeAutenticacao
 from app.db.session import get_db
-from app.routers import auth, game
+from app.routers import auth, conta, game
 from app.services.collection import LimiteDiario
 from app.services.raridade import carregar_raridades
 
 # Cabeçalhos das respostas da API (JSON). As páginas HTML recebem os seus no servidor do site
 # (vite.config.ts no uso local; servidor web/proxy na hospedagem). Ver docs/SEGURANCA.md.
+# Revisão Alembic que este código exige (/api/health confere; ver database/README.md).
+REVISAO_DO_BANCO = '0002'
+
 CABECALHOS_API = {
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
@@ -128,10 +131,17 @@ def create_app():
 
     @app.get('/api/health')
     def health(db: Session = Depends(get_db)):
-        db.execute(text('SELECT 1'))
+        # A revisão do banco precisa ser a que este código espera (ex.: tabela de recuperação de senha).
+        versoes = sorted(db.scalars(text('SELECT version_num FROM alembic_version')))
+        if versoes != [REVISAO_DO_BANCO]:
+            logging.getLogger(__name__).error('Banco na revisão %s; esperada %s.', versoes, REVISAO_DO_BANCO)
+            return JSONResponse({'detail': f'Banco desatualizado: aplique a atualização {REVISAO_DO_BANCO} '
+                                           '(database/04_contas_privacidade.sql no pgAdmin ou alembic upgrade head).'},
+                                status_code=503)
         return {'status': 'ok'}
 
     app.include_router(auth.router)
+    app.include_router(conta.router)
     app.include_router(game.router)
     app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins, allow_credentials=True,
                        allow_methods=['GET', 'POST'],

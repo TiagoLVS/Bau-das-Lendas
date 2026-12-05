@@ -1,4 +1,4 @@
-﻿@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=DM+Sans:wght@400;500;600&display=swap');
+﻿/* Fontes: hospedadas localmente em public/fontes/ (carregadas por index.html). */
 
 :root {
   --negro: #08090a;
@@ -703,6 +703,16 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--osso); outline-
 .conta-texto form p { margin-block: 26px; }
 .conta-texto input:focus-visible { outline: 1px solid #b49a76; outline-offset: 3px; }
 .conta-texto button:disabled { opacity: .5; cursor: wait; }
+/* Minha conta: seções recolhíveis (teclado: Tab + Enter/Espaço no título). */
+.conta-secao { margin-top: 22px; border-top: 1px solid #cec8ba26; }
+.conta-secao summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font: 400 11px/1.4 var(--interface); letter-spacing: .16em; text-transform: uppercase; color: var(--osso); }
+.conta-secao summary:focus-visible { outline: 2px solid var(--osso); outline-offset: 4px; }
+.conta-secao[open] summary { color: #bc8e89; }
+.conta-nota { font: 400 14px/1.6 var(--interface); color: var(--texto-suave); overflow-wrap: anywhere; }
+.conta-nota a { color: var(--osso); }
+.conta-texto .conta-check { display: flex; gap: 12px; align-items: flex-start; font: 400 14px/1.5 var(--interface); color: var(--texto-suave); }
+.conta-texto .conta-check input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: #a65a5f; }
+.botao-perigo { border-bottom-color: #a65a5f; color: #e2b9b4; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

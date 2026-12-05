@@ -2,7 +2,8 @@
 -- Baú das Lendas · 03_validacao.sql
 --
 -- ONDE EXECUTAR: Query Tool CONECTADO AO BANCO bau_das_lendas, depois de
--- 01_estrutura.sql e 02_catalogo.sql. Somente leitura: não altera nada.
+-- 01_estrutura.sql, 02_catalogo.sql e 04_contas_privacidade.sql (nesta ordem).
+-- Somente leitura: não altera nada.
 --
 -- Resultado: uma única tabela (o pgAdmin mostra só o último resultado de um
 -- script) com uma linha por verificação. "situacao" deve ser OK em todas as
@@ -14,23 +15,26 @@ WITH
 tabelas AS (
     SELECT count(*) AS n FROM pg_class
      WHERE relnamespace = current_schema()::regnamespace AND relkind = 'r'
-       AND relname IN ('users', 'legends', 'user_cards', 'draw_requests', 'auth_sessions', 'alembic_version')
+       AND relname IN ('users', 'legends', 'user_cards', 'draw_requests', 'auth_sessions', 'password_resets',
+                       'alembic_version')
 ),
 fks AS (
     SELECT count(*) AS n FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid
      WHERE c.relnamespace = current_schema()::regnamespace AND k.contype = 'f'
        AND k.conname IN ('user_cards_user_id_fkey', 'user_cards_legend_id_fkey', 'draw_requests_user_id_fkey',
-                         'draw_requests_legend_id_fkey', 'auth_sessions_user_id_fkey')
+                         'draw_requests_legend_id_fkey', 'auth_sessions_user_id_fkey', 'password_resets_user_id_fkey')
 ),
 unicas AS (
     SELECT count(*) AS n FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid
      WHERE c.relnamespace = current_schema()::regnamespace AND k.contype = 'u'
-       AND k.conname IN ('users_email_key', 'legends_numero_key', 'uq_user_legend', 'uq_user_draw_key')
+       AND k.conname IN ('users_email_key', 'legends_numero_key', 'uq_user_legend', 'uq_user_draw_key',
+                         'password_resets_token_hash_key')
 ),
 indices AS (
     SELECT count(*) AS n FROM pg_indexes
      WHERE schemaname = current_schema()
-       AND indexname IN ('ix_user_cards_user_id', 'ix_draw_requests_user_id', 'ix_auth_sessions_user_id')
+       AND indexname IN ('ix_user_cards_user_id', 'ix_draw_requests_user_id', 'ix_auth_sessions_user_id',
+                         'ix_password_resets_user_id')
 ),
 lendas AS (
     SELECT count(*) AS total, count(DISTINCT id) AS ids, count(DISTINCT numero) AS numeros,
@@ -41,18 +45,18 @@ lendas AS (
       FROM legends
 )
 SELECT ordem, verificacao, situacao, detalhe FROM (
-    SELECT 1 AS ordem, 'Tabelas do backend (6 com alembic_version)' AS verificacao,
-           CASE WHEN n = 6 THEN 'OK' ELSE 'FALHA' END AS situacao, n || ' de 6' AS detalhe FROM tabelas
+    SELECT 1 AS ordem, 'Tabelas do backend (7 com alembic_version)' AS verificacao,
+           CASE WHEN n = 7 THEN 'OK' ELSE 'FALHA' END AS situacao, n || ' de 7' AS detalhe FROM tabelas
     UNION ALL
-    SELECT 2, 'Revisão Alembic registrada',
-           CASE WHEN (SELECT array_agg(version_num) FROM alembic_version) = ARRAY['0001']::varchar[] THEN 'OK' ELSE 'FALHA' END,
+    SELECT 2, 'Revisão Alembic registrada (0002)',
+           CASE WHEN (SELECT array_agg(version_num) FROM alembic_version) = ARRAY['0002']::varchar[] THEN 'OK' ELSE 'FALHA' END,
            coalesce((SELECT string_agg(version_num, ', ') FROM alembic_version), 'nenhuma')
     UNION ALL
-    SELECT 3, 'Chaves estrangeiras (5)', CASE WHEN n = 5 THEN 'OK' ELSE 'FALHA' END, n || ' de 5' FROM fks
+    SELECT 3, 'Chaves estrangeiras (6)', CASE WHEN n = 6 THEN 'OK' ELSE 'FALHA' END, n || ' de 6' FROM fks
     UNION ALL
-    SELECT 4, 'Unicidades (e-mail, número, usuário/carta, usuário/chave)', CASE WHEN n = 4 THEN 'OK' ELSE 'FALHA' END, n || ' de 4' FROM unicas
+    SELECT 4, 'Unicidades (e-mail, número, usuário/carta, usuário/chave, resumo do token)', CASE WHEN n = 5 THEN 'OK' ELSE 'FALHA' END, n || ' de 5' FROM unicas
     UNION ALL
-    SELECT 5, 'Índices por usuário (3)', CASE WHEN n = 3 THEN 'OK' ELSE 'FALHA' END, n || ' de 3' FROM indices
+    SELECT 5, 'Índices por usuário (4)', CASE WHEN n = 4 THEN 'OK' ELSE 'FALHA' END, n || ' de 4' FROM indices
     UNION ALL
     SELECT 6, 'Catálogo com 60 lendas', CASE WHEN total = 60 THEN 'OK' ELSE 'FALHA' END, total || ' lendas' FROM lendas
     UNION ALL
@@ -80,6 +84,10 @@ SELECT ordem, verificacao, situacao, detalhe FROM (
     SELECT 14, 'Sorteios ligados a contas existentes', CASE WHEN n = 0 THEN 'OK' ELSE 'FALHA' END, n || ' órfãos'
       FROM (SELECT count(*) AS n FROM draw_requests d WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = d.user_id)) x
     UNION ALL
+    SELECT 15, 'Sessões e recuperações ligadas a contas existentes', CASE WHEN n = 0 THEN 'OK' ELSE 'FALHA' END, n || ' órfãs'
+      FROM (SELECT (SELECT count(*) FROM auth_sessions s WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = s.user_id))
+                 + (SELECT count(*) FROM password_resets p WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.id = p.user_id)) AS n) x
+    UNION ALL
     SELECT 20, 'Lendas com arte vinculada', 'INFO', com_arte || ' de ' || total FROM lendas
     UNION ALL
     SELECT 21, 'Contas cadastradas', 'INFO', (SELECT count(*) FROM users)::text
@@ -90,5 +98,9 @@ SELECT ordem, verificacao, situacao, detalhe FROM (
     UNION ALL
     SELECT 24, 'Sessões ativas / expiradas', 'INFO',
            (SELECT count(*) FILTER (WHERE expires_at > now()) || ' / ' || count(*) FILTER (WHERE expires_at <= now()) FROM auth_sessions)
+    UNION ALL
+    SELECT 25, 'Recuperações de senha pendentes / usadas ou expiradas', 'INFO',
+           (SELECT count(*) FILTER (WHERE used_at IS NULL AND expires_at > now()) || ' / '
+                   || count(*) FILTER (WHERE used_at IS NOT NULL OR expires_at <= now()) FROM password_resets)
 ) resultado
 ORDER BY ordem;

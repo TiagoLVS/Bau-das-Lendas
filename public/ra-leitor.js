@@ -254,6 +254,9 @@ export async function criarLeitor({ user, video, container, ui }) {
     else if (semCota) status(detected ? `QR da sua conta reconhecido. ${proximaAbertura()}` : proximaAbertura());
     else if(freshScanRequired) status(hasSeenTargetAway?'Aponte novamente para o QR da sua conta para iniciar outra abertura.':'Afaste a câmera do QR e volte a apontar para ele.');
     else if(detected) status('QR da sua conta reconhecido. Toque em ABRIR BAÚ para descobrir uma carta!');
+    // Não apaga o "QR de teste lido ✓" enquanto o QR de teste continua sendo lido (evita piscar
+    // quando uma resposta da API chega no meio, ex.: a consulta da cota do dia).
+    else if(teste.leituras.length && performance.now() - teste.leituras[teste.leituras.length-1] < 1500) return;
     else status('Aponte para o QR do baú da sua conta (impresso ou em outra tela).');
   }
   anchor.onTargetFound=()=>{

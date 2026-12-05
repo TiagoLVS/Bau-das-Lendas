@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from functools import lru_cache
 
 from sqlalchemy import create_engine
@@ -16,3 +17,16 @@ def get_engine():
 def get_db():
     with Session(get_engine(), expire_on_commit=False) as session:
         yield session
+
+
+@contextmanager
+def sessao_avulsa(app):
+    """Sessão de banco fora de uma requisição (tarefas após a resposta), pela mesma fábrica
+    que as rotas usam (inclusive a substituída nos testes)."""
+    fabrica = app.dependency_overrides.get(get_db, get_db)
+    gerador = fabrica()
+    db = next(gerador)
+    try:
+        yield db
+    finally:
+        gerador.close()

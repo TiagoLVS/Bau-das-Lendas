@@ -14,6 +14,11 @@ os.environ['DATABASE_URL'] = 'sqlite://'
 os.environ['JWT_SECRET'] = 'test-only-' + 'x' * 48
 os.environ['COOKIE_SECURE'] = 'false'
 os.environ['APP_ENV'] = 'test'   # testes declaram o próprio ambiente (o padrão da API é produção)
+# Caixa de saída de e-mails dos testes: diretório temporário, nunca backend/var do repositório.
+import atexit, shutil, tempfile
+_CAIXA = tempfile.mkdtemp(prefix='bau-caixa-teste-')
+atexit.register(shutil.rmtree, _CAIXA, True)
+os.environ['EMAIL_OUTBOX_DIR'] = _CAIXA
 
 from app.db.session import get_db
 from app.main import create_app

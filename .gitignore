@@ -24,6 +24,8 @@ pytest-cache-files-*/
 *.pyc
 *.db
 backend/.pg-test/
+# Caixa de saída local de e-mails (desenvolvimento): contém links de recuperação de senha.
+backend/var/
 backend/.pg-local/
 backend/.pg-password
 backend/.demo-account.local.json

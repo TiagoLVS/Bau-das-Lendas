@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
-import { api, ApiError } from '../public/api.js'
+import { api, ApiError, segundosDeEspera } from '../public/api.js'
 import { legendImages } from '../public/legend-images.js'
 
 test('cliente usa cookie, proteção CSRF e preserva a chave no erro de rede', async () => {
@@ -34,6 +34,25 @@ test('cliente trata API indisponível e sessão expirada sem inventar resultado'
     globalThis.fetch = async () => new Response(JSON.stringify({ detail: 'Entre na conta.' }), { status: 401 })
     await assert.rejects(api('/album'), error => error.status === 401 && error.message === 'Entre na conta.')
   } finally { globalThis.fetch = original }
+})
+
+test('429 do proxy (HTML, sem JSON) tem mensagem própria e Retry-After em segundos ou data', async () => {
+  const original = globalThis.fetch
+  try {
+    globalThis.fetch = async () => new Response('<html><body>429 Too Many Requests</body></html>',
+      { status: 429, headers: { 'Content-Type': 'text/html', 'Retry-After': '60' } })
+    await assert.rejects(api('/auth/login', { method: 'POST' }), error =>
+      error.status === 429 && error.retryAfter === 60 && /Muitas tentativas/.test(error.message) && !/html/i.test(error.message))
+    globalThis.fetch = async () => new Response(JSON.stringify({ detail: 'Muitas tentativas seguidas. Por segurança, tente novamente em 15 minutos.' }),
+      { status: 429, headers: { 'Retry-After': '900' } })
+    await assert.rejects(api('/auth/login', { method: 'POST' }), error => error.retryAfter === 900 && /15 minutos/.test(error.message))
+  } finally { globalThis.fetch = original }
+  const agora = Date.parse('2026-12-04T12:00:00Z')
+  assert.equal(segundosDeEspera('Fri, 04 Dec 2026 12:02:00 GMT', agora), 120)
+  assert.equal(segundosDeEspera('Fri, 04 Dec 2026 11:00:00 GMT', agora), null)
+  assert.equal(segundosDeEspera('abc', agora), null)
+  assert.equal(segundosDeEspera('0', agora), null)
+  assert.equal(segundosDeEspera(null, agora), null)
 })
 
 // O fluxo do baú vive em public/ra-leitor.js (criado por ra.js só com sessão confirmada).
