@@ -579,3 +579,170 @@ def test_exclusao_concorrente_com_sorteio_e_login_nao_deixa_orfaos(app, client, 
                                       '(SELECT 1 FROM users u WHERE u.id = t.user_id)')).scalar()
             assert orfas == 0, tabela
     assert contar(engine, UserCard, conta['id']) == 0
+
+
+# ---------------------------------------------------------------- ordem das travas (PostgreSQL)
+#
+# Regressão da revisão de 04/12 (commit de7c839): concluir a recuperação travava o pedido e depois
+# a conta, enquanto a troca de senha travava a conta e depois os pedidos → impasse (40P01) e 503.
+# Agora todas as operações travam a CONTA primeiro. Coordenação determinística: um gancho de
+# evento do SQLAlchemy (só observa; não troca funções nem consultas do projeto) segura a primeira
+# operação logo depois de ela travar a conta; o teste confirma que a segunda está esperando a
+# trava no PostgreSQL e então libera a primeira. Cada cenário roda nas duas ordens.
+
+class PausaAposTravarConta:
+    """Pausa a PRIMEIRA consulta `SELECT … FROM users … FOR UPDATE` executada depois de armada."""
+
+    def __init__(self, engine):
+        from sqlalchemy import event
+        self.engine, self.event = engine, event
+        self.armada, self.chegou, self.liberar = False, threading.Event(), threading.Event()
+        event.listen(engine, 'after_cursor_execute', self._depois)
+
+    def _depois(self, conn, cursor, statement, params, context, executemany):
+        if self.armada and 'FOR UPDATE' in statement and 'FROM users' in statement:
+            self.armada = False
+            self.chegou.set()
+            self.liberar.wait(30)
+
+    def armar(self):
+        self.chegou.clear(); self.liberar.clear(); self.armada = True
+
+    def remover(self):
+        self.liberar.set()
+        self.event.remove(self.engine, 'after_cursor_execute', self._depois)
+
+
+@pytest.fixture
+def pausa(engine):
+    so_postgres(engine)
+    p = PausaAposTravarConta(engine)
+    yield p
+    p.remover()
+
+
+def _corrida(pausa, engine, primeira, segunda):
+    """`primeira` trava a conta e fica parada; `segunda` começa e precisa ESPERAR a trava;
+    então a primeira segue. Devolve (resposta da primeira, resposta da segunda)."""
+    r = {}
+    pausa.armar()
+    t1 = threading.Thread(target=lambda: r.update(a=primeira()))
+    t1.start()
+    assert pausa.chegou.wait(20), 'a primeira operação não travou a conta'
+    t2 = threading.Thread(target=lambda: r.update(b=segunda()))
+    t2.start()
+    _esperar_bloqueio(engine)            # a segunda está parada na trava (não passou à frente)
+    pausa.liberar.set()
+    t1.join(30); t2.join(30)
+    assert not t1.is_alive() and not t2.is_alive(), 'impasse: alguma operação não terminou'
+    return r['a'], r['b']
+
+
+def _conta_com_link(app, client, caixa, email_):
+    conta = register(client, email_)
+    client.post('/api/auth/password/forgot', json={'email': email_})
+    return conta, token_do(mensagens(caixa)[-1])
+
+
+def _senha_vale(app, email_, senha):
+    return entrar(novo_cliente(app), email_, senha).status_code == 200
+
+
+def test_troca_de_senha_trava_antes_e_recuperacao_espera_sem_impasse(app, client, caixa, engine, pausa):
+    """Interleaving reproduzido na revisão: a troca segura a conta; a recuperação chega depois."""
+    _, token = _conta_com_link(app, client, caixa, 'ordem1@example.com')
+    troca_r, recuperacao_r = _corrida(pausa, engine, lambda: troca(client),
+                                      lambda: redefinir(novo_cliente(app), token, nova='senha-do-link-111'))
+    assert (troca_r.status_code, recuperacao_r.status_code) == (204, 400), (troca_r.text, recuperacao_r.text)
+    # A troca invalidou o link pendente; vale a senha da troca, e o link não serve mais.
+    assert _senha_vale(app, 'ordem1@example.com', NOVA)
+    assert redefinir(novo_cliente(app), token, nova='senha-do-link-222').status_code == 400
+
+
+def test_recuperacao_trava_antes_e_troca_de_senha_espera_sem_impasse(app, client, caixa, engine, pausa):
+    _, token = _conta_com_link(app, client, caixa, 'ordem2@example.com')
+    recuperacao_r, troca_r = _corrida(pausa, engine, lambda: redefinir(novo_cliente(app), token, nova='senha-do-link-111'),
+                                      lambda: troca(client))
+    # A recuperação venceu e revogou as sessões: a troca (com a sessão antiga) recebe 401, não 503.
+    assert (recuperacao_r.status_code, troca_r.status_code) == (204, 401), (recuperacao_r.text, troca_r.text)
+    assert _senha_vale(app, 'ordem2@example.com', 'senha-do-link-111')
+    assert not _senha_vale(app, 'ordem2@example.com', NOVA)
+
+
+def test_emissao_de_outro_link_trava_antes_e_recuperacao_espera(app, client, caixa, engine, pausa):
+    _, antigo = _conta_com_link(app, client, caixa, 'emite1@example.com')
+    pedido_r, recuperacao_r = _corrida(pausa, engine,
+                                       lambda: novo_cliente(app).post('/api/auth/password/forgot', json={'email': 'emite1@example.com'}),
+                                       lambda: redefinir(novo_cliente(app), antigo, nova='senha-do-link-111'))
+    assert (pedido_r.status_code, recuperacao_r.status_code) == (202, 400)   # o link novo substituiu o antigo
+    novo = token_do(mensagens(caixa)[-1])
+    assert novo != antigo and redefinir(novo_cliente(app), novo, nova='senha-do-link-222').status_code == 204
+    assert _senha_vale(app, 'emite1@example.com', 'senha-do-link-222')
+
+
+def test_recuperacao_trava_antes_e_emissao_de_outro_link_espera(app, client, caixa, engine, pausa):
+    _, antigo = _conta_com_link(app, client, caixa, 'emite2@example.com')
+    recuperacao_r, pedido_r = _corrida(pausa, engine, lambda: redefinir(novo_cliente(app), antigo, nova='senha-do-link-111'),
+                                       lambda: novo_cliente(app).post('/api/auth/password/forgot', json={'email': 'emite2@example.com'}))
+    assert (recuperacao_r.status_code, pedido_r.status_code) == (204, 202)
+    # O link emitido depois da recuperação é válido (criado já com a senha nova em vigor).
+    novo = [token_do(m) for m in mensagens(caixa) if '#token=' in corpo(m)][-1]
+    assert novo != antigo and redefinir(novo_cliente(app), novo, nova='senha-do-link-222').status_code == 204
+
+
+def test_exclusao_trava_antes_e_recuperacao_espera_sem_orfaos(app, client, caixa, engine, pausa):
+    conta, token = _conta_com_link(app, client, caixa, 'excl1@example.com')
+    exclusao_r, recuperacao_r = _corrida(pausa, engine,
+                                         lambda: client.post('/api/account/delete', json={'password': SENHA, 'confirm_loss': True}),
+                                         lambda: redefinir(novo_cliente(app), token, nova='senha-do-link-111'))
+    assert (exclusao_r.status_code, recuperacao_r.status_code) == (204, 400)
+    for modelo in (AuthSession, PasswordReset, UserCard, DrawRequest):
+        assert contar(engine, modelo, conta['id']) == 0, modelo
+    assert not _senha_vale(app, 'excl1@example.com', 'senha-do-link-111')
+
+
+def test_recuperacao_trava_antes_e_exclusao_espera(app, client, caixa, engine, pausa):
+    conta, token = _conta_com_link(app, client, caixa, 'excl2@example.com')
+    recuperacao_r, exclusao_r = _corrida(pausa, engine, lambda: redefinir(novo_cliente(app), token, nova='senha-do-link-111'),
+                                         lambda: client.post('/api/account/delete', json={'password': SENHA, 'confirm_loss': True}))
+    # A senha mudou enquanto a exclusão esperava: a confirmação feita com a senha antiga não vale.
+    assert (recuperacao_r.status_code, exclusao_r.status_code) == (204, 401)
+    assert _senha_vale(app, 'excl2@example.com', 'senha-do-link-111')
+
+
+def test_duas_conclusoes_coordenadas_do_mesmo_link_so_uma_vence(app, client, caixa, engine, pausa):
+    _, token = _conta_com_link(app, client, caixa, 'duplo2@example.com')
+    a, b = _corrida(pausa, engine, lambda: redefinir(novo_cliente(app), token, nova='primeira-senha-11'),
+                    lambda: redefinir(novo_cliente(app), token, nova='segunda-senha-22'))
+    assert (a.status_code, b.status_code) == (204, 400)
+    assert _senha_vale(app, 'duplo2@example.com', 'primeira-senha-11')
+
+
+def test_limpeza_nao_espera_travas_e_pula_linhas_em_uso(client, engine):
+    so_postgres(engine)
+    from app.limpeza import limpar
+    conta = register(client, 'limpa-trava@example.com')
+    agora = datetime.now(timezone.utc)
+    with Session(engine) as db, db.begin():
+        for i in (1, 2):
+            db.add(AuthSession(id=f'vencida-{i}', user_id=conta['id'], expires_at=agora - timedelta(minutes=5)))
+    segurando = Session(engine)           # outra transação usando a sessão vencida 1 (ex.: uma troca de senha)
+    segurando.begin()
+    segurando.execute(text("SELECT 1 FROM auth_sessions WHERE id = 'vencida-1' FOR UPDATE"))
+    resultado = {}
+    t = threading.Thread(target=lambda: resultado.update(r=_limpar(engine, limpar)), daemon=True)
+    try:
+        t.start(); t.join(10)
+        assert not t.is_alive(), 'a limpeza esperou uma trava'
+    finally:
+        segurando.rollback(); segurando.close()   # libera mesmo se falhar (não trava o teardown)
+        t.join(10)
+    assert resultado['r'] == {'sessoes_expiradas': 1, 'recuperacoes_encerradas': 0}
+    with Session(engine) as db:
+        assert set(db.scalars(select(AuthSession.id).where(AuthSession.id.like('vencida-%')))) == {'vencida-1'}
+    assert client.get('/api/auth/me').status_code == 200
+
+
+def _limpar(engine, limpar):
+    with Session(engine) as db, db.begin():
+        return limpar(db)

@@ -128,6 +128,38 @@ atual. **Divergência registrada:** o OWASP (Authentication Cheat Sheet, citando
 considera fraco um mínimo abaixo de 15 sem MFA; o projeto manteve 10 por decisão anterior. Não
 há verificação contra senhas vazadas (exigiria serviço externo ou lista grande).
 
+### Ordem das travas (correção de 04/12/2026, após a revisão do commit `de7c839`)
+
+**Falha encontrada pela revisão:** `concluir_recuperacao` primeiro consumia o pedido
+(`UPDATE password_resets`, travando essa linha) e **depois** travava a conta; a troca de senha
+travava a conta e **depois** atualizava os pedidos. Uma esperava a outra em ordem invertida, e o
+PostgreSQL abortava uma delas com impasse (`40P01 deadlock_detected`), que a API mostrava como
+503 "Banco indisponível". Não havia invasão de conta nem desvio da cota: era falha temporária
+do fluxo. Reproduzida aqui com o código revisado (3 `deadlock detected` no log do PostgreSQL:
+troca de senha, emissão de outro link e exclusão, cada uma travando a conta antes da recuperação).
+
+**Regra agora: CONTA PRIMEIRO, sempre.** Nenhuma operação modifica `auth_sessions` ou
+`password_resets` de uma conta para depois esperar a trava dessa conta.
+
+| Operação | Ordem |
+| --- | --- |
+| Concluir recuperação | lê (sem trava) de que conta é o pedido → **trava a conta** → consome o pedido com `UPDATE … WHERE used_at IS NULL AND expires_at > agora AND user_id = conta` (reconfere validade, dono e uso **depois** da espera) → senha, sessões, outros pedidos |
+| Trocar senha / emitir link / excluir / login / sorteio | **trava a conta** → demais tabelas |
+| Sair de todos os aparelhos | agora também **trava a conta** antes de apagar as sessões (antes apagava direto e podia cruzar com uma troca de senha apagando as mesmas linhas) |
+| Sair (só este aparelho); descartar link não enviado | uma única linha, nenhuma outra trava: não formam ciclo |
+| Limpeza (`app.limpeza`) | nunca espera: `FOR UPDATE SKIP LOCKED` pula linhas em uso (ficam para a próxima execução) |
+
+Uso único, revogação das sessões, invalidação dos outros links e a coleção continuam iguais.
+Nenhuma exceção foi escondida: um erro de banco continua virando 503.
+
+**Testes de regressão (PostgreSQL, coordenação determinística):** um gancho de evento do
+SQLAlchemy só **observa** as consultas e segura a primeira operação logo depois de ela travar a
+conta. O teste confere no `pg_stat_activity` que a segunda está esperando a trava e então libera
+a primeira. Cada par roda nas duas ordens: recuperação × troca de senha, × emissão de outro link,
+× exclusão da conta, duas conclusões do mesmo link, e a limpeza com uma linha em uso. Com o
+código anterior, 4 desses testes falham: três com 503 por impasse e a limpeza presa na trava.
+Com a correção, os 8 passam (`backend/tests/test_contas.py`, seção "ordem das travas").
+
 ## Limites (memória do processo, como os do login)
 
 | Variável | Padrão | O que conta |

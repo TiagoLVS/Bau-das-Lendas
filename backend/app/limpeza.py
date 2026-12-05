@@ -11,6 +11,9 @@ Política (docs/CONTAS-E-PRIVACIDADE.md, "Limpeza"):
   (padrão 24 h; servem só para conferência recente). Pedidos ainda válidos ficam.
 - NUNCA toca contas, cartas (user_cards) nem sorteios (draw_requests): a cota diária e a
   idempotência dependem deles.
+- Nunca espera travas: linhas em uso por outra transação (troca de senha, exclusão…) são
+  puladas (FOR UPDATE SKIP LOCKED) e ficam para a próxima execução. Sem espera, a limpeza não
+  forma ciclo de travas com as operações da conta.
 Não existe rota HTTP para isto: rode no servidor (ex.: agendado uma vez por dia).
 Só imprime contagens (nenhum e-mail, id ou token).
 """
@@ -31,8 +34,12 @@ def limpar(db, agora=None, reter_horas=24, simular=False):
     if simular:
         return {'sessoes_expiradas': db.scalar(select(func.count()).select_from(AuthSession).where(sessoes)),
                 'recuperacoes_encerradas': db.scalar(select(func.count()).select_from(PasswordReset).where(pedidos))}
-    return {'sessoes_expiradas': db.execute(delete(AuthSession).where(sessoes)).rowcount,
-            'recuperacoes_encerradas': db.execute(delete(PasswordReset).where(pedidos)).rowcount}
+    livres = lambda modelo, condicao: (select(modelo.id).where(condicao)
+                                       .with_for_update(skip_locked=True).scalar_subquery())
+    return {'sessoes_expiradas': db.execute(delete(AuthSession).where(
+                AuthSession.id.in_(livres(AuthSession, sessoes)))).rowcount,
+            'recuperacoes_encerradas': db.execute(delete(PasswordReset).where(
+                PasswordReset.id.in_(livres(PasswordReset, pedidos)))).rowcount}
 
 
 def main(argv=None):

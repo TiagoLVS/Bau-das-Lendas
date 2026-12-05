@@ -103,6 +103,10 @@ def logout(response: Response, session: AuthSession = Depends(current_session), 
 def logout_all(response: Response, user: User = Depends(current_user), db: Session = Depends(get_db)):
     """Sair de todos os aparelhos: apaga todas as sessões da conta (inclusive a atual).
     Só reduz acesso, por isso não pede a senha (quem perdeu o aparelho precisa agir rápido)."""
+    # Conta primeiro (ordem única de travas): não cruza com uma troca de senha apagando as mesmas sessões.
+    if contas.travar_conta(db, user.id) is None:
+        db.rollback()
+        raise HTTPException(401, 'Sessão encerrada ou expirada.')
     contas.revogar_sessoes(db, user.id)
     db.commit()
     _cookie(response)

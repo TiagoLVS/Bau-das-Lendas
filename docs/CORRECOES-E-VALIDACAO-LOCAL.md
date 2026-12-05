@@ -6,6 +6,35 @@ mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitH
 ou implantado. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
 
+## Etapa 8.1 — ordem das travas na recuperação de senha (04/12/2026, noite)
+
+Branch `new-implements`, sobre o commit `de7c839`, sem commit. Atende ao item 1 da
+revisão de publicação.
+
+**Problema (reproduzido):** `concluir_recuperacao` travava o pedido de recuperação e depois a
+conta; troca de senha, emissão de outro link e exclusão travam a conta e depois os pedidos →
+impasse do PostgreSQL (`40P01`), resposta 503. **Correção:** ordem única "conta primeiro":
+a recuperação lê o pedido sem trava, trava a conta e só então consome o token reconferindo
+validade, dono e uso; "sair de todos os aparelhos" também passa a travar a conta; a limpeza usa
+`FOR UPDATE SKIP LOCKED` e nunca espera. Detalhes:
+[CONTAS-E-PRIVACIDADE.md](CONTAS-E-PRIVACIDADE.md#ordem-das-travas-correção-de-04122026-após-a-revisão-do-commit-de7c839).
+
+**Arquivos:** `backend/app/services/contas.py`, `backend/app/routers/auth.py` (`logout-all`),
+`backend/app/limpeza.py`, `backend/tests/test_contas.py` (8 testes novos), CONTAS-E-PRIVACIDADE,
+SEGURANCA, este arquivo. Sem mudança de banco (continua na revisão 0002) nem de interface.
+
+| Comando (PostgreSQL 18 descartável em 127.0.0.1:55433) | Resultado |
+| --- | --- |
+| 8 testes novos com o código do `de7c839` (mutação) | 4 falham: 3 × 503 por impasse (`deadlock detected` ×3 no log do PostgreSQL) e a limpeza presa na trava |
+| 8 testes novos com a correção | 8 passaram |
+| `pytest -q` (PostgreSQL), 2 rodadas | 144 passaram, 13 ignorados (variantes SQLite dos testes só-PostgreSQL); nenhum impasse novo no log |
+| `pytest -q` (SQLite) | 71 passaram, 86 ignorados |
+| `node tests/contas-browser.mjs` (build + API de teste, banco criado por 00→01→02→04→03), 2 rodadas | 5/5 cada |
+| `npm run test:proxy`; `npm test`; `npm run build` | 9 verificações; 36/36; ok |
+
+**Não executado:** as outras suítes de navegador (o front não mudou); o fluxo no seu banco.
+**Ação sua:** nenhuma no banco. Basta reiniciar a API.
+
 ## Etapa 8 — contas e privacidade (04/12/2026, noite)
 
 Branch local `new-implements` (base: commit `9a100d5` + etapa 7 ainda sem commit), sem commit.

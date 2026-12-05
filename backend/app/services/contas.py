@@ -3,6 +3,10 @@
 Regras (docs/CONTAS-E-PRIVACIDADE.md):
 - Toda operação que muda a credencial trava a linha da conta (SELECT ... FOR UPDATE), como o
   sorteio e o login: troca de senha, login e exclusão ficam serializados por conta.
+- ORDEM ÚNICA DE TRAVAS: primeiro a conta (users), só depois sessões e pedidos de recuperação.
+  Nenhuma operação pode modificar auth_sessions/password_resets de uma conta e depois esperar a
+  trava dessa conta — a ordem invertida causava impasse (deadlock 40P01) entre "concluir a
+  recuperação" e "trocar a senha". Leituras simples (sem FOR UPDATE) não travam e podem vir antes.
 - Revogar = apagar as linhas de auth_sessions: o cookie antigo deixa de valer na hora, porque
   toda requisição autenticada confere a sessão no banco.
 - Nada aqui toca cartas ou sorteios, exceto a exclusão da própria conta.
@@ -77,7 +81,8 @@ def emitir_recuperacao(db, email):
 
 
 def descartar_recuperacao(db, token):
-    """Invalida o pedido cujo e-mail não pôde ser enviado (o link nunca chegou a ninguém)."""
+    """Invalida o pedido cujo e-mail não pôde ser enviado (o link nunca chegou a ninguém).
+    Transação própria com UMA única linha e nenhuma outra trava: não espera nada, não forma ciclo."""
     db.execute(update(PasswordReset).where(PasswordReset.token_hash == resumo_do_token(token),
                                            PasswordReset.used_at.is_(None)).values(used_at=agora()))
 
@@ -85,17 +90,26 @@ def descartar_recuperacao(db, token):
 def concluir_recuperacao(db, token, novo_hash):
     """Consome o token (uma única vez, atomicamente) e troca a senha. Devolve a conta.
 
-    O UPDATE ... WHERE used_at IS NULL AND expires_at > agora RETURNING é o consumo: em duas
-    conclusões simultâneas, a segunda espera a primeira e, ao reavaliar, não encontra a linha."""
-    instante = agora()
-    linha = db.execute(update(PasswordReset)
-                       .where(PasswordReset.token_hash == resumo_do_token(token),
-                              PasswordReset.used_at.is_(None), PasswordReset.expires_at > instante)
-                       .values(used_at=instante).returning(PasswordReset.user_id)).first()
-    if not linha:
+    Ordem das travas igual à da troca de senha, da exclusão e da emissão de link: CONTA PRIMEIRO.
+    1. Leitura simples (sem trava) só para descobrir de que conta é o pedido.
+    2. Trava a conta (espera qualquer troca/exclusão/emissão em andamento terminar).
+    3. Já com a conta travada, consome o pedido com UPDATE ... WHERE used_at IS NULL AND
+       expires_at > agora AND user_id = conta RETURNING — reconferindo validade, dono e uso
+       DEPOIS da espera (o que foi lido no passo 1 pode ter mudado). Em duas conclusões
+       simultâneas, a segunda só chega aqui depois da primeira confirmar e não acha a linha."""
+    resumo = resumo_do_token(token)
+    user_id = db.scalar(select(PasswordReset.user_id).where(PasswordReset.token_hash == resumo))
+    if user_id is None:
         raise RecuperacaoInvalida()
-    user = travar_conta(db, linha.user_id)
+    user = travar_conta(db, user_id)
     if not user:
+        raise RecuperacaoInvalida()
+    instante = agora()
+    consumido = db.execute(update(PasswordReset)
+                           .where(PasswordReset.token_hash == resumo, PasswordReset.user_id == user.id,
+                                  PasswordReset.used_at.is_(None), PasswordReset.expires_at > instante)
+                           .values(used_at=instante).returning(PasswordReset.id)).first()
+    if not consumido:
         raise RecuperacaoInvalida()
     definir_senha(db, user, novo_hash)
     return user

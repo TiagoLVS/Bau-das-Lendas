@@ -25,6 +25,11 @@ Detalhes, rotas, configuração de e-mail, retenção e roteiro: **[CONTAS-E-PRI
   ambas com senha atual; concorrência com sorteio/login testada em PostgreSQL (sem órfãos).
 - **Corrida login × troca de senha:** o login trava a conta e reconfere o hash antes de criar a
   sessão.
+- **Ordem única de travas (correção após a revisão do commit `de7c839`):** concluir a
+  recuperação travava o pedido antes da conta e entrava em impasse (40P01 → 503) com a troca de
+  senha. Agora toda operação trava a **conta primeiro**, e "sair de todos" também. A limpeza usa
+  `SKIP LOCKED` e não espera travas. Coberto por testes PostgreSQL coordenados, nas duas ordens
+  ([CONTAS-E-PRIVACIDADE.md](CONTAS-E-PRIVACIDADE.md#ordem-das-travas-correção-de-04122026-após-a-revisão-do-commit-de7c839)).
 - **Fontes locais** ([FONTES-LOCAIS.md](FONTES-LOCAIS.md)): Google Fonts removido; CSP
   `font-src 'self'` e `style-src 'self' 'unsafe-inline'`.
 - **Aviso de privacidade** (`/privacidade.html`) com dados administrativos **pendentes**.
