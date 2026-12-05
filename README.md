@@ -9,12 +9,28 @@ com uma conta, aponta para o **QR do baú da própria conta**, toca em **Abrir b
 **Álbum** (o livro da coleção). São **60 lendas**, **uma carta nova por dia** (meia-noite de Brasília; raridades comum/rara/lendária, sem repetidas; ver [sorteio](docs/SORTEIO-E-RARIDADES.md)), sem quizzes nem
 pontuação: a leitura das histórias é a parte educativa.
 
+## Modo de apresentação (demonstração na faculdade)
+
+```bash
+npm install            # só na primeira vez
+npm run apresentar     # abre http://localhost:5176
+```
+
+Sem conta, login, API, banco ou Docker, e **sem limite diário**. Ao abrir, um aviso explica que é
+um modo de testes com progresso temporário (**Entendi, continuar**). Câmera → aponte para o QR de
+**`IMPRESSAO/QR-APRESENTACAO-A4.pdf`** (impresso em tamanho real) → **ABRIR BAÚ**, e
+**NOVO BAÚ** para outra carta. As cartas ficam **só na memória da aba**: navegar entre Câmera,
+Álbum e casa preserva; atualizar ou fechar a página começa do zero. É um build separado
+(`dist-apresentacao/`); o site normal continua com contas e uma carta por dia. Detalhes,
+celular (HTTPS) e testes: [docs/MODO-APRESENTACAO.md](docs/MODO-APRESENTACAO.md).
+
 ## Como o site é organizado
 
 - **Cabeçalho:** marca à esquerda; ao centro **Início · Álbum · Câmera** (Álbum no centro
   da tela); à direita **Entrar / Inscrever-se** ou o nome da conta e **Sair**.
 - **Início:** abertura leve com o corredor e o portal da entrada original (imagem
-  pré-renderizada da cena 3D da `main`) e duas velas nos castiçais laterais, título e
+  pré-renderizada da cena 3D da `main`), com um pentagrama gasto no piso, sangue antigo nas
+  paredes e duas lanternas de parede acesas (camadas estáticas; só as duas chamas oscilam), título e
   **Entrar na casa**, sem casa,
   personagens, áudio nem animações contínuas. **Entrar na casa** carrega a casa da `main`
   (`public/casa/`) sob o cabeçalho, com aviso de carregamento e **Tentar novamente** se
@@ -24,7 +40,7 @@ pontuação: a leitura das histórias é a parte educativa.
   recarregar a página) volta à abertura e libera a casa.
 - **Álbum:** abre direto o livro da coleção da conta (`/?album=1`, sem carregar a casa; o
   antigo `/?lendas=1` também leva a ele). Cartas conquistadas têm frente, relato (com fontes, quando houver) e
-  verso, além de "Ativar movimento" no celular.
+  verso: **toque/clique na carta para virar** (ou Enter/Espaço na legenda), além de "Ativar movimento" no celular.
 - **Câmera:** `/ra.html`. **Sem conta:** INICIAR CÂMERA mostra a prévia do vídeo (após a
   permissão do navegador), sem ler QR, sem baú e sem sorteio, com **Entrar para ler o QR**
   (o login volta para a câmera). **Com conta:** leitura do **QR do baú da conta** (jsQR), baú 3D
@@ -36,7 +52,7 @@ pontuação: a leitura das histórias é a parte educativa.
   login, cadastro e conta — com dados do responsável **ainda a preencher**. Fontes servidas pelo
   próprio site (sem Google Fonts). Ver [contas e privacidade](docs/CONTAS-E-PRIVACIDADE.md).
 
-Documentos: [uso local e validação desta etapa](docs/CORRECOES-E-VALIDACAO-LOCAL.md) ·
+Documentos: [modo de apresentação](docs/MODO-APRESENTACAO.md) · [uso local e validação desta etapa](docs/CORRECOES-E-VALIDACAO-LOCAL.md) ·
 [banco pelo pgAdmin](database/README.md) · [backend](backend/README.md) ·
 [desempenho e consumo](docs/DESEMPENHO.md) · [divergências dos PDFs](docs/DIVERGENCIAS-PDFS.md) ·
 [QR por conta](docs/QR-POR-CONTA.md) · [sorteio e raridades](docs/SORTEIO-E-RARIDADES.md) · [segurança](docs/SEGURANCA.md) · [contas e privacidade](docs/CONTAS-E-PRIVACIDADE.md) · [fontes tipográficas locais](docs/FONTES-LOCAIS.md) · [fontes](docs/FONTES.md) · [artes](docs/IMAGENS.md) · [checklist no celular](docs/CHECKLIST-CELULAR.md).
@@ -174,12 +190,18 @@ A hospedagem pública fica para outra etapa.
 npm test                                   # testes Node (cliente, RA simulada, catálogo/SQL, imagens)
 npm run test:proxy                         # regressão HTTP real da origem do IP (SQLite temporário)
 npm run build                              # TypeScript + bundle
+npm run test:qr-apresentacao               # arquivos de IMPRESSAO/ decodificados (Chromium + PDF rasterizado)
+npm run build:apresentacao && npm run test:apresentacao   # modo de apresentação no navegador, API bloqueada
+npm run test:diagnostico                   # falha controlada: confere evidências (tests/artifacts/diagnostico/)
+BAU_TEST_ORIGIN=<site normal> node tests/escape-paineis-browser.mjs   # Escape no Álbum, conta e QR (sem API)
+node scripts/gerar-entrada-ritual.mjs      # regenera o pentagrama/sangue da entrada (determinístico)
 cd backend && .venv/bin/python -m pytest -q   # SQLite; PostgreSQL real com TEST_DATABASE_URL
 ```
 
 Testes de navegador (Playwright, `npx playwright install chromium` uma vez) rodam contra o
 build servido e **criam contas**: use uma API ligada a um **banco de testes separado**,
-nunca o de uso. Comandos completos em
+nunca o de uso. O site de teste fica em `BAU_TEST_ORIGIN` (padrão `http://localhost:5175`); a API
+de teste precisa da mesma origem em `ALLOWED_ORIGINS` e `PUBLIC_ORIGIN`. Comandos completos em
 [docs/CORRECOES-E-VALIDACAO-LOCAL.md](docs/CORRECOES-E-VALIDACAO-LOCAL.md#como-repetir-os-testes).
 
 ## Estrutura
@@ -188,7 +210,9 @@ nunca o de uso. Comandos completos em
 backend/      API FastAPI, modelos, migrations Alembic, testes e conta_teste.py (só testes)
 database/     instalação completa por SQL para o pgAdmin
 public/       casa, RA, catálogo JSON, modelo do baú, artes
-src/          site React (cabeçalho, conta, Álbum)
+src/          site React (cabeçalho, conta, Álbum); src/apresentacao/ = coleção temporária e câmera da apresentação
+apresentacao/ arquivos estáticos que só entram no build da apresentação (câmera /ra-apresentacao.html)
+IMPRESSAO/    QR do modo de apresentação pronto para imprimir (PDF A4, PNG, SVG, LEIA-ME)
 scripts/      atalhos de uso local e geradores (catálogo TS/SQL, imagens, RA, baú)
 assets/       fontes de recursos (bau.blend)
 docs/         documentação técnica e relatórios

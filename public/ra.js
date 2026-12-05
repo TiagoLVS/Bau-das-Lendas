@@ -5,6 +5,11 @@
 // O servidor continua exigindo sessão em POST /api/draws; nada aqui autoriza um sorteio.
 import { api } from '/api.js';
 import { PreviaCamera, erroDeCamera, permissaoDaCamera } from '/ra-camera.js';
+import { APRESENTACAO } from '/modo.js';
+
+// Build da apresentação: esta é a câmera do site normal (com conta e API). Lá a câmera abre dentro
+// da página principal (/ra-apresentacao.html); um link antigo para /ra.html só volta ao início.
+if (APRESENTACAO) { window.location.replace('/'); await new Promise(() => {}); }
 
 const $ = (selector) => document.querySelector(selector);
 const STATUS = $('#status'), PROGRESSO = $('#progress'), CONVITE = $('#convite');

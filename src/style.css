@@ -769,51 +769,60 @@ html[data-reduzir='true'] *::after {
 .com-painel .casa-moldura { visibility: hidden; }
 
 /* Abertura leve (antes da casa): só gradientes estáticos, nenhuma animação contínua. */
-/* Entrada leve: imagem da cena original (World3D da main) + castiçais laterais.
-   O quadro reproduz o "cover" da imagem para as velas ficarem presas às paredes do corredor. */
-.entrada-cena { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #090807; }
+/* Entrada leve: imagem da cena original (World3D da main) + camada ritual estática (pentagrama no
+   piso e sangue antigo nas paredes, SVG gerado por scripts/gerar-entrada-ritual.mjs com a mesma
+   perspectiva da imagem) + duas lanternas de parede. O quadro reproduz o "cover" da imagem para tudo
+   ficar preso ao corredor. Camadas decorativas: sem clique nem foco (aria-hidden, pointer-events). */
+.entrada-cena { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #090807; pointer-events: none; }
 .entrada-quadro {
   --proporcao: calc(16 / 9);
   position: absolute; left: 50%; top: 50%;
   width: max(100vw, 100dvh * var(--proporcao)); height: max(100dvh, 100vw / var(--proporcao));
   transform: translate(-50%, -50%);
-  background: #090807 url('/entrada/entrada-1920.webp') center / 100% 100% no-repeat;
+  background: url('/entrada/ritual-paisagem.svg') 0 0 / 100% 100% no-repeat,
+    #090807 url('/entrada/entrada-1920.webp') center / 100% 100% no-repeat;
 }
-@media (max-width: 1280px) { .entrada-quadro { background-image: url('/entrada/entrada-1280.webp'); } }
+@media (max-width: 1280px) {
+  .entrada-quadro { background-image: url('/entrada/ritual-paisagem.svg'), url('/entrada/entrada-1280.webp'); }
+}
 @media (max-aspect-ratio: 4/5) {
-  .entrada-quadro { --proporcao: calc(860 / 1864); background-image: url('/entrada/entrada-retrato.webp'); }
+  .entrada-quadro { --proporcao: calc(860 / 1864); background-image: url('/entrada/ritual-retrato.svg'), url('/entrada/entrada-retrato.webp'); }
 }
-.castical { position: absolute; width: clamp(28px, 2.8vw, 58px); aspect-ratio: 60 / 160; transform: translate(-50%, -100%); }
-/* paisagem: nas paredes laterais do corredor, à altura do meio da parede */
-.castical-esquerda { left: 17.7%; top: 62%; }
-.castical-direita { left: 82.3%; top: 62%; }
-.castical-peca { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-/* luz das velas: estática (sem animação de área grande) */
-.castical-halo {
-  position: absolute; left: 50%; top: 9%; width: 900%; aspect-ratio: 1; transform: translate(-50%, -50%);
+/* Lanternas de parede (bronze envelhecido, vela dentro). Paisagem: na metade da altura das paredes
+   laterais, espelho preso à parede e braço para o corredor. A da direita é espelhada. */
+.lanterna { position: absolute; width: clamp(30px, 3.2vw, 66px); aspect-ratio: 100 / 220; transform: translate(-50%, -50%); }
+.lanterna-esquerda { left: 17.4%; top: 44%; }
+.lanterna-direita { left: 82.6%; top: 44%; }
+.lanterna-peca { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.lanterna-direita .lanterna-peca { transform: scaleX(-1); }
+/* luz estática (sem animação de área grande) */
+.lanterna-halo {
+  position: absolute; left: 56%; top: 52%; width: 760%; aspect-ratio: 1; transform: translate(-50%, -50%);
   background: radial-gradient(circle, rgba(255, 196, 120, .30) 0, rgba(224, 150, 80, .12) 22%, rgba(160, 90, 40, .05) 42%, transparent 66%);
-  pointer-events: none;
 }
+.lanterna-direita .lanterna-halo { left: 44%; }
 .vela-chama {
-  position: absolute; left: 50%; bottom: 89%; width: 26%; aspect-ratio: 10 / 24; margin-left: -13%;
+  position: absolute; left: 56%; bottom: 44.5%; width: 10%; aspect-ratio: 10 / 24; margin-left: -5%;
   border-radius: 50% 50% 46% 46% / 66% 66% 34% 34%;
   background: radial-gradient(ellipse at 50% 78%, #fffaf0 0 18%, #ffd27a 40%, #f08a2c 64%, rgba(240, 120, 40, 0) 76%);
-  box-shadow: 0 0 10px 2px rgba(255, 190, 110, .55);
+  box-shadow: 0 0 8px 2px rgba(255, 190, 110, .55);
   transform-origin: 50% 100%;
   animation: vela-oscila 3.4s ease-in-out infinite;
 }
-.castical-direita .vela-chama { animation-duration: 4.1s; animation-delay: -1.3s; }
+.lanterna-direita .vela-chama { left: 44%; animation-duration: 4.1s; animation-delay: -1.3s; }
 @keyframes vela-oscila {
   0%, 100% { transform: scale(1, 1) rotate(0deg); }
   25% { transform: scale(.94, 1.07) rotate(-2.5deg); }
   55% { transform: scale(1.04, .95) rotate(1.8deg); }
   80% { transform: scale(.97, 1.04) rotate(-1deg); }
 }
-/* retrato (celular): de pé no chão, ao lado do portal */
+/* retrato (celular): as paredes laterais ficam fora da imagem; as lanternas vão na parede do fundo,
+   ao lado do portal, acima do texto. */
 @media (max-aspect-ratio: 4/5) {
-  .castical { width: clamp(24px, 8vw, 44px); }
-  .castical-esquerda { left: 8%; top: 88%; }
-  .castical-direita { left: 92%; top: 88%; }
+  .lanterna { width: clamp(18px, 5.6vw, 34px); }
+  .lanterna-esquerda { left: 5.2%; top: 31%; }
+  .lanterna-direita { left: 94.8%; top: 31%; }
+  .lanterna-halo { width: 560%; }
 }
 @media (prefers-reduced-motion: reduce) { .vela-chama { animation: none; } }
 .limiar .botao-entrar { margin-top: 6px; }
@@ -821,3 +830,55 @@ html[data-reduzir='true'] *::after {
 .limiar-camera:hover { color: var(--osso); }
 .casa-aviso { position: absolute; z-index: 5; inset: var(--altura-menu, 0px) 0 0; display: grid; place-content: center; gap: 12px; padding: 24px var(--margem); text-align: center; background: #08090a; color: var(--texto-suave); font: italic 400 20px/1.5 var(--serifa); }
 .casa-aviso p { margin: 0; }
+
+/* ---------- Modo de apresentação (só no build da apresentação: npm run apresentar) ---------- */
+/* Câmera dentro da página principal (iframe da mesma origem), abaixo do cabeçalho. */
+.camera-moldura { position: absolute; left: 0; top: var(--altura-menu, 0px); z-index: 900; width: 100%; height: calc(100% - var(--altura-menu, 0px)); border: 0; display: block; background: #08090b; }
+button.limiar-camera { padding: 0; background: none; border: 0; cursor: pointer; }
+.menu-apresentacao { gap: clamp(8px, 1.4vw, 16px); }
+.selo-apresentacao { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; text-align: right; }
+.selo-apresentacao-modo { font: 500 15px/1.1 var(--serifa); color: #d9bf94; white-space: nowrap; }
+.selo-apresentacao small { font: 400 8px var(--interface); letter-spacing: .14em; text-transform: uppercase; color: var(--texto-sutil); white-space: nowrap; }
+.menu-conta .menu-reiniciar { padding: 9px 12px; border: 1px solid #a45b6199; color: var(--osso); }
+.menu-conta .menu-reiniciar:disabled { opacity: .4; cursor: default; }
+.menu-conta .menu-reiniciar-sim { border-color: #c2707a; }
+.menu-conta .menu-reiniciar-cancelar { color: var(--texto-sutil); }
+@media (max-width: 560px) {
+  .menu-apresentacao { gap: 8px; }
+  .selo-apresentacao-modo { font-size: 12px; }
+  .selo-apresentacao small { font-size: 7px; letter-spacing: .06em; }
+  .menu-conta .menu-reiniciar { padding: 6px 8px; min-height: 36px; }
+}
+@media (max-width: 400px) {
+  .menu-modo-apresentacao .marca { font-size: 16px; gap: 7px; }
+  .selo-apresentacao-modo { font-size: 11px; }
+  .selo-apresentacao small { font-size: 6.5px; letter-spacing: .04em; }
+  .menu-conta .menu-reiniciar { padding: 6px 6px; letter-spacing: .04em; }
+}
+@media (max-width: 340px) {
+  .menu-modo-apresentacao .marca { gap: 0; }
+  .menu-modo-apresentacao .marca::before { display: none; }
+}
+
+/* Aviso ao abrir a apresentação (<dialog> modal; só no build da apresentação). */
+.aviso-apresentacao {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: auto;
+  padding: clamp(22px, 5vw, 36px);
+  border: 1px solid #a45b6188;
+  border-radius: 6px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(116, 52, 61, 0.28), transparent 70%), #0d0e10;
+  color: var(--osso);
+  box-shadow: 0 24px 80px #000c;
+}
+.aviso-apresentacao::backdrop { background: rgba(4, 5, 6, 0.78); }
+.aviso-apresentacao-sobre { margin: 0 0 12px; font: 400 9px var(--interface); letter-spacing: .22em; text-transform: uppercase; color: #d6b27a; }
+.aviso-apresentacao h2 { margin: 0 0 16px; font: 500 clamp(26px, 6.5vw, 34px) / 1.08 var(--serifa); color: var(--osso); }
+.aviso-apresentacao p:not(.aviso-apresentacao-sobre) { margin: 0 0 12px; font: 400 15px / 1.55 var(--interface); color: var(--texto-suave); }
+.aviso-apresentacao .aviso-apresentacao-botao { margin-top: 10px; padding: 12px 18px; border: 1px solid #c2707a; border-radius: 4px; color: var(--osso); }
+@media (max-width: 400px) {
+  .aviso-apresentacao p:not(.aviso-apresentacao-sobre) { font-size: 14px; line-height: 1.5; }
+}

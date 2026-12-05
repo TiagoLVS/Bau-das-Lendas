@@ -347,7 +347,11 @@ todos os aparelhos", limpeza de sessões expiradas. Continuam pendentes:
 - Limite de tentativas compartilhado entre processos (Redis ou proxy) para produção com vários
   trabalhadores; cabeçalhos e HTTPS/HSTS no servidor da hospedagem.
 - Modo de testes com vários sorteios por dia: **adiado — desenvolver somente após concluir
-  todas as modificações** (ver `SORTEIO-E-RARIDADES.md`).
+  todas as modificações** (ver `SORTEIO-E-RARIDADES.md`). *Atualização de 05/12/2026:* feito
+  como [modo de apresentação](MODO-APRESENTACAO.md). É um build separado e estático: não chama
+  a API, não lê o cookie de sessão e não grava nada no navegador. O preview responde 404 a `/api`.
+  O backend e a cota diária do servidor não foram alterados, e o site normal não vira
+  apresentação por endereço, armazenamento ou cabeçalho.
 
 ## Registro: revisão de 30/11/2026 (estado anterior, preservado)
 

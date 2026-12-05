@@ -8,6 +8,35 @@ Playwright em modo headless **com a GPU real** (`--use-angle=gl-egl`). **Nenhum 
 físico e nenhum Firefox foram medidos**; "celular" abaixo é **emulação** no desktop (tela
 390×844 com toque) e "CPU 4×" é a desaceleração de CPU do DevTools.
 
+
+## Etapa 10 (05/12/2026): entrada ritual, carta por toque e luz do baú
+
+Medido com `scripts/medir-entrada-bau.mjs` no build da apresentação (Chromium do Playwright,
+headless, GPU real, 1366 × 768), antes e depois, no mesmo computador e na mesma sessão. "GPU" é a
+ocupação da GPU INTEIRA (área de trabalho e outros programas incluídos). Sem o navegador do teste
+aberto, ela ficou em **7%** (duas medições de 8 s).
+
+| Cenário | Antes | Depois |
+| --- | --- | --- |
+| Entrada parada, 8 s: GPU média | 8,0% | 10,1% · 7,4% · 7,7% (3 medições; a 1ª dentro do ruído) |
+| Entrada parada: tarefas da página / recálculos de estilo / layouts | 14 ms / 29 / 0 | 13–15 ms / 22–26 / 0 |
+| Entrada: nós do DOM / heap JS / PSS do navegador | 139 / 2,6 MB / 250 MB | 288 / 2,6 MB / 257–260 MB |
+| 10 aberturas seguidas: duração de cada revelação | 1848–1932 ms | 1856–1944 ms |
+| 10 aberturas: tarefas da página (total) / GPU média durante | 6692 ms / 18% | 6904 ms / 17,8% |
+| 10 aberturas: listeners / heap JS | 220–221 / 7,5–9,9 MB | 224–225 / 7,6–11,3 MB (oscila, sem crescer) |
+| Recursos do renderizador da câmera (geometrias/texturas/programas) | não registrado | 16/2/4 em todas as 10 aberturas (sem acúmulo) |
+| Câmera em repouso depois, 5 s: GPU / tarefas | 13,5% / 1439 ms | 12,1% / 1427 ms |
+
+- **Entrada:** a camada ritual é uma imagem SVG estática (14,3 kB; 4,6 kB com gzip) empilhada no
+  fundo, sem filtros nem animação. As lanternas são SVG inline (por isso +149 nós). As únicas
+  animações continuam sendo as duas chamas, paradas com movimento reduzido. Nenhum WebGL, iframe
+  ou áudio na entrada.
+- **Revelação:** dois sprites e uma textura de brilho de 128 px (64 px em aparelho modesto) criados
+  uma vez por câmera e liberados ao fechar. Ficam visíveis só durante a abertura; o tempo da
+  revelação não mudou.
+- **Não medido:** celular físico e GPU de outros aparelhos. Os números acima são de um desktop e não
+  garantem nada em celular antigo.
+
 ## Etapa 4 (30/11, noite): entrada com velas, câmera pública e medição final
 
 **Ambiente desta medição:** mesma máquina (Ryzen 7 5825U, Radeon integrada, 16 GB), porém

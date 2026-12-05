@@ -1,8 +1,9 @@
 
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { cpSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 
 // Porta da API FastAPI local (uvicorn). O site continua em localhost:5175 (origem de cookies e CSRF).
 //
@@ -33,11 +34,15 @@ const api = {
 // O único script inline do site é o importmap da câmera (public/ra.html): liberado pelo hash,
 // recalculado a cada início. Estilos inline (atributos style= da casa/React e o <style> da câmera)
 // exigem 'unsafe-inline' em style-src. Fontes: locais (public/fontes/), nenhuma origem externa.
-const importmap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(readFileSync('public/ra.html', 'utf8'))?.[1] ?? ''
-const hashImportmap = `'sha256-${createHash('sha256').update(importmap).digest('base64')}'`
+// A câmera do modo de apresentação (apresentacao/estatico/ra-apresentacao.html) usa o mesmo importmap.
+const PAGINAS_COM_IMPORTMAP = ['public/ra.html', 'apresentacao/estatico/ra-apresentacao.html']
+const hashesImportmap = [...new Set(PAGINAS_COM_IMPORTMAP.map(arquivo => {
+  const importmap = /<script type="importmap">([\s\S]*?)<\/script>/.exec(readFileSync(arquivo, 'utf8'))?.[1] ?? ''
+  return `'sha256-${createHash('sha256').update(importmap).digest('base64')}'`
+}))].join(' ')
 export const CSP = [
   "default-src 'self'",
-  `script-src 'self' ${hashImportmap}`,
+  `script-src 'self' ${hashesImportmap}`,
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self'",                 // fontes hospedadas em public/fontes/ (sem Google Fonts)
   "img-src 'self' data: blob:",
@@ -58,8 +63,59 @@ const CABECALHOS = {
   'Cross-Origin-Opener-Policy': 'same-origin',
 }
 
-export default defineConfig({
-  plugins: [react()],
+// ---------------------------------------------------------------- modo de apresentação
+// Build próprio e explícito: `vite build --mode apresentacao` → dist-apresentacao/ (npm run apresentar).
+// - src/: import.meta.env.MODE vira o texto 'apresentacao' (src/modo.ts) e os ramos somem do build normal.
+// - public/: o Vite só COPIA os arquivos estáticos, sem substituir variáveis. Por isso este plugin grava,
+//   DEPOIS da cópia, dist-apresentacao/modo.js com APRESENTACAO = true e acrescenta a câmera da
+//   apresentação (apresentacao/estatico/). O build normal não recebe nenhum dos dois.
+// - preview: sem proxy para a API; qualquer /api responde 404 (a apresentação não usa conta nem banco).
+// Conferido por tests/apresentacao.test.mjs (os dois builds) e tests/apresentacao-browser.mjs.
+export const MODO_APRESENTACAO = 'apresentacao'
+export const PASTA_APRESENTACAO = 'dist-apresentacao'
+export const PORTA_APRESENTACAO = Number(process.env.BAU_APRESENTACAO_PORTA || 5176)
+const MODO_JS_APRESENTACAO = `// Gerado pelo build da apresentação (vite.config.ts). Ver public/modo.js.
+export const APRESENTACAO = true;
+`
+function montarApresentacao(): Plugin {
+  let saida = ''
+  return {
+    name: 'bau-apresentacao-build',
+    apply: 'build',
+    enforce: 'post',
+    configResolved(config) { saida = resolve(config.root, config.build.outDir) },
+    transformIndexHtml(html) {
+      return html.replace('<title>Baú das Lendas</title>', '<title>Baú das Lendas · Modo de apresentação</title>')
+    },
+    writeBundle() {
+      writeFileSync(join(saida, 'modo.js'), MODO_JS_APRESENTACAO)
+      cpSync('apresentacao/estatico', saida, { recursive: true })
+    },
+  }
+}
+function semApiNaApresentacao(): Plugin {
+  return {
+    name: 'bau-apresentacao-sem-api',
+    configurePreviewServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!/^\/api(\/|$|\?)/.test(req.url || '')) return next()
+        res.statusCode = 404
+        res.setHeader('Content-Type', 'application/json; charset=utf-8')
+        res.setHeader('Cache-Control', 'no-store')
+        res.end('{"detail":"O modo de apresentação não usa a API."}')
+      })
+    },
+  }
+}
+
+export default defineConfig(({ mode, command, isPreview }) => {
+  const apresentacao = mode === MODO_APRESENTACAO
+  if (apresentacao && command === 'serve' && !isPreview) {
+    throw new Error('O modo de apresentação não roda no servidor de desenvolvimento. Use: npm run apresentar')
+  }
+  return {
+  plugins: apresentacao ? [react(), montarApresentacao(), semApiNaApresentacao()] : [react()],
+  ...(apresentacao ? { build: { outDir: PASTA_APRESENTACAO } } : {}),
   // Dependências de módulos carregados sob demanda (Portais, Grimório, casa 3D) entram na
   // pré-otimização inicial; sem isso o Vite as descobre tarde e pode duplicar o React no dev.
   optimizeDeps: {
@@ -81,11 +137,21 @@ export default defineConfig({
   },
   // Uso local da versão compilada (npm start): mesma origem do desenvolvimento, para
   // ALLOWED_ORIGINS, cookies e CSRF continuarem válidos. Porta ocupada = erro, nunca outra porta.
-  preview: {
+  // Apresentação: outra porta (padrão 5176) e nenhum proxy para a API. Escuta só em localhost.
+  // Celular por HTTPS: um proxy HTTPS NESTE computador encaminha para http://localhost:5176 e o nome
+  // dele é liberado em BAU_APRESENTACAO_HOSTS (ex.: bau.exemplo.com); ver docs/MODO-APRESENTACAO.md.
+  preview: apresentacao ? {
+    host: 'localhost',
+    port: PORTA_APRESENTACAO,
+    strictPort: true,
+    allowedHosts: (process.env.BAU_APRESENTACAO_HOSTS || '').split(',').map(h => h.trim()).filter(Boolean),
+    headers: { ...CABECALHOS, 'Content-Security-Policy': CSP },
+  } : {
     host: 'localhost',
     port: 5175,
     strictPort: true,
     proxy: { '^/api/': api },
     headers: { ...CABECALHOS, 'Content-Security-Policy': CSP },
   },
+  }
 })

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 import { api, ApiError, segundosDeEspera } from '../public/api.js'
 import { legendImages } from '../public/legend-images.js'
+import { toqueParaVirar } from '../public/toque-carta.js'
 
 test('cliente usa cookie, proteção CSRF e preserva a chave no erro de rede', async () => {
   const original = globalThis.fetch
@@ -104,7 +105,7 @@ async function prepareRa({ pending = false, complete = false, unauthorized = fal
   const ui = { statuses: [], lost: 0 }
   // Estado da cota informado pelo "servidor" (os testes mudam para simular o dia seguinte).
   const diaServidor = { available: true, complete, next_draw_at: null, timezone: 'America/Sao_Paulo' }
-  const context = vm.createContext({ document, THREE, QRTrackerThree: MindARThree, console, crypto, legendImages, AbortController,
+  const context = vm.createContext({ document, THREE, QRTrackerThree: MindARThree, console, crypto, legendImages, AbortController, toqueParaVirar,
     jsQR: () => null, ui,
     window: { addEventListener() {}, location: { reload() {} } },
     performance: { now: () => clock }, innerWidth: 800, innerHeight: 600,

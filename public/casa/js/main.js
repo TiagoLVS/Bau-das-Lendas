@@ -6,6 +6,7 @@ import { api } from '../../api.js';
 import { collection } from './colecao.js';
 import { houseCatalog } from './house-catalog.js';
 import { exhibitCards } from '../../card-art.js';
+import { APRESENTACAO } from '../../modo.js';
 
 // Aberta fora do site, config.js já redirecionou para "/": não monta a casa à toa.
 if (!Bau.embutida) await new Promise(() => {});
@@ -13,7 +14,8 @@ if (!Bau.embutida) await new Promise(() => {});
 const decorations = Bau.lendas;
 try {
   let catalog;
-  try { catalog = await api('/legends'); }
+  // Apresentação: nada de API; o catálogo vem do arquivo oficial publicado com o site.
+  try { if (APRESENTACAO) throw Error('apresentação'); catalog = await api('/legends'); }
   catch {
     // O catálogo público é curatorial. Não substitui a coleção autenticada.
     const response = await fetch('/lendas-ra.json');
@@ -172,7 +174,10 @@ try {
   function abrirDossie(i) { abrirNoAlbum(L[i].id); }
   Bau.abrirDossie = abrirDossie;
   Bau.abrirExposicao = function (id) {
-    window.top.location.assign('/casa/cartas.html?carta=' + encodeURIComponent(id));
+    const destino = '/casa/cartas.html?carta=' + encodeURIComponent(id);
+    // Apresentação: em outra aba, para não trocar a página que guarda a coleção desta aba.
+    if (APRESENTACAO) window.open(destino, '_blank', 'noopener');
+    else window.top.location.assign(destino);
   };
   collection.addEventListener('change', function () { C.atualizarColecao(); });
 
@@ -211,6 +216,20 @@ try {
     const r = Bau.ROTAS && Bau.ROTAS[a.dataset.rota];
     if (r) a.setAttribute('href', r);
   });
+  // Apresentação: Câmera e Álbum abrem dentro da página principal (uma navegação completa
+  // descartaria a coleção da aba). Os demais links de rota (Início, conta) não navegam: o
+  // cabeçalho do site já oferece Início, e a apresentação não tem conta.
+  if (APRESENTACAO) {
+    const pedir = { ra: 'abrir-camera', grimorio: 'abrir-album', lendas: 'abrir-album' };
+    Bau.abrirCamera = function () { window.parent.postMessage({ bau: true, tipo: 'abrir-camera' }, location.origin); };
+    document.addEventListener('click', function (ev) {
+      const a = ev.target.closest?.('a[data-rota]');
+      if (!a) return;
+      ev.preventDefault();
+      const tipo = pedir[a.dataset.rota];
+      if (tipo) window.parent.postMessage({ bau: true, tipo }, location.origin);
+    }, true);
+  }
 
   /* ---------- começar ---------- */
   C.iniciar(L, atualizarFicha, { dentro: entrouNaCasa, saiu: saiuDoPortao });

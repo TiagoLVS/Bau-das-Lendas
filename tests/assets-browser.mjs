@@ -55,9 +55,9 @@ try {
   await page.getByRole('button', { name: 'Abrir carta Loira do Banheiro', exact: true }).click()
   await page.waitForFunction(() => document.querySelector('.inspecao-arte img')?.naturalWidth > 0)
   await page.screenshot({ path: 'tests/artifacts/integration/loira-arte.png', animations: 'disabled' })
-  await page.getByRole('button', { name: 'Virar carta' }).click()
+  await page.getByRole('button', { name: /na carta para virar/ }).click()
   await page.getByRole('heading', { name: 'O relato', exact: true }).waitFor()
-  await page.getByRole('button', { name: 'Virar carta' }).click()
+  await page.getByRole('button', { name: /na carta para virar/ }).click()
   await page.locator('.inspecao-verso').waitFor()
   await page.goto(origin)
   // O índice do dossiê foi removido (navegação de 30/11/2026); a mesma cobertura agora é

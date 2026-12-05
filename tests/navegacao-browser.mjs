@@ -44,7 +44,7 @@ async function lightHome(page, label) {
     const infinitas = document.getAnimations().filter(a => a.effect?.getTiming().iterations === Infinity && a.playState === 'running')
     return {
       pesados: document.querySelectorAll('iframe, audio, video, canvas').length,
-      velas: document.querySelectorAll('.entrada-cena .castical .vela-chama').length,
+      velas: document.querySelectorAll('.entrada-cena .lanterna .vela-chama').length,
       outrasAnimacoes: infinitas.filter(a => !a.effect.target?.classList?.contains('vela-chama')).length,
       reduzido: matchMedia('(prefers-reduced-motion: reduce)').matches, chamasAnimadas: infinitas.length,
     }
@@ -53,7 +53,7 @@ async function lightHome(page, label) {
   if (state.reduzido) assert.equal(state.chamasAnimadas, 0, `${label}: com movimento reduzido as chamas ficam paradas`)
   else assert.ok(state.chamasAnimadas <= 2, `${label}: no máximo as duas chamas animadas`)
   // As velas ficam dentro da tela (laterais), sem cobrir o título nem o botão.
-  const [velas, entrar, vw, vh] = await page.evaluate(() => [[...document.querySelectorAll('.castical')].map(el => el.getBoundingClientRect().toJSON()), document.querySelector('.limiar .botao-entrar').getBoundingClientRect().toJSON(), innerWidth, innerHeight])
+  const [velas, entrar, vw, vh] = await page.evaluate(() => [[...document.querySelectorAll('.lanterna')].map(el => el.getBoundingClientRect().toJSON()), document.querySelector('.limiar .botao-entrar').getBoundingClientRect().toJSON(), innerWidth, innerHeight])
   for (const v of velas) {
     assert.ok(v.left >= -2 && v.right <= vw + 2 && v.top >= 0 && v.bottom <= vh, `${label}: vela fora da tela ${JSON.stringify(v)}`)
     assert.ok(!intersects(v, entrar), `${label}: vela cobre "Entrar na casa"`)
@@ -240,7 +240,7 @@ try {
     await house.evaluate(id => Bau.abrirDossie(Bau.lendas.findIndex(l => l.id === id)), draw.legend.id)
     await page.locator('.inspecao-carta').waitFor()
     assert.match(await page.locator('.inspecao-carta').getAttribute('aria-label'), new RegExp(draw.legend.nome))
-    await page.getByRole('button', { name: /Virar carta/ }).click()
+    await page.getByRole('button', { name: /na carta para virar/ }).click()
     await page.getByRole('heading', { name: 'O relato', exact: true }).waitFor()
     assert.ok((await page.locator('.inspecao-historia').innerText()).length > 80, 'história legível na carta')
     ok(`carta conquistada (${draw.legend.nome}) aberta da casa direto na leitura do livro; relato legível`)

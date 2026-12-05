@@ -335,7 +335,11 @@ Bau.corredor = (function () {
     const extra = alvo.closest?.('.carta-exposicao');
     if (extra) { Bau.abrirExposicao?.(extra.dataset.exhibitId); return; }
     if (alvo.closest?.('.gorro-saci')) { Bau.eggs?.saci(ev); return; }
-    if (alvo.closest?.('.porta-lateral')) { window.top.location.href = (Bau.ROTAS && Bau.ROTAS.ra) || '/ra.html'; return; }
+    if (alvo.closest?.('.porta-lateral')) {
+      if (Bau.abrirCamera) Bau.abrirCamera();     // modo de apresentação (main.js): câmera na própria página
+      else window.top.location.href = (Bau.ROTAS && Bau.ROTAS.ra) || '/ra.html';
+      return;
+    }
     const porta = alvo.closest?.('[data-porta]');
     if (porta) Bau.decor?.clicarPorta(porta.dataset.porta);
   });

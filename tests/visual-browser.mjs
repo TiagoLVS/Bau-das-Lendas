@@ -147,9 +147,9 @@ try {
     await card.click()
     // Raridade do jogo como texto discreto fora da arte.
     assert.match(await page.locator('.inspecao-raridade').innerText(), /Raridade\s*(Comum|Rara|Lendária)/i)
-    await page.getByRole('button',{name:'Virar carta'}).click()
+    await page.getByRole('button',{name:/na carta para virar/}).click()
     await page.getByRole('heading',{name:'O relato',exact:true}).waitFor()
-    await page.getByRole('button',{name:'Virar carta'}).click()
+    await page.getByRole('button',{name:/na carta para virar/}).click()
     await page.locator('.inspecao-verso').waitFor()
     await page.locator('.inspecao-fechar').click()
     await page.locator('.grimorio-fechar').click()

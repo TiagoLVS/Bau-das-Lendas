@@ -9,6 +9,11 @@ Mudança de 30/11/2026 (noite). **Substitui os dois QR fixos** usados até entã
 | — | **QR do baú da conta**: um por conta; só abre o baú daquela conta |
 | — | **QR de teste**: igual para todos; só confere se a câmera está lendo bem |
 
+**05/12/2026:** existe também o **QR do modo de apresentação** (`BAU_DAS_LENDAS:APRESENTACAO:V1`,
+impresso a partir de `IMPRESSAO/`). Ele só abre baús no build da apresentação. No site normal,
+a câmera o reconhece, avisa que não vale ali e **não concede carta**. Ver
+[MODO-APRESENTACAO.md](MODO-APRESENTACAO.md).
+
 ## Como funciona
 
 1. Cada conta tem um **código** de 22 caracteres gerado pelo servidor

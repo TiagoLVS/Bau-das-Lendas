@@ -39,3 +39,15 @@ test('QR do baú: código da conta ou QR de teste, só da mesma origem; os antig
     `https://evil.example/ra.html#teste-leitura`,'javascript:alert(1)','ilegivel'])
     assert.equal(lerQrDoBau(value,origin),null,value);
 });
+
+test('QR de apresentação: texto fixo comparado por igualdade exata, independente do endereço', async () => {
+  const { QR_APRESENTACAO } = await import('../public/qr-apresentacao.js')
+  assert.equal(QR_APRESENTACAO, 'BAU_DAS_LENDAS:APRESENTACAO:V1')
+  for (const origem of ['http://localhost:5176', 'https://exemplo-de-teste.example']) {
+    assert.deepEqual(lerQrDoBau(QR_APRESENTACAO, origem), { tipo: 'apresentacao' })
+  }
+  for (const valor of ['bau_das_lendas:apresentacao:v1', ` ${QR_APRESENTACAO}`, `${QR_APRESENTACAO}\n`, 'BAU_DAS_LENDAS:APRESENTACAO:V2',
+    'http://localhost:5176/ra.html#BAU_DAS_LENDAS:APRESENTACAO:V1', 'BAU_DAS_LENDAS:APRESENTACAO']) {
+    assert.equal(lerQrDoBau(valor, 'http://localhost:5176'), null, valor)
+  }
+})

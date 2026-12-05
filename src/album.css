@@ -604,3 +604,25 @@ html[data-reduzir='true'] .inspecao-face { animation: none; }
 .inspecao-fontes > span { display: block; margin-bottom: 4px; font: 600 9px 'DM Sans', system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #9b4a54; }
 .inspecao-fontes ul { margin: 0; padding-left: 16px; }
 .inspecao-fontes a { color: #d8b9ad; overflow-wrap: anywhere; }
+
+/* Virar a carta tocando nela (o antigo botão "Virar carta" saiu). A legenda é um botão discreto:
+   nome acessível, foco visível e Enter/Espaço para quem usa teclado ou leitor de tela. */
+.inspecao-inclinacao { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.inspecao-historia, .inspecao-fontes { cursor: auto; }
+.inspecao-virar-legenda {
+  min-height: 36px;
+  padding: 6px 2px;
+  background: none;
+  border: 0;
+  color: #a9a69e;
+  font: italic 400 15px 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: .02em;
+  cursor: pointer;
+}
+.inspecao-virar-legenda:hover { color: #e7dccb; }
+.inspecao-virar-legenda:focus-visible { outline: 2px solid #cec8ba; outline-offset: 3px; }
+.inspecao-virar-legenda .legenda-clique { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .inspecao-virar-legenda .legenda-toque { display: none; }
+  .inspecao-virar-legenda .legenda-clique { display: inline; }
+}

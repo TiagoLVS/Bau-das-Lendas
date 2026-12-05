@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { QRTrackerThree } from '/qr-tracker.js';
 import { api } from '/api.js';
 import { legendImages } from '/legend-images.js';
+import { toqueParaVirar } from '/toque-carta.js';
 
 const $ = (selector) => document.querySelector(selector);
 const flipLabels = ['FACE 1 DE 3 · FRENTE E ATRIBUTOS', 'FACE 2 DE 3 · HISTÓRIA DA LENDA', 'FACE 3 DE 3 · VERSO DA COLEÇÃO'];
@@ -115,17 +116,28 @@ function drawCanvasCard(ctx, item) {
 }
 
 // ui: { status(texto), progresso(texto), sessaoPerdida() }
-export async function criarLeitor({ user, video, container, ui }) {
-  // Código do QR desta conta (o servidor confere o mesmo código no sorteio).
-  const [{ token: codigoDaConta }] = await Promise.all([api('/qr'), carregarJsQR()]);
+// apresentacao (só no modo de apresentação, ra-apresentacao.js): fonte de dados em memória da aba,
+// sem API, conta, cota diária nem armazenamento do navegador:
+//   { progresso(): Promise<progress>, sortear(chave): Promise<{ legend, progress, complete }> }
+// Sem ela (site normal), tudo continua vindo do servidor, como antes.
+export async function criarLeitor({ user, video, container, ui, apresentacao = null }) {
+  const demo = apresentacao;
+  // Código do QR desta conta (o servidor confere o mesmo código no sorteio). Na apresentação não há conta.
+  const [qrDaConta] = await Promise.all([demo ? null : api('/qr'), carregarJsQR()]);
+  const codigoDaConta = qrDaConta?.token ?? null;
   const sinal = new AbortController();           // remove todos os listeners em destruir()
   const on = (alvo, evento, fn) => alvo.addEventListener(evento, fn, { signal: sinal.signal });
   let vivo = true, ativo = false;                // respostas que chegam depois de destruir() são ignoradas
+  let rodada = 0;                                // apresentação: reiniciar() descarta respostas atrasadas
+  const qrNome = demo ? 'QR da apresentação' : 'QR da sua conta';
 
   // Guarda só a chave da abertura pendente (por conta), nunca a coleção nem o token.
-  const pendingStorage = `bau-pending-draw:${user.id}`;
+  // Na apresentação, a chave fica só em memória (nenhum armazenamento do navegador).
+  const pendingStorage = demo ? null : `bau-pending-draw:${user.id}`;
   let openingKey = null;
-  try { openingKey = sessionStorage.getItem(pendingStorage); } catch { /* chave em memória */ }
+  if (!demo) try { openingKey = sessionStorage.getItem(pendingStorage); } catch { /* chave em memória */ }
+  const guardarChave = () => { if (!demo) try { sessionStorage.setItem(pendingStorage, openingKey); } catch { /* chave em memória */ } };
+  const esquecerChave = () => { openingKey = null; if (!demo) try { sessionStorage.removeItem(pendingStorage); } catch { /* chave em memória */ } };
   let progress = null;
   let current=null, phase='idle', detected=false;
   let freshScanRequired=false, hasSeenTargetAway=false, openingAt=0;
@@ -151,7 +163,8 @@ export async function criarLeitor({ user, video, container, ui }) {
   // Consulta pontual (criação, "escanear novamente" ou horário informado já passou); sem polling.
   let consultando = false;
   function consultarDia() {
-    if (consultando) return;
+    if (consultando || demo) return;             // apresentação: sem cota diária
+
     consultando = true;
     api('/draws/status').then(estado => { if (!vivo) return; dia = estado; showReady(); })
       .catch(() => {}).finally(() => { consultando = false; });
@@ -161,11 +174,12 @@ export async function criarLeitor({ user, video, container, ui }) {
   // em relação ao servidor, isso evita uma sequência de pedidos.
   let ultimaConsultaAuto = -Infinity;
   consultarDia();
-  api('/album/progress').then(latest => { if (!vivo) return; progress = latest; updateProgress(); })
+  (demo ? demo.progresso() : api('/album/progress')).then(latest => { if (!vivo) return; progress = latest; updateProgress(); })
     .catch(() => { if (vivo) ui.progresso('PROGRESSO INDISPONÍVEL NO MOMENTO'); });
 
   const tracker=new QRTrackerThree({container, video});
   tracker.codigo = codigoDaConta;
+  tracker.alvoApresentacao = Boolean(demo);
   const {renderer,scene,camera}=tracker;
   // QR de teste: confirma a leitura (tempo até a 1ª leitura e quantas por segundo); nunca abre o baú.
   const teste = { primeira: 0, leituras: [], inicio: 0, aviso: 0 };
@@ -177,14 +191,25 @@ export async function criarLeitor({ user, video, container, ui }) {
     if (now - teste.aviso < 400) return;
     teste.aviso = now; openButton.hidden = true;
     const porSegundo = (teste.leituras.length / 2).toFixed(1);
-    status(`QR de teste lido ✓ — primeira leitura ${teste.primeira} ms após ligar a leitura; ${porSegundo} leituras por segundo agora. Este QR só testa a câmera: para abrir o baú, use o QR da sua conta.`);
+    status(`QR de teste lido ✓ — primeira leitura ${teste.primeira} ms após ligar a leitura; ${porSegundo} leituras por segundo agora. Este QR só testa a câmera: para abrir o baú, use o ${qrNome}.`);
   };
   let avisoOutra = 0;
   tracker.onOutraConta = now => {
     if (!ativo || now - avisoOutra < 1500 || phase === 'reward' || phase === 'opening' || phase === 'requesting') return;
     avisoOutra = now; document.documentElement.dataset.qrOutraConta = '1';
-    if (!detected) status('Este QR do baú é de outra conta. Aponte para o QR da sua conta (Minha conta → Meu QR do baú).');
+    if (!detected) status(demo
+      ? 'Este é o QR pessoal de uma conta. No modo de apresentação, aponte para o QR da apresentação (pasta IMPRESSAO).'
+      : 'Este QR do baú é de outra conta. Aponte para o QR da sua conta (Minha conta → Meu QR do baú).');
   };
+  // QR da apresentação no site normal e QRs que não são do Baú: aviso discreto, sem travar a leitura.
+  let avisoOutroQr = 0;
+  const avisarOutroQr = (marca, texto) => now => {
+    if (!ativo || detected || now - avisoOutroQr < 1500 || phase === 'reward' || phase === 'opening' || phase === 'requesting') return;
+    avisoOutroQr = now; document.documentElement.dataset[marca] = String((Number(document.documentElement.dataset[marca]) || 0) + 1);
+    openButton.hidden = true; status(texto);
+  };
+  tracker.onApresentacao = avisarOutroQr('qrApresentacao', 'Este é o QR do modo de apresentação: no site normal ele não abre o baú nem concede cartas. Aponte para o QR da sua conta (Minha conta → Meu QR do baú).');
+  tracker.onDesconhecido = avisarOutroQr('qrDesconhecido', `Este QR não é do Baú das Lendas. Aponte para o ${qrNome}.`);
   tracker.onStatus=message=>{ if(message) status(message); else showReady(); };
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   const anchor=tracker.addAnchor(0), root=anchor.group;
@@ -237,6 +262,36 @@ export async function criarLeitor({ user, video, container, ui }) {
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   const card3d=new THREE.Mesh(new THREE.PlaneGeometry(.42,.59),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide,transparent:true,depthTest:false}));
   card3d.position.set(0,.05,.22);card3d.scale.setScalar(.13);card3d.visible=false;root.add(card3d);
+  // Luz da revelação: brilho quente na abertura do baú + halo atrás da carta que sobe. Dois sprites
+  // com UMA textura de brilho criada aqui (reaproveitada em todas as aberturas, liberada em destruir()
+  // pelo tracker.dispose). Ficam no grupo do QR (acompanham o baú) e só aparecem durante a abertura;
+  // sem pós-processamento, sombras ou laço extra. Aparelho modesto: só o brilho da abertura.
+  // Se algo falhar aqui, a revelação continua sem a luz.
+  let brilho=null;
+  try {
+    const tela=document.createElement('canvas');tela.width=tela.height=tracker.modest?64:128;
+    const g=tela.getContext('2d'), r=tela.width/2;
+    const grad=g.createRadialGradient(r,r,0,r,r,r);
+    grad.addColorStop(0,'rgba(255,250,235,1)');grad.addColorStop(.25,'rgba(255,221,150,.85)');
+    grad.addColorStop(.55,'rgba(255,170,70,.28)');grad.addColorStop(1,'rgba(255,140,40,0)');
+    g.fillStyle=grad;g.fillRect(0,0,tela.width,tela.width);
+    const mapa=new THREE.CanvasTexture(tela);mapa.colorSpace=THREE.SRGBColorSpace;
+    const sprite=(profundidade)=>{
+      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:mapa,transparent:true,opacity:0,depthWrite:false,depthTest:profundidade,blending:THREE.AdditiveBlending}));
+      s.visible=false;root.add(s);return s;
+    };
+    // Abertura: dentro do baú, logo abaixo da borda; a frente do baú encobre a metade de baixo.
+    const abertura=sprite(true);abertura.position.set(0,.1,.16);
+    const halo=tracker.modest?null:sprite(false);
+    brilho={abertura,halo};
+  } catch (erro) { console.warn('Luz da revelação indisponível:', erro?.message||erro); brilho=null; }
+  // data-brilho (aceso/apagado) só muda quando o estado muda: diagnóstico e testes, sem custo por quadro.
+  const marcarBrilho = estado => { const raiz = document.documentElement; if (raiz && raiz.dataset.brilho !== estado) raiz.dataset.brilho = estado; };
+  function apagarBrilho() {
+    marcarBrilho('apagado');
+    if(!brilho) return;
+    for(const s of [brilho.abertura,brilho.halo]) if(s){s.visible=false;s.material.opacity=0;}
+  }
   // Renderiza só quando algo muda (pose nova do QR, animação ou troca de visibilidade).
   let needsRender=true, lastPose=-1, tilt=null;
 
@@ -250,14 +305,15 @@ export async function criarLeitor({ user, video, container, ui }) {
       ultimaConsultaAuto = performance.now(); consultarDia();
     }
     openButton.hidden=full || semCota || !detected || freshScanRequired;
-    if (full) status('Você encontrou todas as 60 cartas da coleção!');
+    if (full) status(demo ? 'Coleção completa: as 60 cartas foram encontradas nesta apresentação. Toque em REINICIAR APRESENTAÇÃO para começar outra rodada.'
+      : 'Você encontrou todas as 60 cartas da coleção!');
     else if (semCota) status(detected ? `QR da sua conta reconhecido. ${proximaAbertura()}` : proximaAbertura());
     else if(freshScanRequired) status(hasSeenTargetAway?'Aponte novamente para o QR da sua conta para iniciar outra abertura.':'Afaste a câmera do QR e volte a apontar para ele.');
-    else if(detected) status('QR da sua conta reconhecido. Toque em ABRIR BAÚ para descobrir uma carta!');
+    else if(detected) status(`${demo ? 'QR da apresentação' : 'QR da sua conta'} reconhecido. Toque em ABRIR BAÚ para descobrir uma carta!`);
     // Não apaga o "QR de teste lido ✓" enquanto o QR de teste continua sendo lido (evita piscar
     // quando uma resposta da API chega no meio, ex.: a consulta da cota do dia).
     else if(teste.leituras.length && performance.now() - teste.leituras[teste.leituras.length-1] < 1500) return;
-    else status('Aponte para o QR do baú da sua conta (impresso ou em outra tela).');
+    else status(demo ? 'Aponte para o QR da apresentação (impresso ou em outra tela).' : 'Aponte para o QR do baú da sua conta (impresso ou em outra tela).');
   }
   anchor.onTargetFound=()=>{
     detected=true;
@@ -272,7 +328,8 @@ export async function criarLeitor({ user, video, container, ui }) {
   };
 
   function showReward() {
-    phase='reward';card3d.visible=false;needsRender=true;
+    phase='reward';card3d.visible=false;apagarBrilho();needsRender=true;
+    try { const info=renderer.info; document.documentElement.dataset.gl=`${info.memory.geometries}/${info.memory.textures}/${info.programs?.length??0}`; } catch { /* diagnóstico opcional */ }
     setFace(faceA,current,0);
     setFace(faceB,current,1);
     flipStage=0;flipTurns=0;
@@ -282,7 +339,7 @@ export async function criarLeitor({ user, video, container, ui }) {
     // Raridade como texto discreto fora da arte (a carta e a moldura oficiais não mudam).
     $('#rarityLabel').textContent=NOMES_RARIDADE[current.raridade]||'';
     const allCollected=Boolean(progress?.complete);
-    rescanButton.textContent=allCollected?'COLEÇÃO COMPLETA':'ESCANEAR NOVAMENTE';
+    rescanButton.textContent=allCollected?'COLEÇÃO COMPLETA':demo?'NOVO BAÚ':'ESCANEAR NOVAMENTE';
     rescanButton.disabled=allCollected;
     let x=0,y=110;
     if(detected) {
@@ -301,7 +358,7 @@ export async function criarLeitor({ user, video, container, ui }) {
       if(!vivo||phase!=='reward'||tilt) return;
       tilt=anexarInclinacao($('#cardTilt'),$('#tiltControl'));
     }).catch(()=>{});
-    status(`${current.nome} entrou na sua coleção. Gire a carta para revelar as três faces.`);
+    status(`${current.nome} entrou na ${demo ? 'coleção desta apresentação' : 'sua coleção'}. Gire a carta para revelar as três faces.`);
   }
 
   on(openButton,'click',async()=>{
@@ -311,17 +368,21 @@ export async function criarLeitor({ user, video, container, ui }) {
     phase='requesting';openButton.hidden=true;
     status('Consultando o baú…');
     openingKey ||= crypto.randomUUID();
-    try { sessionStorage.setItem(pendingStorage, openingKey); } catch { /* chave em memória */ }
+    guardarChave();
+    const rodadaDoPedido=rodada;
     let result;
     try {
-      result = await api('/draws', {method:'POST', headers:{'Idempotency-Key':openingKey, 'X-Bau-Qr':codigoDaConta}});
+      // Apresentação: um toque = uma chave; a página principal sorteia uma única vez por chave.
+      result = demo ? await demo.sortear(openingKey)
+        : await api('/draws', {method:'POST', headers:{'Idempotency-Key':openingKey, 'X-Bau-Qr':codigoDaConta}});
     } catch(error) {
-      if (!vivo) return;
+      if (!vivo || rodadaDoPedido!==rodada) return; // apresentação reiniciada durante a espera
       phase='ready';
+      if (demo) { showReady(); status(`${error.message} Toque em ABRIR BAÚ para tentar de novo.`); return; }
       if(error.status===401) { ui.sessaoPerdida(); return; }   // sessão expirou: ra.js desliga a leitura
       if(error.status===409 && error.data?.code==='daily_draw_limit') {
         // Recusa da cota (nada foi gravado): a chave não foi usada e pode ser descartada.
-        openingKey=null; try { sessionStorage.removeItem(pendingStorage); } catch {}
+        esquecerChave();
         dia={ ...(dia||{}), available:false, complete:false, next_draw_at:error.data.next_draw_at };
         showReady(); return;
       }
@@ -329,11 +390,13 @@ export async function criarLeitor({ user, video, container, ui }) {
       status(`${error.message} Toque em ABRIR BAÚ para tentar recuperar esta abertura.`);
       return;
     }
-    if (!vivo) return;                            // conta trocada/saída durante a espera
+    if (!vivo || rodadaDoPedido!==rodada) return; // conta trocada/saída/reinício durante a espera
     progress=result.progress;updateProgress();
-    dia={ ...(dia||{}), available:false, complete:Boolean(result.complete), next_draw_at:result.next_draw_at };
-    api('/album/progress').then(latest => { if (!vivo) return; progress=latest;updateProgress(); }).catch(() => {});
-    if(!result.legend) { openingKey=null; try { sessionStorage.removeItem(pendingStorage); } catch {} phase='ready';showReady();return; }
+    if (!demo) {
+      dia={ ...(dia||{}), available:false, complete:Boolean(result.complete), next_draw_at:result.next_draw_at };
+      api('/album/progress').then(latest => { if (!vivo) return; progress=latest;updateProgress(); }).catch(() => {});
+    }
+    if(!result.legend) { esquecerChave(); phase='ready';showReady();return; }
     current=result.legend;
     drawCanvasCard(context,current);texture.needsUpdate=true;
     const art = legendImages.find(image => image.id === current.id && image.src);
@@ -354,24 +417,31 @@ export async function criarLeitor({ user, video, container, ui }) {
     status('O baú foi aberto... algo está saindo de dentro dele!');
   });
 
-  on($('#flipButton'),'click',()=>{
+  function girarCarta() {
     if(phase!=='reward') return;
     const next=(flipStage+1)%3;
     setFace(flipTurns%2===0?faceB:faceA,current,next);
     flipStage=next;flipTurns+=1;
     rotor.style.transform=`rotateY(${flipTurns*180}deg)`;
     $('#flipLabel').textContent=flipLabels[next];
-  });
+  }
+  // O botão GIRAR CARTA continua (controle próprio da câmera); tocar na carta faz o mesmo.
+  on($('#flipButton'),'click',girarCarta);
+  toqueParaVirar(stage, girarCarta, { signal: sinal.signal });
 
-  on(rescanButton,'click',()=>{
-    if(phase!=='reward'||progress?.complete) return;
-    openingKey=null;
-    try { sessionStorage.removeItem(pendingStorage); } catch { /* chave em memória */ }
+  function fecharRecompensa() {
     tilt?.destruir();tilt=null;
     reward.hidden=true;reward.classList.remove('entrance');
-    card3d.visible=false;setLid(0);innerGlow.intensity=0;needsRender=true;
+    card3d.visible=false;apagarBrilho();setLid(0);innerGlow.intensity=0;needsRender=true;
+  }
+  on(rescanButton,'click',()=>{
+    if(phase!=='reward'||progress?.complete) return;
+    esquecerChave();
+    fecharRecompensa();
     phase='ready';
-    freshScanRequired=true;
+    // Site normal: afastar e voltar ao QR antes de outra abertura. Apresentação ("NOVO BAÚ"): o
+    // mesmo QR pode continuar enquadrado; a próxima carta ainda exige um novo toque em ABRIR BAÚ.
+    freshScanRequired=!demo;
     hasSeenTargetAway=!detected;
     consultarDia();
     showReady();
@@ -391,6 +461,21 @@ export async function criarLeitor({ user, video, container, ui }) {
       card3d.position.set(0,.05+.68*t,.22+.8*t);
       card3d.scale.setScalar(.13+1.08*t);
       card3d.rotation.z=Math.sin(t*Math.PI)*-.06;
+      if(brilho) {
+        // Sobe com a tampa, fica enquanto a carta sai e apaga até o fim da revelação (1,75 s).
+        // Movimento reduzido: brilho fraco e fixo, sem halo seguindo a carta.
+        const suave=reducedMotion();
+        const forca=clamp01((elapsed-120)/480)*(1-clamp01((elapsed-1250)/500))*(suave?.35:1);
+        brilho.abertura.visible=forca>.01;brilho.abertura.material.opacity=forca;
+        marcarBrilho(forca>.01?'aceso':'apagado');
+        brilho.abertura.scale.setScalar(.55+(suave?0:.35*lid));
+        if(brilho.halo) {
+          const h=suave?0:clamp01((elapsed-380)/320)*(1-clamp01((elapsed-1350)/400));
+          brilho.halo.visible=h>.01&&card3d.visible;brilho.halo.material.opacity=h*.85;
+          brilho.halo.position.set(card3d.position.x,card3d.position.y,card3d.position.z-.02);
+          brilho.halo.scale.setScalar(card3d.scale.x*.85);
+        }
+      }
       if(elapsed>=1750) showReward();
     } else if((phase==='ready'||phase==='idle') && (lidOpen>.001||innerGlow.intensity>.01)) {
       animating=true;
@@ -417,7 +502,16 @@ export async function criarLeitor({ user, video, container, ui }) {
       if (!ativo) return;
       ativo = false; tracker.stopScanning(); renderer.setAnimationLoop(null);
       detected = false; openButton.hidden = true;
-      if (phase === 'opening' || phase === 'requesting') phase = 'ready';
+      if (phase === 'opening' || phase === 'requesting') { phase = 'ready'; apagarBrilho(); }
+    },
+    // Apresentação reiniciada: descarta carta, chave, animação em andamento e respostas atrasadas.
+    reiniciar(novoProgresso) {
+      if (!vivo) return;
+      rodada++; esquecerChave(); current = null;
+      fecharRecompensa(); faceA.replaceChildren(); faceB.replaceChildren();
+      phase = 'idle'; freshScanRequired = false; hasSeenTargetAway = false;
+      progress = novoProgresso ?? null; updateProgress();
+      showReady();
     },
     // Saída, logout ou troca de conta: libera listeners, cena e o que estiver na tela.
     destruir() {

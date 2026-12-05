@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#08090b" />
+  <title>Baú das Lendas | Câmera do modo de apresentação</title>
+  <!-- Mesmo importmap de /ra.html (o hash da CSP vale para os dois; conferido em tests/apresentacao.test.mjs). -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three.module.min.js",
+        "three/addons/": "/vendor/addons/"
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="/fontes/fontes-site.css" />
+  <link rel="stylesheet" href="/ra.css" />
+</head>
+<body>
+  <!-- Câmera do MODO DE APRESENTAÇÃO: só existe no build da apresentação (dist-apresentacao/) e só
+       funciona dentro da página principal, que guarda a coleção da aba em memória. Sem conta, API ou
+       armazenamento do navegador. -->
+  <div id="ar"></div>
+  <div id="hud" hidden>
+    <div>
+      <div class="row"><span class="eyebrow apresentacao">MODO DE APRESENTAÇÃO · PROGRESSO TEMPORÁRIO</span><button type="button" id="home">← FECHAR CÂMERA</button></div>
+      <h1>O ritual de descoberta</h1>
+      <span id="progress">0 / 60 REGISTROS DESCOBERTOS</span>
+      <p id="status" role="status" aria-live="polite">Toque em INICIAR CÂMERA para começar.</p>
+    </div>
+    <div class="bottom">
+      <button class="action" id="start">INICIAR CÂMERA</button>
+      <button class="action" id="openChest" hidden>ABRIR BAÚ</button>
+      <button class="action secondary" id="reiniciarCamera" hidden>REINICIAR APRESENTAÇÃO</button>
+      <p id="hint">Aponte para o QR da apresentação (pasta IMPRESSAO), inteiro e com boa luz. O baú só abre quando você tocar em ABRIR BAÚ.</p>
+      <details id="help">
+        <summary>Ajuda da câmera</summary>
+        <ul>
+          <li>Modo de apresentação: sem conta e sem limite diário. As cartas ficam só nesta aba; atualizar ou fechar a página começa do zero.</li>
+          <li>Precisa de HTTPS (ou localhost), permissão de câmera e, para o baú, WebGL (gráficos 3D).</li>
+          <li>Use o QR impresso de IMPRESSAO/QR-APRESENTACAO-A4.pdf. O QR de teste só confere a leitura; o QR pessoal de uma conta não vale aqui.</li>
+          <li>Reconhecer o QR não entrega carta: só o toque em ABRIR BAÚ. Para outra carta, toque em NOVO BAÚ.</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+
+  <div id="rewardOverlay" role="dialog" aria-modal="true" aria-label="Carta sorteada" hidden>
+    <div class="reward-layout">
+      <div class="reward-heading"><span class="eyebrow">REGISTRO ENCONTRADO · MODO DE APRESENTAÇÃO</span><h2>Uma lenda despertou.</h2><span class="reward-caption" id="rarityLabel"></span></div>
+      <div id="cardStage">
+        <div id="cardTilt">
+          <div id="cardRotor">
+            <div class="cardFace" id="faceA"></div>
+            <div class="cardFace" id="faceB"></div>
+          </div>
+        </div>
+      </div>
+      <div class="reward-controls">
+        <span class="reward-caption" id="flipLabel">FACE 1 DE 3 · ILUSTRAÇÃO E ATRIBUTOS</span>
+        <button class="action" id="flipButton">GIRAR CARTA →</button>
+        <div id="tiltControl"></div>
+        <button class="action secondary" id="rescanButton">NOVO BAÚ</button>
+        <button class="action secondary" id="verNoAlbum">VER NO ÁLBUM</button>
+        <span class="reward-caption">Carta guardada só nesta aba (progresso temporário).</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="isolada" class="isolada" hidden>
+    <p>Esta é a câmera do modo de apresentação. Ela só funciona dentro da página da apresentação.</p>
+    <p><a href="/">Abrir a apresentação</a></p>
+  </div>
+  <script type="module" src="/ra-apresentacao.js"></script>
+</body>
+</html>

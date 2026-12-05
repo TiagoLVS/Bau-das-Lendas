@@ -1,5 +1,11 @@
 # Baú das Lendas — roteiro de apresentação
 
+> **Modo de apresentação (05/12/2026):** para demonstrar sem conta, sem banco e com vários baús,
+> use `npm run apresentar` → http://localhost:5176 e o QR impresso de
+> `IMPRESSAO/QR-APRESENTACAO-A4.pdf`. As cartas ficam só na aba (atualizar a página zera).
+> Veja [docs/MODO-APRESENTACAO.md](docs/MODO-APRESENTACAO.md). O roteiro abaixo descreve o
+> site normal, com contas.
+
 ## O conceito
 
 O Baú das Lendas é um arquivo interativo de 60 lendas e histórias folclóricas. O fluxo central é: entrar na conta, abrir a câmera, reconhecer o marcador, tocar para abrir o baú, receber uma carta, ler a lenda e consultar a coleção. A casa assombrada em 3D continua disponível como visita opcional.

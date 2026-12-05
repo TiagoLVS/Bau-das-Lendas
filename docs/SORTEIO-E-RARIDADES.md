@@ -181,3 +181,10 @@ todas as modificações.** Não existe hoje configuração, tela, rota, conta es
 desligue a cota diária. Os testes automatizados simulam dias com relógio controlado e montam
 cenários no banco de testes (`backend/conta_teste.py conceder`, com cartas datadas no passado),
 sem oferecer esse modo no aplicativo.
+
+**Atualização de 05/12/2026: autorizado e implementado como [modo de apresentação](MODO-APRESENTACAO.md).**
+É um build separado (`npm run apresentar`, `dist-apresentacao/`), sem conta, com vários baús
+por dia e a coleção só na memória da aba. Ele usa o mesmo algoritmo e os mesmos pesos deste
+documento, em `src/apresentacao/colecao-temporaria.js`. **A cota do servidor não mudou**: o
+backend não foi alterado e continua sem rota, configuração ou conta que desligue a carta
+diária. No site normal, o QR da apresentação não concede cartas.

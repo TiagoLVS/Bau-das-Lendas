@@ -6,6 +6,163 @@ mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitH
 ou implantado. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
 
+## Etapa 10 — entrada ritual, carta por toque e luz do baú (05/12/2026)
+
+Sem commit, na branch `modo-teste`. Backend, banco, raridades, QR e `IMPRESSAO/` não mudaram (o
+SHA-256 dos quatro arquivos de impressão é o mesmo). **Blender não foi usado:** o baú (`bau.glb`)
+não precisou de geometria nem de animação nova; a luz é feita no Three.js já carregado.
+
+- **Entrada:**
+  - pentagrama gasto no piso e sangue antigo nas paredes, numa camada SVG estática gerada por
+    `scripts/gerar-entrada-ritual.mjs`, com a perspectiva da própria imagem (horizonte e distância
+    focal estimados pelas linhas das paredes e dos trilhos), em versões de paisagem e retrato;
+  - os castiçais foram trocados por duas lanternas de parede em SVG (espelho, braço curvo, gaiola
+    ornamentada, cobertura, ponta, vela);
+  - no retrato, as paredes laterais ficam fora da imagem, então lanternas e marcas vão na parede do
+    fundo, ao lado do portal;
+  - tudo é decorativo: sem clique, sem foco, `aria-hidden`.
+- **Carta:**
+  - no Álbum, o botão "Virar carta" saiu; tocar ou clicar na carta vira uma face (as 3 faces
+    continuam);
+  - a legenda "Toque/Clique na carta para virar" é o botão acessível (Enter/Espaço, foco visível);
+  - a regra de toque intencional fica em `public/toque-carta.js`, usada também pela carta revelada
+    na câmera (o GIRAR CARTA continua);
+  - Escape fecha a carta e depois o Álbum.
+- **Luz:** brilho quente na abertura do baú e halo atrás da carta que sobe. São dois sprites
+  aditivos no grupo do QR, com uma textura criada uma vez; apagados ao revelar, reiniciar,
+  suspender ou fechar. Com movimento reduzido, brilho fraco e fixo; aparelho modesto, só o brilho.
+  Se a luz falhar, a revelação segue sem ela (visto no teste do Node, onde o canvas falso não tem
+  gradiente).
+- **Testes antigos ajustados:** `navegacao`, `inclinacao`, `visual` e `assets` usavam o antigo
+  "Virar carta" e passaram a usar a legenda acessível; `navegacao` conta as chamas das lanternas.
+  Em `api-ra.test.mjs`, a sandbox recebe `toqueParaVirar`. `apresentacao.test.mjs` aceita
+  `BAU_DIST_NORMAL` (build normal fora de `dist/`).
+
+| Execução (em sequência; build normal temporário no rascunho, servido na 5185, para não substituir o `dist/` do seu servidor na 5175; API e PostgreSQL descartáveis em 8001/55433) | Resultado |
+| --- | --- |
+| `npm test` (`BAU_DIST_NORMAL` = build normal temporário) | 60/60 |
+| `tests/apresentacao-browser.mjs`, preliminar 1 | **falhou** no próprio teste: `focus()` programático não ativa `:focus-visible`; corrigido para chegar à legenda por Tab |
+| mesma suíte, preliminar 2 | 22/22 |
+| `tests/apresentacao-browser.mjs`, rodadas `etapa10-1`, `etapa10-2` e `etapa10-3`, consecutivas e sem novas tentativas | 22/22 cada |
+| `npm run test:diagnostico` (falha controlada) | saída 1 com evidências (esperado) |
+| `tests/escape-paineis-browser.mjs` (novo; Álbum, conta e QR no build normal) | 3/3 |
+| Site normal: navegação 15, inclinação 9, câmera 13 (repetida no build final: 13), visual, assets, interface, contas 5, site normal × apresentação 4 | todas passaram |
+| QR (`--verificar`) | ok, arquivos inalterados |
+
+Capturas antes/depois, medições e um vídeo curto da revelação e da virada (`revelacao-e-virada.webm`)
+estão em `tests/artifacts/etapa10-visual/` (local, ignorado pelo Git). Desempenho:
+[DESEMPENHO.md](DESEMPENHO.md#etapa-10-05122026-entrada-ritual-carta-por-toque-e-luz-do-baú).
+
+**Não executado:** celular e câmera físicos, Firefox, Safari e leitor de tela; toque real (o toque
+foi emulado no Chromium).
+
+## Etapa 9.1 — diagnóstico dos testes, origem do teste de contas e aviso da apresentação (05/12/2026)
+
+Sem commit, na branch `modo-teste` (não trocada). Backend, banco, raridades e `IMPRESSAO/` sem
+mudança (os quatro arquivos de impressão têm o mesmo SHA-256 e o mesmo tamanho de antes).
+
+**1. Falha isolada da suíte da apresentação (etapa 9).**
+
+- **Falha histórica:** não reproduzida; **causa não identificada.** A 1ª execução da etapa 9
+  falhou sem registro da etapa nem do erro, enquanto a regressão pesada rodava em paralelo.
+- **Instrumentação nova** (`tests/diagnostico.mjs`, usada em `tests/apresentacao-browser.mjs`):
+  - etapas nomeadas com início, fim e duração, última ação e última verificação;
+  - build, origem, porta, navegador e carga do sistema;
+  - erros de console, `pageerror`, requisições que falharam e respostas HTTP ≥ 400;
+  - trace do Playwright de cada contexto (iniciado antes das ações e gravado antes de fechar,
+    inclusive numa exceção) e, na falha, captura de tela e estado de cada página e iframe;
+  - uma pasta por execução: `tests/artifacts/diagnostico/<suite>/<data-hora>-r<rodada>-p<pid>/`,
+    ignorada pelo Git e nunca sobrescrita;
+  - a falha original é preservada e a saída é 1, mesmo que a captura ou o fechamento do
+    navegador falhem;
+  - fila: as suítes instrumentadas esperam a outra terminar, para não disputar a GPU.
+- **Pontos frágeis encontrados no teste e corrigidos.** Nenhum foi comprovado como a causa histórica.
+  - Depois de "Reiniciar" durante a animação, o teste lia o estado da câmera na hora, mas o aviso
+    chega por `postMessage` (assíncrono). Agora espera a condição.
+  - O quadro da câmera era procurado pela URL num laço que podia seguir com `undefined`. Agora usa
+    o `contentFrame` do próprio iframe.
+  - Duas pausas fixas para afirmar "nada aconteceu" foram trocadas por uma ida e volta de mensagem
+    (a ordem das mensagens garante que as anteriores já foram tratadas).
+  - Resta uma janela fixa de 2,5 s, maior que a animação de 1,75 s, para provar que a carta não
+    aparece depois do reinício.
+- **Defeito do site encontrado pela suíte nova (reproduzido e corrigido):** com o Álbum aberto
+  (`?album=1`), o Escape que fecha o aviso também fechava o livro. O Álbum escuta Escape na
+  janela, na fase de captura. Agora o Álbum, o painel da conta e o QR ignoram o Escape que vem de
+  dentro de um `<dialog>` nativo. A regressão está na etapa `aviso-inicial`: outra aba em
+  `?album=1`, aviso fechado com Escape, livro aberto.
+
+**2. Teste de contas preso a `localhost:5175`.**
+
+- **Correção:** `tests/contas-browser.mjs` usava uma regex com `localhost:5175`. Agora valida o
+  link com `tests/link-redefinicao.mjs`, que analisa o link com `URL` e exige a origem de
+  `BAU_TEST_ORIGIN` (padrão `http://localhost:5175`), o caminho `/`, `?redefinir` e o token de
+  43 caracteres no fragmento.
+- **Configuração necessária:** a API de teste deve ter `PUBLIC_ORIGIN` e `ALLOWED_ORIGINS` iguais
+  a essa origem.
+- **Teste no Node** (`tests/link-redefinicao.test.mjs`): aceita 5175, 5185 e HTTPS; recusa porta,
+  host ou esquema diferentes, caminho errado, token malformado e credenciais na URL.
+
+**3. Aviso ao abrir a apresentação:**
+
+- diálogo "Modo de testes do Baú das Lendas" (`<dialog>` modal, só no build da apresentação);
+- estado só em memória: não volta ao navegar, volta ao atualizar ou abrir outra aba;
+- não liga a câmera nem sorteia;
+- mensagem própria no terminal do `npm run apresentar`. Ver [MODO-APRESENTACAO.md](MODO-APRESENTACAO.md#aviso-ao-abrir).
+
+| Execução (em sequência; site normal e API descartáveis em 5185/8001, PostgreSQL em 55433; a 5175 do usuário não foi usada) | Resultado |
+| --- | --- |
+| `npm run build` e `npm run build:apresentacao` | ok; o aviso não existe no pacote normal |
+| `npm test` (inclui os testes novos do link) | 59/59 |
+| `tests/apresentacao-browser.mjs`, execução preliminar | **falhou**: etapa `aviso-inicial` (defeito do Escape acima, comprovado pelas evidências salvas) |
+| mesma suíte depois da correção, execução preliminar 2 | 19/19 |
+| `npm run test:diagnostico` (falha controlada na etapa `abertura`) | saída 1; relatório "falha controlada"; trace, captura e estado salvos (verificação intencional, não é falha do site) |
+| `tests/apresentacao-browser.mjs`, rodadas `final-1`, `final-2` e `final-3`, consecutivas e sem novas tentativas | 19/19 cada (52 s, 51 s, 49 s; sem `pageerror`; os erros de console e o 500 são só os do cenário proposital do jsQR) |
+| `tests/contas-browser.mjs`, **arquivo real**, `BAU_TEST_ORIGIN=http://localhost:5185` | 5/5 |
+| Link de redefinição com `Host` e `X-Forwarded-Host` forjados | usa `PUBLIC_ORIGIN` (`http://localhost:5185`) |
+| `tests/apresentacao-normal-browser.mjs` (5185) | 4/4 (sem aviso no site normal) |
+| `scripts/gerar-qr-apresentacao.mjs --verificar` | ok, arquivos inalterados |
+| `npm run apresentar`: mensagem no terminal e Ctrl+C no próprio grupo de processos | ok |
+
+**Não executado:**
+- as demais suítes de navegador do site normal. A mudança do Escape no Álbum, no painel da conta e
+  no QR do site normal só foi exercitada indiretamente: `contas-browser` passou, mas não há teste
+  dedicado ao Escape desses painéis nesta rodada;
+- Firefox, Safari, leitor de tela e câmera física. As telas pequenas foram emuladas no Chromium.
+
+## Etapa 9 — modo de apresentação (05/12/2026)
+
+Sem commit, na cópia local (branch `modo-teste`, mesmo commit `de69037` da `new-implements`;
+nenhuma branch foi criada ou trocada). O modo de testes com vários baús, antes **adiado**,
+foi autorizado e implementado como **modo de apresentação**: um build separado, sem conta,
+sem API e sem banco, com a coleção só na memória da aba. Guia completo:
+[MODO-APRESENTACAO.md](MODO-APRESENTACAO.md).
+
+- **Uso:** `npm run apresentar` → http://localhost:5176. QR para imprimir:
+  `IMPRESSAO/QR-APRESENTACAO-A4.pdf` (PNG, SVG e LEIA-ME na mesma pasta).
+- **Separação:** `vite build --mode apresentacao` → `dist-apresentacao/`. O `public/modo.js`
+  só vira `true` nesse build (plugin no `vite.config.ts`), e a câmera da apresentação
+  (`apresentacao/estatico/`) só existe nele. O preview responde 404 a `/api`. No build normal,
+  os ramos da apresentação não entram no pacote (conferido).
+- **Memória:** a câmera abre num iframe da mesma origem dentro da página principal, que guarda
+  a coleção. A troca de dados é por `postMessage`, com origem, janela e formato conferidos e
+  rodada para descartar respostas atrasadas.
+- **Sorteio:** o mesmo do servidor (75/20/5, uniforme na categoria, sem repetidas), em
+  `src/apresentacao/colecao-temporaria.js`. Uma carta por toque válido (chave por toque).
+- **Backend:** não foi alterado. Não há bypass da cota, e o servidor continua exigindo conta,
+  QR da conta e uma carta por dia.
+
+| Verificação (05/12/2026) | Resultado |
+| --- | --- |
+| `npm test` (inclui sorteio 75/20/5 com aleatoriedade controlada, reinício, os dois builds e o QR) | 54/54 |
+| `npm run test:qr-apresentacao`: PNG e SVG renderizados no Chromium, PDF rasterizado por `pdftoppm` e Ghostscript a 100 e 300 dpi, símbolo de 80 mm, margem livre, regeneração idêntica | 8/8 |
+| `npm run test:apresentacao`: build, `/api` bloqueada, cookie de conta presente, câmera injetada com o PNG impresso | 4 execuções: a 1ª **falhou** (rodando em paralelo com a regressão pesada; a etapa e o erro não foram registrados); as 3 seguintes passaram (19/19 cada). Ver etapa 9.1: falha histórica não reproduzida, causa não identificada |
+| `tests/apresentacao-normal-browser.mjs`: site normal + API e banco descartáveis | 4/4 |
+| `npm run apresentar`: porta ocupada (avisa e para, nada encerrado) e Ctrl+C (encerra só o próprio servidor) | ok |
+| Regressão do site normal (build + API de testes na 5185/8001, PostgreSQL descartável criado por 01→02→04→03): navegação, inclinação, RA, interface, world-integration, cartas oficiais, assets, integração, visual, segurança, contas e `test:proxy` | 10 passaram na 1ª execução; **world-integration falhou** (rodando em paralelo com a suíte da apresentação) e passou repetido sozinho — causa não comprovada; **contas falhou** por esperar `localhost:5175` fixo no link e passou numa cópia reescrita em memória (isso não vale como aprovação do arquivo; corrigido e executado de verdade na etapa 9.1) |
+
+**Não executado:** testes do backend (backend não alterado); celular e câmera **físicos**
+(roteiro manual em MODO-APRESENTACAO.md); Firefox e Safari.
+
 ## Etapa 8.1 — ordem das travas na recuperação de senha (04/12/2026, noite)
 
 Branch `new-implements`, sobre o commit `de7c839`, sem commit. Atende ao item 1 da

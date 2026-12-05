@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { estimateQrPose, lerQrDoBau } from '/qr-pose.js';
 
 // Detector do QR do baú da conta (um por conta). Não usa imagem MIND, plano invisível ou alvo extra.
-// `codigo` = código do QR da conta logada: só esse QR vira alvo do baú. O QR de teste e o QR de
-// outra conta são reconhecidos (onTeste / onOutraConta), mas nunca posicionam nem abrem o baú.
+// `codigo` = código do QR da conta logada: só esse QR vira alvo do baú. O QR de teste, o QR de
+// outra conta, o QR da apresentação e QRs desconhecidos são avisados (onTeste / onOutraConta /
+// onApresentacao / onDesconhecido), mas nunca posicionam nem abrem o baú. No modo de apresentação
+// (`alvoApresentacao = true`, só no build da apresentação) o alvo passa a ser o QR de apresentação.
 // A pose é estimada dos quatro cantos; validação física está descrita em docs/VALIDACAO-VISUAL.md.
 // Vídeo e leitura são separados: com `video` (a prévia já aberta por ra-camera.js) o rastreador
 // só lê os quadros entre startScanning() e stopScanning() e nunca pede a câmera nem a encerra.
@@ -44,7 +46,8 @@ export class QRTrackerThree {
     if (this.ownsVideo) container.append(this.video, this.renderer.domElement);
     else container.append(this.renderer.domElement);
     this.found = false; this.hits = 0; this.lastScan = 0; this.lastFound = 0;
-    this.codigo = null; this.onTeste = null; this.onOutraConta = null;
+    this.codigo = null; this.alvoApresentacao = false;
+    this.onTeste = null; this.onOutraConta = null; this.onApresentacao = null; this.onDesconhecido = null;
     // poseVersion muda a cada pose nova/perda do alvo: a página só redesenha nesses momentos.
     // scanInterval começa em 100 ms e só aumenta se a leitura estiver custando caro no aparelho
     // (a resolução analisada continua a mesma, para não piorar o reconhecimento).
@@ -123,9 +126,15 @@ export class QRTrackerThree {
     const result = this.decoder(pixels.data,width,height,{ inversionAttempts: 'dontInvert' });
     let pose = null;
     const lido = result ? lerQrDoBau(result.data, window.location.origin) : null;
+    // Alvo do baú: no site normal, só o QR da conta logada; no modo de apresentação, só o QR de
+    // apresentação (alvoApresentacao). Os demais são avisados e nunca posicionam nem abrem o baú.
+    const alvo = this.alvoApresentacao ? lido?.tipo === 'apresentacao'
+      : Boolean(lido?.tipo === 'conta' && this.codigo && lido.codigo === this.codigo);
     if (lido?.tipo === 'teste') this.onTeste?.(now);
-    else if (lido?.tipo === 'conta' && lido.codigo !== this.codigo) this.onOutraConta?.(now);
-    if (lido?.tipo === 'conta' && this.codigo && lido.codigo === this.codigo) {
+    else if (lido?.tipo === 'conta' && !alvo) this.onOutraConta?.(now);
+    else if (lido?.tipo === 'apresentacao' && !alvo) this.onApresentacao?.(now);
+    else if (result && !lido) this.onDesconhecido?.(now);
+    if (alvo) {
       const l = result.location;
       pose = estimateQrPose([l.topLeftCorner,l.topRightCorner,l.bottomRightCorner,l.bottomLeftCorner],width,height);
     }

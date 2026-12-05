@@ -1,3 +1,5 @@
+import { QR_APRESENTACAO } from './qr-apresentacao.js';
+
 // Pose planar aproximada: QR com largura 1, câmera pinhole sem calibração de lente.
 // O referencial retornado é o do Three.js (câmera olha para -Z).
 function solve(rows) {
@@ -48,9 +50,11 @@ export function estimateQrPose(corners, width, height, fov = 60) {
 
 // QR do baú: `<origem>/ra.html#bau=<código da conta>` (um por conta, gerado pelo servidor) ou o
 // QR de teste `<origem>/ra.html#teste-leitura`. Os antigos QR fixos (site e /ra.html sem código)
-// não são mais aceitos. Devolve { tipo: 'conta', codigo } | { tipo: 'teste' } | null.
+// não são mais aceitos. O QR do modo de apresentação é um texto fixo (qr-apresentacao.js), comparado
+// por igualdade exata. Devolve { tipo: 'conta', codigo } | { tipo: 'teste' } | { tipo: 'apresentacao' } | null.
 export const QR_TESTE = 'teste-leitura';
 export function lerQrDoBau(value, origin) {
+  if (value === QR_APRESENTACAO) return { tipo: 'apresentacao' };
   let url;
   try { url = new URL(value); } catch { return null; }
   if (url.origin !== new URL(origin).origin || url.pathname !== '/ra.html' || url.search) return null;

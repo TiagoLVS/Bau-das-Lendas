@@ -1,5 +1,9 @@
 BAÚ DAS LENDAS
 
+MODO DE APRESENTAÇÃO (sem conta, sem banco, vários baús): npm run apresentar
+  -> http://localhost:5176 · QR para imprimir: IMPRESSAO/QR-APRESENTACAO-A4.pdf
+  As cartas ficam só na aba (atualizar ou fechar começa do zero). docs/MODO-APRESENTACAO.md
+
 Uso local (sem Docker): README.md — atalho: bash scripts/iniciar-local.sh
   (Windows: scripts\iniciar-local.ps1). O site compilado abre em http://localhost:5175.
 Banco pelo pgAdmin: database/README.md · Backend: backend/README.md

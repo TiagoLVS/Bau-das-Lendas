@@ -5,6 +5,7 @@
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -13,10 +14,22 @@
 import Conta, { capturarTokenDeRedefinicao, type ModoConta } from './Conta'
 import { api, notifyAuth, type User } from './api'
 import { CAMINHO_RA } from './urls'
+import ControlesApresentacao from './apresentacao/ControlesApresentacao'
+import AvisoApresentacao from './apresentacao/AvisoApresentacao'
+import type { ColecaoTemporaria } from './apresentacao/colecao-temporaria.js'
+
+// Modo de apresentação: decidido NA COMPILAÇÃO (vite build --mode apresentacao → dist-apresentacao/).
+// O Vite troca import.meta.env.MODE por um texto fixo; no build normal esta constante vira `false`
+// e os ramos da apresentação (câmera em iframe, coleção temporária) nem entram no pacote. Nada no
+// endereço (?demo=1), no armazenamento do navegador ou em cabeçalhos muda isso. Fica definida aqui
+// (e não num módulo à parte) para o empacotador conseguir removê-los. Estáticos: public/modo.js.
+const APRESENTACAO = import.meta.env.MODE === 'apresentacao'
 
 // O livro e os marcadores só carregam quando forem abertos.
 const Album = lazy(() => import('./Album'))
 const Portais = lazy(() => import('./Portais'))
+// Câmera da apresentação: pacote próprio, só no build da apresentação.
+const CameraApresentacao = APRESENTACAO ? lazy(() => import('./apresentacao/CameraApresentacao')) : null
 
 const Laboratorio =
   import.meta.env.DEV &&
@@ -24,7 +37,7 @@ const Laboratorio =
     ? lazy(() => import('./experience/hauntings/HauntingPanel'))
     : null
 
-type Painel = 'album' | 'portais' | 'conta' | null
+type Painel = 'album' | 'portais' | 'conta' | 'camera' | null
 
 // Preferência salva pelo antigo botão de ondas (modo econômico). O botão foi removido e
 // esse estado herdado não pode mais esconder a casa nem desligar efeitos: é descartado.
@@ -50,31 +63,53 @@ class Contencao extends Component<
 }
 
 // Entrada leve: o corredor e o portal da cena 3D original da main (World3D), renderizados uma
-// vez em imagem (public/entrada/), e dois castiçais com velas nas laterais em CSS/SVG.
-// Nada de WebGL, iframe, áudio ou laço da casa nesta tela.
-function Castical({ lado }: { lado: 'esquerda' | 'direita' }) {
+// vez em imagem (public/entrada/), com uma camada estática por cima (pentagrama gasto no piso e
+// sangue antigo nas paredes, alinhados à perspectiva: scripts/gerar-entrada-ritual.mjs) e duas
+// lanternas de parede em SVG/CSS. Nada de WebGL, iframe, áudio ou laço da casa nesta tela; as
+// únicas animações são as duas chamas (paradas com movimento reduzido).
+function Lanterna({ lado }: { lado: 'esquerda' | 'direita' }) {
+  const bronze = `lanterna-bronze-${lado}`, vidro = `lanterna-vidro-${lado}`, cera = `lanterna-cera-${lado}`
   return (
-    <div className={`castical castical-${lado}`}>
-      <span className="castical-halo" />
-      <span className="vela-chama" />
-      <svg viewBox="0 0 60 160" className="castical-peca" focusable="false">
+    <div className={`lanterna lanterna-${lado}`}>
+      <span className="lanterna-halo" />
+      <svg viewBox="0 0 100 220" className="lanterna-peca" focusable="false">
         <defs>
-          <linearGradient id={`cera-${lado}`} x1="0" x2="1">
-            <stop offset="0" stopColor="#7d6f5c" /><stop offset=".45" stopColor="#e9dcc0" /><stop offset="1" stopColor="#5e5244" />
+          <linearGradient id={bronze} x1="0" x2="1">
+            <stop offset="0" stopColor="#21170f" /><stop offset=".45" stopColor="#7a5a33" /><stop offset=".6" stopColor="#5b4126" /><stop offset="1" stopColor="#1b130c" />
           </linearGradient>
-          <linearGradient id={`bronze-${lado}`} x1="0" x2="1">
-            <stop offset="0" stopColor="#2c2016" /><stop offset=".5" stopColor="#8a6a3f" /><stop offset="1" stopColor="#24190f" />
+          <radialGradient id={vidro} cx=".5" cy=".62" r=".6">
+            <stop offset="0" stopColor="#ffcf8a" stopOpacity=".38" /><stop offset=".6" stopColor="#b9773a" stopOpacity=".14" /><stop offset="1" stopColor="#3a2a1a" stopOpacity=".1" />
+          </radialGradient>
+          <linearGradient id={cera} x1="0" x2="1">
+            <stop offset="0" stopColor="#8a7b63" /><stop offset=".5" stopColor="#efe2c5" /><stop offset="1" stopColor="#7d6e58" />
           </linearGradient>
         </defs>
-        <path d="M30 18 v-5" stroke="#1d1712" strokeWidth="1.4" />
-        <path d="M23 20 Q30 16 37 20 V70 H23 Z" fill={`url(#cera-${lado})`} />
-        <path d="M35 21 q2 9 0 14 q-2 3 -1 7" stroke="#f2e7cf" strokeWidth="2" fill="none" opacity=".7" />
-        <ellipse cx="30" cy="72" rx="17" ry="4.5" fill={`url(#bronze-${lado})`} />
-        <path d="M27 75 h6 l2 48 h-10 z" fill={`url(#bronze-${lado})`} />
-        <ellipse cx="30" cy="98" rx="6" ry="3" fill={`url(#bronze-${lado})`} />
-        <path d="M14 152 Q30 126 46 152 Z" fill={`url(#bronze-${lado})`} />
-        <ellipse cx="30" cy="152" rx="17" ry="4" fill="#1a130d" />
+        {/* espelho preso à parede e braço curvo */}
+        <path d="M3 146 Q2 140 8 138 L13 138 Q17 140 17 146 L17 196 Q17 202 13 203 L8 203 Q2 202 3 196 Z" fill={`url(#${bronze})`} />
+        <ellipse cx="10" cy="171" rx="3.2" ry="5" fill="#140e09" opacity=".7" />
+        <path d="M16 172 C34 172 47 180 54 168" stroke={`url(#${bronze})`} strokeWidth="6" fill="none" strokeLinecap="round" />
+        <path d="M22 176 C30 186 40 186 46 178" stroke="#2a1d12" strokeWidth="2.2" fill="none" />
+        {/* base, gaiola com vidro, vela e ornamentos */}
+        <path d="M44 176 L56 194 L68 176 Z" fill={`url(#${bronze})`} />
+        <path d="M36 150 L76 150 L70 166 L42 166 Z" fill={`url(#${bronze})`} />
+        <rect x="35" y="84" width="42" height="66" fill={`url(#${vidro})`} />
+        <rect x="52" y="122" width="8" height="28" rx="1.5" fill={`url(#${cera})`} />
+        <g stroke={`url(#${bronze})`} fill="none">
+          <path d="M35 84 V150 M77 84 V150" strokeWidth="3.4" />
+          <path d="M46 84 V150 M56 84 V150 M66 84 V150" strokeWidth="1.6" />
+          <path d="M35 141 Q40.5 132 46 141 Q51 132 56 141 Q61 132 66 141 Q71.5 132 77 141" strokeWidth="1.8" />
+          <path d="M35 93 Q40.5 99 46 93 Q51 99 56 93 Q61 99 66 93 Q71.5 99 77 93" strokeWidth="1.4" />
+        </g>
+        <rect x="33" y="146" width="46" height="5" fill={`url(#${bronze})`} />
+        <rect x="33" y="80" width="46" height="5" fill={`url(#${bronze})`} />
+        {/* cobertura, capitel e ponta */}
+        <path d="M27 81 L85 81 L74 60 L38 60 Z" fill={`url(#${bronze})`} />
+        <path d="M38 60 L56 81 M74 60 L56 81" stroke="#1a120b" strokeWidth="1" opacity=".6" />
+        <rect x="47" y="52" width="18" height="9" rx="2" fill={`url(#${bronze})`} />
+        <circle cx="56" cy="46" r="4" fill={`url(#${bronze})`} />
+        <path d="M56 18 L60 40 L56 43 L52 40 Z" fill={`url(#${bronze})`} />
       </svg>
+      <span className="vela-chama" />
     </div>
   )
 }
@@ -83,8 +118,8 @@ function EntradaComVelas() {
   return (
     <div className="entrada-cena" aria-hidden="true">
       <div className="entrada-quadro">
-        <Castical lado="esquerda" />
-        <Castical lado="direita" />
+        <Lanterna lado="esquerda" />
+        <Lanterna lado="direita" />
       </div>
     </div>
   )
@@ -92,13 +127,15 @@ function EntradaComVelas() {
 
 // Link de recuperação de senha (/?redefinir#token=…): lido uma única vez, ao carregar o
 // módulo, e removido do endereço na hora (ver Conta.tsx). O token fica só nesta variável.
-const tokenRedefinicao = capturarTokenDeRedefinicao()
+const tokenRedefinicao = APRESENTACAO ? null : capturarTokenDeRedefinicao()
 
 function estadoInicial(): { painel: Painel; modo: ModoConta; carta: string | null } {
   const query = new URLSearchParams(window.location.search)
   const pedido = query.get('modo')
   const modo: ModoConta = pedido === 'inscrever' || pedido === 'esqueci' || pedido === 'redefinir' ? pedido : 'entrar'
   const carta = query.get('carta')
+  // Apresentação: sem conta e sem QR pessoal; só o Álbum pode ser pedido pelo endereço.
+  if (APRESENTACAO) return { painel: query.has('album') ? 'album' : null, modo, carta }
   if (query.has('conta')) return { painel: 'conta', modo, carta }
   // ?lendas era o dossiê independente, removido: o destino compatível é o próprio livro.
   if (query.has('album') || query.has('lendas')) return { painel: 'album', modo, carta }
@@ -109,9 +146,10 @@ function estadoInicial(): { painel: Painel; modo: ModoConta; carta: string | nul
 
 function useSessao() {
   const [estado, setEstado] = useState<{ user: User | null; carregando: boolean; erro: string }>(
-    { user: null, carregando: true, erro: '' })
+    { user: null, carregando: !APRESENTACAO, erro: '' })
 
   const carregar = useCallback(async () => {
+    if (APRESENTACAO) return    // apresentação: nenhuma consulta à conta (nem com cookie de sessão)
     try {
       const user = await api<User>('/auth/me')
       setEstado({ user, carregando: false, erro: '' })
@@ -122,6 +160,7 @@ function useSessao() {
   }, [])
 
   useEffect(() => {
+    if (APRESENTACAO) return
     void carregar()
     const aoMudar = () => void carregar()
     const aoVoltar = (evento: PageTransitionEvent) => { if (evento.persisted) void carregar() }
@@ -152,6 +191,32 @@ function useSessao() {
   return { ...estado, definir }
 }
 
+// Coleção temporária da apresentação: criada uma vez por instância desta página e mantida só em
+// memória (src/apresentacao/). Navegar entre Início, casa, Câmera e Álbum não a recria;
+// atualizar ou fechar a aba a descarta. `versao` muda a cada carta/reinício.
+function useColecaoDaApresentacao() {
+  const [colecao, setColecao] = useState<ColecaoTemporaria | null>(null)
+  const [versao, setVersao] = useState(0)
+  const [falhou, setFalhou] = useState(false)
+  useEffect(() => {
+    if (!APRESENTACAO) return
+    let vivo = true
+    import('./apresentacao/sessao')
+      .then(m => { if (vivo) setColecao(atual => atual ?? m.criarColecaoDaApresentacao()) })
+      .catch(() => { if (vivo) setFalhou(true) })
+    return () => { vivo = false }
+  }, [])
+  useEffect(() => {
+    if (!colecao) return
+    const sair = colecao.assinar(() => setVersao(v => v + 1))
+    return () => { sair() }
+  }, [colecao])
+  return { colecao, versao, falhou }
+}
+
+const PROGRESSO_VAZIO = { total: 60, obtained: 0, remaining: 60, complete: false }
+const TEMPORARIA_VAZIA = { cartas: [], progresso: PROGRESSO_VAZIO }
+
 // Endereço da casa da main (public/casa/), em modo embutido: o cabeçalho é o deste app.
 // z: posição da câmera virtual a retomar (estado leve guardado ao abrir o Álbum/conta).
 function enderecoCasa(z: number | null) {
@@ -173,6 +238,13 @@ export default function App() {
   const [cartaAlbum, setCartaAlbum] = useState<string | null>(inicial.carta)
   const [aviso, setAviso] = useState('')
   const sessao = useSessao()
+  const { colecao, versao, falhou: falhaApresentacao } = useColecaoDaApresentacao()
+  // Aviso inicial da apresentação: só em memória (nenhum cookie ou armazenamento). Atualizar ou abrir
+  // outra aba mostra de novo; navegar entre Início, casa, Câmera e Álbum ou reiniciar a coleção, não.
+  const [avisoAberto, setAvisoAberto] = useState(APRESENTACAO)
+  const progressoApresentacao = colecao?.progresso() ?? PROGRESSO_VAZIO
+  // Recalculado só quando a coleção muda (versao).
+  const temporaria = useMemo(() => colecao ? { cartas: colecao.cartas(), progresso: colecao.progresso() } : null, [colecao, versao])
 
   const menuRef = useRef<HTMLElement>(null)
   const siteRef = useRef<HTMLElement>(null)
@@ -261,9 +333,16 @@ export default function App() {
   }, [painel])
 
   const abrirConta = useCallback((modo?: ModoConta) => {
+    if (APRESENTACAO) return   // apresentação: sem conta
     if (painel === null) { lembrarFoco(); lembrarCasa() }
     if (modo) setModoConta(modo)
     setPainel('conta')
+  }, [painel])
+
+  // Apresentação: a câmera abre dentro desta página (a coleção da aba continua viva).
+  const abrirCamera = useCallback(() => {
+    if (painel === null) { lembrarFoco(); lembrarCasa() }
+    setPainel('camera')
   }, [painel])
 
   // Início: fecha painéis, descarrega a casa e volta à abertura leve.
@@ -274,6 +353,13 @@ export default function App() {
     retornoFoco.current = null
     window.requestAnimationFrame(() => entrarRef.current?.focus())
   }
+
+  const enviarColecaoParaCasa = useCallback(() => {
+    if (!temporaria) return
+    try {
+      casaRef.current?.contentWindow?.postMessage({ bau: true, tipo: 'colecao', cartas: temporaria.cartas }, window.location.origin)
+    } catch { /* casa ainda carregando */ }
+  }, [temporaria])
 
   // Pedidos vindos da casa (mesma origem): abrir o livro numa carta, a conta ou a câmera.
   useEffect(() => {
@@ -286,10 +372,16 @@ export default function App() {
       if (dados.tipo === 'erro') setEstadoCasa('erro')
       if (dados.tipo === 'abrir-album') abrirAlbum(typeof dados.carta === 'string' ? dados.carta : null)
       if (dados.tipo === 'abrir-conta') abrirConta('entrar')
+      // Apresentação: a casa pede a coleção da aba (selos "no Grimório") e a câmera desta página.
+      if (APRESENTACAO && dados.tipo === 'pedir-colecao') enviarColecaoParaCasa()
+      if (APRESENTACAO && dados.tipo === 'abrir-camera') abrirCamera()
     }
     window.addEventListener('message', aoReceber)
     return () => window.removeEventListener('message', aoReceber)
-  }, [abrirAlbum, abrirConta])
+  }, [abrirAlbum, abrirConta, abrirCamera, enviarColecaoParaCasa])
+
+  // Apresentação: a casa recebe a coleção ao carregar e a cada carta ou reinício.
+  useEffect(() => { if (APRESENTACAO) enviarColecaoParaCasa() }, [enviarColecaoParaCasa])
 
   const sair = useCallback(async () => {
     try {
@@ -319,11 +411,20 @@ export default function App() {
 
   const naInicio = painel === null && !casaAberta
 
+  const fecharAviso = useCallback(() => {
+    setAvisoAberto(false)
+    // Foco num ponto útil da página: "Entrar na casa" na abertura; senão, o primeiro item do menu.
+    window.requestAnimationFrame(() =>
+      (entrarRef.current ?? document.querySelector<HTMLElement>('.grimorio-fechar, .menu-principal button'))?.focus())
+  }, [])
+
   return (
     <main
       ref={siteRef}
       className={`site${painel ? ' com-painel' : ''}`}
     >
+      {APRESENTACAO && avisoAberto && <AvisoApresentacao aoFechar={fecharAviso} />}
+
       {Laboratorio && (
         <Suspense fallback={null}>
           <Laboratorio />
@@ -347,9 +448,15 @@ export default function App() {
             >
               Entrar na casa <span aria-hidden="true">→</span>
             </button>
-            <a className="limiar-camera" href={CAMINHO_RA} tabIndex={painel ? -1 : undefined}>
-              Abrir o baú pela câmera <span aria-hidden="true">↗</span>
-            </a>
+            {APRESENTACAO ? (
+              <button type="button" className="limiar-camera" onClick={abrirCamera} tabIndex={painel ? -1 : undefined}>
+                Abrir o baú pela câmera <span aria-hidden="true">↗</span>
+              </button>
+            ) : (
+              <a className="limiar-camera" href={CAMINHO_RA} tabIndex={painel ? -1 : undefined}>
+                Abrir o baú pela câmera <span aria-hidden="true">↗</span>
+              </a>
+            )}
           </section>
         </>
       )}
@@ -380,7 +487,7 @@ export default function App() {
         </div>
       )}
 
-      <header className="menu" ref={menuRef}>
+      <header className={APRESENTACAO ? 'menu menu-modo-apresentacao' : 'menu'} ref={menuRef}>
         <button
           type="button"
           className="marca"
@@ -405,9 +512,18 @@ export default function App() {
           >
             Álbum
           </button>
-          <a href={CAMINHO_RA}>Câmera</a>
+          {APRESENTACAO ? (
+            <button type="button" aria-current={painel === 'camera' ? 'page' : undefined} onClick={abrirCamera}>
+              Câmera
+            </button>
+          ) : (
+            <a href={CAMINHO_RA}>Câmera</a>
+          )}
         </nav>
 
+        {APRESENTACAO ? (
+          <ControlesApresentacao progresso={progressoApresentacao} aoReiniciar={() => colecao?.reiniciar()} />
+        ) : (
         <div className="menu-conta">
           {sessao.carregando ? (
             <span className="menu-conta-carregando" aria-hidden="true">···</span>
@@ -448,8 +564,23 @@ export default function App() {
             </>
           )}
         </div>
+        )}
         {aviso && <p className="menu-aviso" role="status">{aviso}</p>}
       </header>
+
+      {painel === 'camera' && CameraApresentacao && (
+        colecao ? (
+          <Contencao aoFalhar={fecharPainel}>
+            <Suspense fallback={<p className="carregando-painel" role="status">Abrindo a câmera…</p>}>
+              <CameraApresentacao colecao={colecao} aoAbrirAlbum={abrirAlbum} aoFechar={fecharPainel} />
+            </Suspense>
+          </Contencao>
+        ) : (
+          <p className="carregando-painel" role="status">
+            {falhaApresentacao ? 'Não foi possível preparar a apresentação. Confira se o servidor continua aberto e atualize a página.' : 'Abrindo a câmera…'}
+          </p>
+        )
+      )}
 
       {painel === 'portais' && (
         <Contencao aoFalhar={fecharPainel}>
@@ -510,7 +641,8 @@ export default function App() {
               aoFechar={fecharPainel}
               usuario={sessao.user}
               carta={cartaAlbum}
-              aoEntrar={(modo) => abrirConta(modo)}
+              aoEntrar={APRESENTACAO ? undefined : (modo) => abrirConta(modo)}
+              temporaria={APRESENTACAO ? temporaria ?? TEMPORARIA_VAZIA : undefined}
             />
           </Suspense>
         </Contencao>
@@ -522,7 +654,7 @@ export default function App() {
 function PainelTeclado({ aoFechar }: { aoFechar: () => void }) {
   useEffect(() => {
     const aoTeclar = (evento: KeyboardEvent) => {
-      if (evento.key === 'Escape') aoFechar()
+      if (evento.key === 'Escape' && !(evento.target as Element | null)?.closest?.('dialog')) aoFechar()
     }
     window.addEventListener('keydown', aoTeclar)
     return () => window.removeEventListener('keydown', aoTeclar)

@@ -175,13 +175,13 @@ try {
     await page.waitForTimeout(600)
     const tilt = await page.locator('.inspecao-inclinacao').evaluate(el => [parseFloat(el.style.getPropertyValue('--rx')), parseFloat(el.style.getPropertyValue('--ry'))])
     assert.ok(Math.abs(tilt[0]) > 5 && Math.abs(tilt[1]) > 5, `inclinação no Grimório: ${tilt}`)
-    await page.getByRole('button', { name: 'Virar carta' }).click()
+    await page.getByRole('button', { name: /na carta para virar/ }).click()
     await page.getByRole('heading', { name: 'O relato', exact: true }).waitFor()
     assert.ok(Math.abs(parseFloat(await page.locator('.inspecao-inclinacao').evaluate(el => el.style.getPropertyValue('--rx')))) > 5)
     await page.keyboard.press('Escape')
     await page.locator('.inspecao').waitFor({ state: 'detached' })
     assert.equal(await page.locator('.inclinacao-controle').count(), 0)
-    ok('Grimório: inclinação na carta em inspeção, "Virar carta" preservado, controle removido ao fechar')
+    ok('Grimório: inclinação na carta em inspeção, virar pela legenda acessível (o antigo botão "Virar carta" saiu na etapa 10), controle removido ao fechar')
     await context.close()
   }
 } finally {
