@@ -234,10 +234,20 @@ Mesmas otimizações do site normal, sem nenhuma animação contínua nova:
 O catálogo da apresentação (46 kB) só é carregado quando a página precisa dele. Não foi
 adicionada nenhuma dependência ao site.
 
-## Roteiro manual no celular (não executado: sem aparelho disponível)
+## Roteiro manual no celular (Galaxy A34 / Firefox Android pendente)
 
-A câmera simulada dos testes **não** substitui um aparelho físico. Antes da apresentação, num
-celular com o endereço HTTPS:
+A câmera simulada e o Chromium desktop dos testes **não** substituem o aparelho físico nem o
+Firefox Android. Depois da publicação (ou num servidor HTTPS local), conferir no **Galaxy A34**:
+
+1. **Cache frio e depois quente:** abrir em aba anônima/nova, dispensar o aviso ("Entendi, continuar") e tocar em **Entrar na casa**; atualizar e repetir com cache quente. Anotar se o aviso passa de "Abrindo a casa…" / "Preparando o jardim e a entrada…" para o jardim ou se aparece o quadro de erro (anotar o código e a etapa técnica exibidos).
+2. **Retrato e paisagem:** girar o aparelho ainda no jardim e dentro do corredor, conferindo se há rolagem lateral, corte ou tela cinza.
+3. **Jardim e personagens:** aguardar alguns segundos no portão para confirmar Chapeuzinho e o lobo atravessando o caminho, as janelas acesas e a porta abrindo ao caminhar até ela (arrastar para cima no jardim ou tocar em **SEGUIR AS PEGADAS**).
+4. **Corredor, portas e quadros:** entrar, deslizar pelo corredor até outras alas, abrir uma porta pelo toque, tocar num quadro fora de foco (aproxima) e em foco (abre no Álbum), e voltar ao portão.
+5. **Alternar painéis e segundo plano:** ir de Casa → Álbum → Câmera (apontar para `IMPRESSAO/QR-APRESENTACAO-A4.pdf`, abrir baús) → Casa; trocar de aplicativo ou deixar a aba em segundo plano por ~30 s e voltar.
+6. **Recuperação de erro (se ocorrer ou simulando modo avião ao entrar na casa):** conferir que **Tentar novamente**, **Voltar ao início** e o cabeçalho continuam operáveis.
+7. **Dados para diagnóstico (se a tela vazia persistir):** informar versão exata do Firefox e do Android, se o Chrome no mesmo A34 abre a casa normalmente e o que aparece em **Diagnóstico: etapa / código** (ou no console remoto via `about:debugging`, executando `scripts/medir-casa-console.js`).
+
+Roteiro geral de apresentação (câmera e QR):
 
 1. Abrir o endereço: aparecem "Modo de apresentação" e "0/60".
 2. Câmera → INICIAR CÂMERA → permitir. Apontar para o QR impresso a ~25–40 cm: aparece o baú.
@@ -251,9 +261,11 @@ celular com o endereço HTTPS:
 ## Testes
 
 ```bash
-npm test                          # Node: sorteio/raridades/reinício, builds, QR, leitor, link de redefinição
+npm test                          # Node: sorteio/raridades/reinício, builds, QR, leitor, link, casa progressiva
 npm run test:qr-apresentacao      # PNG e SVG renderizados no Chromium, PDF rasterizado, regeneração idêntica
 npm run build:apresentacao && npm run test:apresentacao   # navegador contra o build, API bloqueada, aviso
+npm run build:pages && npm run test:pages                 # apresentação na subpasta (/Bau-das-Lendas/)
+npm run build:pages && node tests/casa-progressiva-browser.mjs   # carga progressiva, cache, falhas e cancelamento
 npm run test:diagnostico          # falha CONTROLADA: confere que as evidências são salvas e a saída é 1
 BAU_TEST_ORIGIN=http://localhost:5185 node tests/apresentacao-normal-browser.mjs   # site normal + API de TESTES
 ```
@@ -357,6 +369,13 @@ Resultados: [CORRECOES-E-VALIDACAO-LOCAL.md](CORRECOES-E-VALIDACAO-LOCAL.md#etap
 **Etapa 10.3 (casa):** `public/casa/css/estilo.css` (afastamento dos quadros, ponteiro só no quadro e
 nos botões da ficha), `public/casa/js/decor.js` (portas), `public/casa/js/gore.js` (marcas que
 acompanham as portas), `public/casa/js/corredor.js` (alvo do clique) e `tests/casa-quadros-browser.mjs` (novo).
+
+**Etapa 12 (carga progressiva e diagnóstico da casa):** `public/casa/js/diagnostico.js` (novo),
+`scripts/gerar-jardim-estatico.mjs` (novo, gera `public/casa/img/jardim/*.webp` e
+`public/casa/img/texturas/*.webp`), `public/casa/index.html`, `public/casa/css/estilo.css`,
+`public/casa/js/corredor.js`, `jardim.js`, `decor.js`, `gore.js`, `texturas.js`, `planta.js`,
+`aparicoes.js`, `easter-eggs.js`, `main.js`, `src/App.tsx`, `src/style.css`,
+`tests/casa-progressiva-browser.mjs` e `tests/casa-progressiva.test.mjs`.
 
 O backend não foi alterado: não há bypass da cota e o servidor continua exigindo conta, QR da
 conta e uma carta por dia.

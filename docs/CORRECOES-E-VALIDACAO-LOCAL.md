@@ -3,8 +3,100 @@
 Base: `main` de <https://github.com/TiagoLVS/Bau-das-Lendas>, commit
 `89485a08d6864e78266c8829d4c5d4c4073799bf` (conferido com `git fetch`: a `main` remota não
 mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitHub, publicado
-ou implantado. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
+ou implantado automaticamente nesta etapa. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
+
+## Etapa 12 — carregamento progressivo real da casa, diagnóstico e recuperação (05–06/12/2026)
+
+Na branch `modo-teste`, sobre o commit `b9b92fe25f69e9e69c19e81dfe00bff5bed1fec2` (no qual a
+etapa 11 já havia sido enviada e publicada no GitHub Pages pelo workflow `Pages · apresentação`).
+Sem commit, push, merge ou alteração de `main` / `new-implements`.
+
+**Problema relatado (em aberto no aparelho físico):** no **Samsung Galaxy A34 (Android, Firefox)**,
+a abertura do site publicado abre normalmente, mas ao tocar em **Entrar na casa** surge o aviso de
+carregamento e em seguida a área da casa fica vazia/cinza, impedindo continuar. A versão exata do
+Firefox/Android e o comportamento no Chrome do mesmo aparelho ainda não foram informados.
+
+**Hipóteses investigadas no código (`b9b92fe`):**
+1. **Pico síncrono de inicialização (~1 s no desktop, ~2 s em CPU 4×):** `corredor.js::construir()`
+   ainda gerava todas as 8 texturas procedurais em `<canvas>`, criava todas as paredes, 60 quadros,
+   portas, marcas de `gore.js` e o jardim inteiro (6.670–6.708 nós de pico) antes de
+   `registrarTrechos()` remover os pedaços e guardá-los como strings HTML.
+2. **Superfícies gigantes e SVGs duplicados no jardim:** `jardim.js` criava 9 cópias completas do SVG
+   de 62 kB da fachada (`3600 × 3300` px cada), um `<canvas>` de `2800 × 2400` px esticado para
+   `7000 × 6000` CSS px, 6 SVGs de estrelas de `4000 × 2200` px e 10 árvores recursivas. Em GPU
+   móvel / WebRender, alocação ou reset de superfície fora dos limites pode resultar em quadro vazio.
+3. **`pronta` enviada antes do primeiro ciclo:** `main.js` enviava `{ tipo: 'pronta' }` após o fim
+   síncrono de `iniciar()`, antes de `quadro()` executar no `requestAnimationFrame` e antes de haver
+   qualquer tratamento global de falha em scripts/módulos/ciclo dentro do iframe.
+
+**O que NÃO foi possível comprovar localmente:** Firefox não está instalado nesta máquina (o wrapper
+`/usr/bin/firefox` exige o snap, ausente, e o Playwright local tem apenas Chromium 147 / `chromium-1248`)
+e não há aparelho Android físico acessível. Portanto, a tela vazia/cinza **não foi reproduzida**
+localmente e sua causa específica no Firefox Android **permanece em aberto** até validação no A34.
+
+**Mudanças implementadas:**
+- **Diagnóstico e recuperação confiável (`public/casa/js/diagnostico.js`, `public/casa/index.html`, `src/App.tsx`, `src/style.css`):**
+  - `diagnostico.js` (script externo carregado antes de `config.js`, compatível com CSP) captura
+    erros precoces de `<script>`/`<link>`, erros de execução, rejeições não tratadas e falhas do laço
+    `quadro()`, diferenciando recursos opcionais (artes ausentes, árvores distantes) de falhas
+    críticas. Guarda fases, tarefas longas, dimensões e erros apenas em memória.
+  - `main.js` só libera `pronta` quando o primeiro ciclo `quadro()` conclui sem erro com dimensões
+    válidas de `#palco`, `Bau.lendas.length === 60`, `kit` e transformações aplicadas.
+  - `src/App.tsx` acompanha fases (`recursos`, `catalogo`, `montagem-inicial`, `primeiro-ciclo`),
+    verifica `onError` e `onLoad` do iframe e, em erro ou timeout (25 s), exibe mensagem simples com
+    **Tentar novamente**, **Voltar ao início** e linha técnica discreta (etapa/código/detalhe).
+- **Carregamento progressivo real (`public/casa/js/corredor.js`, `decor.js`, `gore.js`, `jardim.js`, `main.js`):**
+  - `decor.receitas(kit)` e `gore.receitas(kit)` retornam descritores leves (sem criar DOM, `Bau.olho()`
+    ou `data:image/svg+xml` na entrada), mantendo o estado das 7 portas fora do DOM e o cache de
+    marcas limitado (64 entradas).
+  - `corredor.js` cria apenas os 8 contêineres estruturais permanentes (paredes, chão, teto, fundo
+    oculto até o fim e 3 planos de névoa) e agrupa receitas leves em 27 trechos de 800 px. HTML/SVG
+    e nós são materializados só quando o trecho entra na janela de carga e reciclados pelo cache LRU
+    (`CACHE_TRECHOS = 4`).
+  - `iniciar()` é assíncrono em fatias cedidas por `requestAnimationFrame` com `AbortController`
+    ligado a `pagehide` (cancelando timers, listeners, `fetch` e montagens se o usuário sair no meio).
+  - Ao retomar dentro do corredor (`?z=…`), `jardim.js` adia a montagem do jardim até o usuário voltar
+    para perto da entrada (`camZ < -850`).
+- **Recursos estáticos pré-gerados do jardim e texturas (`scripts/gerar-jardim-estatico.mjs`, `public/casa/img/jardim/`, `public/casa/img/texturas/`, `public/casa/js/texturas.js`, `public/casa/js/jardim.js`):**
+  - 23 WebPs no jardim (621,8 kB no disco: 3 faixas de chão `1750 × 500`, 9 pedaços da fachada sem
+    duplicar SVG, 10 árvores e lua `780 × 780`), mantendo vivas em SVG apenas as 6 janelas acesas/Loira,
+    folhas da porta, varanda, lampiões, OVNI/vaca, Chapeuzinho e lobo.
+  - 8 WebPs de texturas do corredor (1.233,1 kB no disco: `chao`, `lambri` e 6 `estampa-*`) geradas
+    diretamente de `Bau.texturas.procedural`, eliminando o bloqueio de 420–732 ms em `<canvas>` na entrada.
+
+**Antes × depois (Chromium headless com GPU AMD, `dist-pages/` sob `/Bau-das-Lendas/`, `tests/artifacts/etapa12-casa/`):**
+
+| Cenário | Antes (`b9b92fe`) | Depois (etapa 12) |
+| --- | --- | --- |
+| Desktop 1366×768: até `pronta` / tarefa longa máx. | 1.359 ms / 951 ms | **330 ms** / **0 tarefas > 50 ms** |
+| Desktop: nós na página / na casa (portão) / pico | 11.704 / 1.703 / 6.670 | **1.333** / **689** / **~689** |
+| Desktop: GTT acima da base / PSS | +1.591 MB / 507 MB | **+906 MB** / **435 MB** |
+| Celular emulado 390×844 (CPU 4×): até `pronta` / tarefa longa máx. | 2.427 ms / 2.073 ms | **855 ms** / **58 ms** |
+| Celular emulado (CPU 4×): `corredor.iniciar` / GTT | 1.917 ms / +673 MB | **16,3 ms** / **+378 MB** |
+
+**Experimento controlado de composição (`#grao` e filtro de `#palco`, Chromium 1366×768):**
+- Com `#grao` e filtro: GPU média 24,0%, 67 camadas, 266 ms de tarefa em 4 s;
+- Sem `#grao`: GPU 25,1%, 64 camadas, 260 ms;
+- Sem `#grao` e sem `filter` em `#palco`: GPU 22,1%, 63 camadas, 237 ms.
+Diferença dentro do ruído em Chromium; ambos foram preservados para não alterar o visual (`--brilho` e `apagao`).
+
+**Falhas registradas nas rodadas e corrigidas antes da entrega:**
+1. `tests/casa-quadros-browser.mjs` (1ª rodada após mudança): `chromium (depois da câmera) carta 5 de longe` falhou com `{"estampa":48}` sobre a carta. Causa: `montarTrecho` em `corredor.js` não chamava `inserirOrdenado` quando criava nós novos pela primeira vez, deixando a `estampa` de um trecho vizinho montado depois ficar após a carta na ordem do DOM. Corrigido chamando `inserirOrdenado` também nos nós novos; rodada seguinte **8/8**.
+2. `tests/casa-progressiva-browser.mjs` (rodadas 1–3): falhas de seletores estritos do próprio teste (`getByText(/catalogo/)`, `Voltar ao início` ambíguo com a marca, `/erro-ciclo|primeiro-ciclo/`). Ajustados para texto exato; rodada final **5/5**.
+
+**Verificações executadas após a edição final:**
+- `npm run build`, `npm run build:apresentacao`, `npm run build:pages` (172 arquivos, 176 referências ok).
+- `BAU_EXIGIR_PAGES=1 npm test`: **67/67** (inclui 2 novos testes em `tests/casa-progressiva.test.mjs`).
+- `npm run test:apresentacao`: **22/22**.
+- `npm run test:pages`: **11/11** (430 pedidos, todos na base, sem `/api`, sem 404 inesperado).
+- `node tests/casa-quadros-browser.mjs`: **8/8**.
+- `node tests/casa-progressiva-browser.mjs`: **5/5**.
+- `node tests/enquadramento-carta-browser.mjs`: **14/14**.
+
+**Limitações e pendências:**
+- Não testado em Firefox desktop (binário ausente na máquina) nem no aparelho físico **Galaxy A34 / Firefox Android**; confirmação física pendente conforme roteiro em [MODO-APRESENTACAO.md](MODO-APRESENTACAO.md).
+- Suítes autenticadas do site normal (`navegacao`, `contas`, `ra`, `integration`, `assets`, etc.) não foram reexecutadas contra API/PostgreSQL nesta etapa (backend e banco pessoal intocados).
 
 ## Etapa 11 — apresentação preparada para o GitHub Pages (05/12/2026)
 

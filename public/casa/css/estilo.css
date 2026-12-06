@@ -709,8 +709,9 @@ body:not(.dentro) #rodape { color: #a69e90; }
 /* cada grupo é um palco 3D próprio, com a mesma câmera do corredor */
 #cena > .j-palco { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; pointer-events: none;
   transform-style: preserve-3d; transform-origin: 720px 396px 760px; transform: var(--cam); }
-.j-palco div, .j-palco svg, .j-palco canvas { position: absolute; }
-.j-cartaz svg, .j-fachada > svg, .j-folha svg, .j-ator svg, .j-vaca svg { left: 0; top: 0; overflow: visible; }
+.j-palco div, .j-palco svg, .j-palco canvas, .j-palco img { position: absolute; }
+.j-cartaz svg, .j-fachada > svg, .j-folha svg, .j-ator svg, .j-vaca svg, .j-janela-acesa svg { left: 0; top: 0; overflow: visible; }
+.j-fachada, .j-janela-acesa, .j-img, .j-chao { pointer-events: none; }
 /* luz quente atrás da porta entreaberta */
 .j-brilho { background: radial-gradient(ellipse at 50% 60%, rgba(240,190,110,.55), rgba(140,80,30,.25) 45%, rgba(11,10,9,0) 75%); }
 .j-ator { will-change: transform, opacity; transition: opacity .6s; }

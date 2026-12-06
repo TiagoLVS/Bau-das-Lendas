@@ -1,4 +1,4 @@
-﻿/* Fontes: hospedadas localmente em public/fontes/ (carregadas por index.html). */
+/* Fontes: hospedadas localmente em public/fontes/ (carregadas por index.html). */
 
 :root {
   --negro: #08090a;
@@ -830,6 +830,8 @@ html[data-reduzir='true'] *::after {
 .limiar-camera:hover { color: var(--osso); }
 .casa-aviso { position: absolute; z-index: 5; inset: var(--altura-menu, 0px) 0 0; display: grid; place-content: center; gap: 12px; padding: 24px var(--margem); text-align: center; background: #08090a; color: var(--texto-suave); font: italic 400 20px/1.5 var(--serifa); }
 .casa-aviso p { margin: 0; }
+.casa-aviso-detalhe { max-width: 540px; font: 400 12px/1.45 var(--interface); color: var(--texto-fraco, #948b7c); word-break: break-word; }
+.casa-aviso-detalhe code { font-family: ui-monospace, monospace; font-size: 11px; color: var(--osso); }
 
 /* ---------- Modo de apresentação (só no build da apresentação: npm run apresentar) ---------- */
 /* Câmera dentro da página principal (iframe da mesma origem), abaixo do cabeçalho. */

@@ -76,10 +76,14 @@ Bau.planta = (function () {
   function marcarVisto(i) { vistos.add(i); }
 
   let ultimoVoce = '', ultimasCartas = '';
-  let parada = false;
-  Bau.aoRetomar.push(function () { if (parada) { parada = false; requestAnimationFrame(atualizar); } });
-  function atualizar() {
+  let parada = false, encerrado = false, rafId = 0, antes = 0;
+  Bau.aoRetomar.push(function () { if (parada && !encerrado) { parada = false; rafId = requestAnimationFrame(atualizar); } });
+  function atualizar(agora) {
+    rafId = 0;
+    if (encerrado) return;
     if (!Bau.livre()) { parada = true; return; }
+    if (agora && agora - antes < 31) { rafId = requestAnimationFrame(atualizar); return; }
+    antes = agora || performance.now();
     const C = Bau.corredor, e = C.estado;
     // Escreve no SVG só o que mudou desde o quadro anterior.
     const posicao = `translate(90 ${y(e.camZ).toFixed(1)}) rotate(${(e.yaw + e.giro).toFixed(1)})`;
@@ -108,8 +112,13 @@ Bau.planta = (function () {
     const textoPortas = n ? '● PORTA ABERTA' : 'PORTAS ' + portas.length;
     const elPortas = document.getElementById('planta-portas');
     if (elPortas.textContent !== textoPortas) { elPortas.textContent = textoPortas; elPortas.style.color = n ? '#e0452a' : ''; }
-    requestAnimationFrame(atualizar);
+    rafId = requestAnimationFrame(atualizar);
   }
 
-  return { montar, marcarVisto };
+  function encerrar() {
+    encerrado = true;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  }
+
+  return { montar, marcarVisto, encerrar };
 })();

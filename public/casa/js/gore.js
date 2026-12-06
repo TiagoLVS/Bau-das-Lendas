@@ -39,7 +39,11 @@ Bau.gore = (function () {
       .replace(/url\(#f-carimbo\)/g, 'url(#c)').replace(/url\(#f-organico\)/g, 'url(#o)')
       .replace(/url\(#g-arrasto\)/g, 'url(#a)').replace(/url\(#g-gosma\)/g, 'url(#g)')}</svg>`;
     let src = cache.get(svgTxt);
-    if (!src) { src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgTxt); cache.set(svgTxt, src); }
+    if (!src) {
+      if (cache.size >= 64) cache.delete(cache.keys().next().value);
+      src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgTxt);
+      cache.set(svgTxt, src);
+    }
     return `<img class="marca ${classe || ''}" src="${src}" width="${w}" height="${h}" alt="" draggable="false">`;
   }
 
@@ -126,67 +130,85 @@ Bau.gore = (function () {
       `<g filter="url(#f-organico)" fill="url(#g-gosma)">${fios}</g>`, 'gosma2');
   }
 
-  /* ---------- marcas fixas do corredor ---------- */
-  function montar(k) {
-    const { criar, naEsq, naDir, esq, dir, chao, teto } = k;
-    const naParede = (lado, prof, larg) => ({ p: lado === 'E' ? esq : dir, x: lado === 'E' ? naEsq(prof, larg) : naDir(prof, larg) });
-
-    // gradientes usados pelas marcas (arrasto e gosma)
+  function garantirDefs() {
     const defs = document.querySelector('svg defs');
     if (defs && !document.getElementById('g-arrasto')) {
       defs.insertAdjacentHTML('beforeend',
         `<linearGradient id="g-arrasto" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${SANGUE}" stop-opacity=".95"/><stop offset="1" stop-color="${SANGUE}" stop-opacity="0"/></linearGradient>` +
         `<linearGradient id="g-gosma" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#050302"/><stop offset=".42" stop-color="#20140a"/><stop offset=".5" stop-color="#5a4424"/><stop offset=".58" stop-color="#1a1008"/><stop offset="1" stop-color="#050302"/></linearGradient>`);
     }
+  }
 
-    // Etapa 10.3: as portas mudaram de lugar para não ficar sob os quadros (js/decor.js). As marcas
-    // ligadas a elas foram desenhadas para shoji 1820 e ofuda 2200 e acompanham a posição atual.
+  /* ---------- receitas leves (não geram SVG/data: até o trecho montar) ---------- */
+  function receitas(k) {
+    garantirDefs();
+    const { criar, naEsq, naDir } = k;
+    const itens = [];
+    const add = (pai, a, b, fn) => itens.push({ pai, a, b, criar: fn });
+    const posParede = (lado, prof, larg) => ({ chave: lado === 'E' ? 'esq' : 'dir', x: lado === 'E' ? naEsq(prof, larg) : naDir(prof, larg) });
+
     const profPorta = (id, padrao) => (Bau.decor?.PORTAS || []).find(p => p.id === id)?.prof ?? padrao;
     const dShoji = profPorta('shoji', 1820) - 1820, dOfuda = profPorta('ofuda', 2200) - 2200;
 
-    /* CHÃO — trilha de pés descalços do saguão até o shoji, entrando nele */
+    function addTrilha(chave, pontos, opc) {
+      const o = opc || {};
+      for (let i = 0; i < pontos.length; i++) {
+        const [x, prof, ang] = pontos[i];
+        const esquerdo = i % 2 === 0;
+        const lado = esquerdo ? -16 : 16;
+        const rad = (ang || 0) * Math.PI / 180;
+        const px = x + Math.cos(rad) * lado, top = o.teto ? k.noTeto(prof, 110) : k.noChao(prof, 110);
+        const giro = (o.teto || o.perto ? 180 : 0) + (ang || 0);
+        const op = (o.op || 0.85) * (o.desbota ? 1 - i / pontos.length * 0.6 : 1);
+        add(chave, prof - 55, prof + 55, pai => criar('div', 'marca-plano', `left:${(px - 23).toFixed(0)}px;top:${top}px;transform:rotate(${giro}deg)`, pai, pe({ esquerdo, op })));
+      }
+    }
+
+    /* CHÃO — trilha de pés descalços do saguão até o shoji */
     const t1 = [];
     for (let i = 0; i < 16; i++) {
       const prof = 150 + i * (105 + dShoji / 15), desvio = Math.max(0, i - 9) * 70;
       t1.push([700 - desvio, prof, -Math.min(60, Math.max(0, i - 9) * 12)]);
     }
-    trilha(chao, k, t1, { desbota: false });
+    addTrilha('chao', t1, { desbota: false });
 
-    /* CHÃO — arrasto (algo foi levado até o shoji) */
-    criar('div', 'marca-plano', `left:0;top:${k.noChao(1380 + dShoji, 900)}px`, chao, img('0 0 1440 900', 1440, 900,
+    /* CHÃO — arrasto */
+    add('chao', 1380 + dShoji - 450, 1380 + dShoji + 450, pai => criar('div', 'marca-plano', `left:0;top:${k.noChao(1380 + dShoji, 900)}px`, pai, img('0 0 1440 900', 1440, 900,
       `<g filter="url(#f-organico)" opacity=".55"><path d="M760 900 C740 640 520 360 60 60" stroke="${SANGUE}" stroke-width="34" stroke-linecap="round" fill="none" stroke-dasharray="140 16 60 26 200 12"/>` +
-      `<path d="M748 880 C728 640 510 380 70 80 M772 890 C752 640 534 350 50 50" stroke="#3a0504" stroke-width="4" fill="none" opacity=".8"/></g>`));
+      `<path d="M748 880 C728 640 510 380 70 80 M772 890 C752 640 534 350 50 50" stroke="#3a0504" stroke-width="4" fill="none" opacity=".8"/></g>`)));
 
-    /* CHÃO — da porta selada (ofuda) saem pegadas que sobem a parede e andam pelo TETO */
-    criar('div', 'marca-plano', `left:${1440 - 300}px;top:${k.noChao(2200 + dOfuda, 200)}px`, chao,
-      img('-150 -100 300 200', 300, 200, `<g filter="url(#f-organico)"><ellipse rx="120" ry="70" fill="#3a0504" opacity=".8"/><ellipse rx="80" ry="44" fill="${SANGUE}" opacity=".7"/></g>`));
+    /* CHÃO — ofuda até teto */
+    add('chao', 2200 + dOfuda - 100, 2200 + dOfuda + 100, pai => criar('div', 'marca-plano', `left:${1440 - 300}px;top:${k.noChao(2200 + dOfuda, 200)}px`, pai,
+      img('-150 -100 300 200', 300, 200, `<g filter="url(#f-organico)"><ellipse rx="120" ry="70" fill="#3a0504" opacity=".8"/><ellipse rx="80" ry="44" fill="${SANGUE}" opacity=".7"/></g>`)));
     const t2 = [];
     for (let i = 0; i < 4; i++) t2.push([1260 + i * 40, 2280 + dOfuda + i * 90, 25]);
-    trilha(chao, k, t2, {});
-    // subindo a parede direita
+    addTrilha('chao', t2, {});
     for (let i = 0; i < 5; i++) {
-      const { p, x } = naParede('D', 2620 + dOfuda + i * 50 + (i % 2) * 20, 46);
-      criar('div', 'marca-plano', `left:${x}px;top:${640 - i * 120}px;transform:rotate(${i % 2 ? 8 : -8}deg)`, p, pe({ esquerdo: i % 2 === 0, op: 0.8 }));
+      const prof = 2620 + dOfuda + i * 50 + (i % 2) * 20;
+      const { chave, x } = posParede('D', prof, 46);
+      const top = 640 - i * 120, giro = i % 2 ? 8 : -8, esq = i % 2 === 0;
+      add(chave, prof - 23, prof + 23, pai => criar('div', 'marca-plano', `left:${x}px;top:${top}px;transform:rotate(${giro}deg)`, pai, pe({ esquerdo: esq, op: 0.8 })));
     }
-    // andando pelo teto até o fundo
     const t3 = [];
     for (let i = 0; i < 14; i++) t3.push([1300 - i * 50, 2900 + dOfuda + i * 95, 27]);
-    trilha(teto, k, t3, { teto: true, desbota: true });
+    addTrilha('teto', t3, { teto: true, desbota: true });
 
-    /* PAREDES — mãos em volta das portas (alguém tentou sair) */
+    /* PAREDES — mãos em volta das portas */
     [['D', profPorta('colonial', 650), 3], ['E', profPorta('shoji', 1820), 4], ['D', profPorta('ofuda', 2200), 5],
      ['D', profPorta('capiz', 3800), 3], ['E', profPorta('saguao', -380), 3]].forEach(function (c) {
       for (let i = 0; i < c[2]; i++) {
-        const { p, x } = naParede(c[0], c[1] + rnd(-170, 170), 90);
-        criar('div', 'marca-parede', `left:${x}px;top:${rnd(300, 640).toFixed(0)}px;transform:rotate(${rnd(-35, 35).toFixed(0)}deg)`, p,
-          mao({ larg: rnd(78, 96), op: rnd(0.6, 0.9), arrasto: Math.random() < 0.4 ? rnd(80, 220) : 0 }));
+        const prof = c[1] + rnd(-170, 170);
+        const { chave, x } = posParede(c[0], prof, 90);
+        const top = rnd(300, 640).toFixed(0), rot = rnd(-35, 35).toFixed(0);
+        const larg = rnd(78, 96), op = rnd(0.6, 0.9), arrasto = Math.random() < 0.4 ? rnd(80, 220) : 0;
+        add(chave, prof - 45, prof + 45, pai => criar('div', 'marca-parede', `left:${x}px;top:${top}px;transform:rotate(${rot}deg)`, pai, mao({ larg, op, arrasto })));
       }
     });
-    /* PAREDES — mãos escorregando sozinhas pelo corredor */
+    /* PAREDES — mãos escorregando */
     [['E', 1150], ['D', 1450], ['E', 2700], ['D', 3080], ['E', 3600], ['D', 4120]].forEach(function (c) {
-      const { p, x } = naParede(c[0], c[1], 90);
-      criar('div', 'marca-parede', `left:${x}px;top:${rnd(260, 380).toFixed(0)}px;transform:rotate(${rnd(-15, 15).toFixed(0)}deg)`, p,
-        mao({ larg: 90, op: 0.8, arrasto: rnd(160, 280) }));
+      const { chave, x } = posParede(c[0], c[1], 90);
+      const top = rnd(260, 380).toFixed(0), rot = rnd(-15, 15).toFixed(0), arrasto = rnd(160, 280);
+      add(chave, c[1] - 45, c[1] + 45, pai => criar('div', 'marca-parede', `left:${x}px;top:${top}px;transform:rotate(${rot}deg)`, pai, mao({ larg: 90, op: 0.8, arrasto })));
     });
 
     /* ESCRITA A DEDO */
@@ -194,23 +216,34 @@ Bau.gore = (function () {
      ['E', 900, 230, 'três vezes', 300],
      ['E', 2580, 240, 'não desça do trem', 400],
      ['D', 3640, 250, 'ninguém volta', 260]].forEach(function (w) {
-      const { p, x } = naParede(w[0], w[1], w[4]);
-      criar('div', 'marca-parede', `left:${x}px;top:${w[2]}px`, p, escrita(w[3], { larg: w[4], tam: w[4] < 300 ? 34 : 42 }));
+      const { chave, x } = posParede(w[0], w[1], w[4]);
+      const tam = w[4] < 300 ? 34 : 42;
+      add(chave, w[1] - w[4] / 2, w[1] + w[4] / 2, pai => criar('div', 'marca-parede', `left:${x}px;top:${w[2]}px`, pai, escrita(w[3], { larg: w[4], tam })));
     });
-    // no teto, perto da Índia
-    criar('div', 'marca-plano', `left:470px;top:${k.noTeto(3300, 150)}px;transform:rotate(180deg)`, teto, escrita('eu ainda estou aqui', { larg: 520, tam: 44 }));
+    add('teto', 3300 - 75, 3300 + 75, pai => criar('div', 'marca-plano', `left:470px;top:${k.noTeto(3300, 150)}px;transform:rotate(180deg)`, pai, escrita('eu ainda estou aqui', { larg: 520, tam: 44 })));
 
     /* TETO — mãos perto das lâmpadas */
     [[560, 420], [820, 470], [640, 3780], [900, 3860]].forEach(function (m) {
-      criar('div', 'marca-plano', `left:${m[0]}px;top:${k.noTeto(m[1], 140)}px;transform:rotate(${rnd(0, 360).toFixed(0)}deg)`, teto, mao({ larg: 96, op: 0.75 }));
+      const rot = rnd(0, 360).toFixed(0);
+      add('teto', m[1] - 70, m[1] + 70, pai => criar('div', 'marca-plano', `left:${m[0]}px;top:${k.noTeto(m[1], 140)}px;transform:rotate(${rot}deg)`, pai, mao({ larg: 96, op: 0.75 })));
     });
 
-    /* GOSMA escura vazando de frestas */
+    /* GOSMA escura */
     [['D', 1600], ['E', 2950], ['D', 4150]].forEach(function (g) {
-      const { p, x } = naParede(g[0], g[1], 140);
-      criar('div', 'gosma-fresta', `left:${x}px;top:118px`, p, gosma(140, 300));
+      const { chave, x } = posParede(g[0], g[1], 140);
+      add(chave, g[1] - 70, g[1] + 70, pai => criar('div', 'gosma-fresta', `left:${x}px;top:118px`, pai, gosma(140, 300)));
+    });
+
+    return itens;
+  }
+
+  /* ---------- marcas fixas do corredor (compatibilidade) ---------- */
+  function montar(k) {
+    receitas(k).forEach(function (r) {
+      const pai = r.pai === 'mundo' ? document.getElementById('mundo') : k[r.pai];
+      r.criar(pai);
     });
   }
 
-  return { montar, mao, pe, escrita, trilha, gosma, SANGUE, SANGUE_FRESCO };
+  return { montar, receitas, mao, pe, escrita, trilha, gosma, SANGUE, SANGUE_FRESCO };
 })();

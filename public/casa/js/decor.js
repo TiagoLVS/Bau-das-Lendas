@@ -60,20 +60,31 @@ Bau.decor = (function () {
     return '<div class="macaneta"></div>';
   }
 
-  function montarPorta(p) {
-    const parede = p.lado === 'E' ? k.esq : k.dir;
+  function construirPorta(p, estado, pai) {
     const x = p.lado === 'E' ? k.naEsq(p.prof, p.w) : k.naDir(p.prof, p.w);
     const top = p.top != null ? p.top : 900 - p.h;
-    const el = k.criar('div', `porta3d p3d estilo-${p.estilo} tipo-${p.tipo}`, `left:${x}px;top:${top}px;width:${p.w}px;height:${p.h}px`, parede);
+    const el = k.criar('div', `porta3d p3d estilo-${p.estilo} tipo-${p.tipo}` + (estado.aberta ? ' aberta' : ''),
+      `left:${x}px;top:${top}px;width:${p.w}px;height:${p.h}px`, pai);
     el.setAttribute('title', p.nome);
     el.dataset.porta = p.id;                        // o nó pode ser recriado pelos trechos
-    k.criar('div', 'porta-vao', '', el, conteudoVao(p.dentro));
+    if (!estado.vaoHtml) estado.vaoHtml = conteudoVao(p.dentro);
+    k.criar('div', 'porta-vao', '', el, estado.vaoHtml);
     if (p.tipo === 'janela') {
       k.criar('div', 'porta-folha folha-a', '', el);
       k.criar('div', 'porta-folha folha-b', '', el);
     } else {
       k.criar('div', 'porta-folha', '', el, folhaHTML(p));
     }
+    return el;
+  }
+
+  function montarPorta(p) {
+    const parede = p.lado === 'E' ? k.esq : k.dir;
+    const x = p.lado === 'E' ? k.naEsq(p.prof, p.w) : k.naDir(p.prof, p.w);
+    const top = p.top != null ? p.top : 900 - p.h;
+    const estado = { cfg: p, aberta: false, ate: 0, nunca: true, vaoHtml: null };
+    portas.push(estado);
+    construirPorta(p, estado, parede);
     // bandeira (vitral semicircular) + fitas do Bonfim na porta colonial
     if (p.estilo === 'colonial') {
       k.svg(p.w, 80, `0 0 ${p.w} 80`,
@@ -86,9 +97,6 @@ Bau.decor = (function () {
         k.criar('div', 'fita', `left:${x - 4 + n * 5}px;top:${top - 4}px;height:${50 + (n * 17) % 45}px;background:${c};transform:rotate(${(n - 3) * 2}deg)`, parede);
       });
     }
-    // Sem referência ao elemento nem listener próprio: a porta é procurada pelo id quando
-    // precisa mudar (o trecho pode ter sido desmontado) e o clique vem da delegação do corredor.
-    portas.push({ cfg: p, aberta: false, ate: 0, nunca: true });
   }
 
   const elPorta = p => document.querySelector(`[data-porta="${p.cfg.id}"]`);
@@ -166,72 +174,134 @@ Bau.decor = (function () {
     k.criar('div', 'poca-luz', `${estilo}left:370px;top:${k.noChao(prof, 560)}px`, k.chao);
   }
 
-  /* ---------- montar tudo ---------- */
-  function montar(kit) {
+  /* ---------- receitas leves (sem criar DOM nem SVGs até o trecho montar) ---------- */
+  function receitas(kit) {
     k = kit;
-    const { criar, svg, naEsq, naDir, noChao, noTeto, esq, dir, chao, teto } = k;
+    portas.length = 0;
+    const itens = [];
+    const add = (pai, a, b, criar) => itens.push({ pai, a, b, criar });
+    const addPendurar = (prof, x, largura, svgW, svgH, conteudo, classe, atraso) => {
+      add('mundo', prof, prof, function (pai) {
+        const caixa = k.criar('div', 'pendurado', `left:${x - largura / 2}px;top:0;width:${largura}px;transform:translateZ(-${prof}px)`, pai);
+        const pend = k.criar('div', 'pendulo', atraso ? `position:relative;animation-delay:${atraso}` : 'position:relative', caixa);
+        k.svg(svgW, svgH, `0 0 ${svgW} ${svgH}`, conteudo, classe || '', 'position:relative', pend);
+        return caixa;
+      });
+    };
+    const addPoca = (prof, cor) => {
+      const estilo = cor ? `background:radial-gradient(ellipse,${cor},transparent 68%);` : '';
+      add('chao', prof - 280, prof + 280, pai => k.criar('div', 'poca-luz', `${estilo}left:370px;top:${k.noChao(prof, 560)}px`, pai));
+    };
 
-    /* SAGUÃO: mistura do mundo — fanous (Marrocos), papel picado (México), nazar (Turquia) */
-    pendurar(-250, 720, 100, 100, 250, SVG.fanous, 'brilho-quente piscar');
-    papelPicado(120);
-    [[-760, 300], [-710, 360], [-660, 320]].forEach(function (n) {
-      svg(40, 50, '0 0 40 50', SVG.nazar, '', `left:${naEsq(n[0], 40)}px;top:${n[1]}px`, esq);
+    /* SAGUÃO */
+    addPendurar(-250, 720, 100, 100, 250, SVG.fanous, 'brilho-quente piscar');
+    add('mundo', 120, 120, function (pai) {
+      const cores = ['#b0456a', '#d0803a', '#3a8a8a', '#7a4a9a', '#c9b23a'];
+      let s = '<path d="M0 6 Q720 46 1440 6" stroke="#2a2219" stroke-width="1.5" fill="none"/>';
+      for (let n = 0, x = 20; x < 1420; x += 40, n++) {
+        const t = x / 1440, y = 6 * (1 - t) * (1 - t) + 2 * 46 * t * (1 - t) + 6 * t * t;
+        s += `<g transform="translate(${x} ${y.toFixed(1)})"><path d="M0 0 H28 V32 L25 36 L22 32 L19 36 L16 32 L13 36 L10 32 L7 36 L4 32 L1 36 L0 32Z" fill="${cores[n % cores.length]}" fill-opacity=".8"/>` +
+          `<circle cx="14" cy="13" r="4.5" fill="#1a1712"/><path d="M6 24 L9 21 L12 24 L9 27Z M16 24 L19 21 L22 24 L19 27Z" fill="#1a1712"/></g>`;
+      }
+      return k.svg(1440, 90, '0 0 1440 90', s, 'papel-picado', `left:0;top:110px;transform:translateZ(-120px)`, pai);
     });
-    poca(-250, 'rgba(255,190,100,.28)');
+    [[-760, 300], [-710, 360], [-660, 320]].forEach(function (n) {
+      add('esq', n[0] - 20, n[0] + 20, pai => k.svg(40, 50, '0 0 40 50', SVG.nazar, '', `left:${k.naEsq(n[0], 40)}px;top:${n[1]}px`, pai));
+    });
+    addPoca(-250, 'rgba(255,190,100,.28)');
 
     /* BRASIL */
-    criar('div', 'lampada piscar', `left:700px;top:${noTeto(420, 40)}px`, teto);
-    poca(420);
+    add('teto', 400, 440, pai => k.criar('div', 'lampada piscar', `left:700px;top:${k.noTeto(420, 40)}px`, pai));
+    addPoca(420);
     [[30, 300], [1230, 760]].forEach(function (p) {
-      const v = criar('div', '', `left:${p[0]}px;top:560px;width:200px;height:340px;transform:translateZ(-${p[1]}px)`);
-      svg(200, 340, '0 0 210 340', SVG.monstera, '', '', v);
+      add('mundo', p[1], p[1], function (pai) {
+        const v = k.criar('div', '', `left:${p[0]}px;top:560px;width:200px;height:340px;transform:translateZ(-${p[1]}px)`, pai);
+        k.svg(200, 340, '0 0 210 340', SVG.monstera, '', '', v);
+        return v;
+      });
     });
-    const gorro = svg(90, 120, '0 0 90 120',
-      '<path d="M45 0 v14" stroke="#6b5326" stroke-width="4"/><path d="M45 14 C20 40 10 80 6 110 C30 118 60 118 84 110 C78 70 66 40 45 14Z" fill="#a32424"/>',
-      'gorro-saci', `left:${naDir(400, 90)}px;top:330px`, dir);
-    gorro.setAttribute('role', 'button');
-    gorro.setAttribute('aria-label', 'Gorro vermelho');   // clique: delegação em corredor.js
+    add('dir', 355, 445, function (pai) {
+      const gorro = k.svg(90, 120, '0 0 90 120',
+        '<path d="M45 0 v14" stroke="#6b5326" stroke-width="4"/><path d="M45 14 C20 40 10 80 6 110 C30 118 60 118 84 110 C78 70 66 40 45 14Z" fill="#a32424"/>',
+        'gorro-saci', `left:${k.naDir(400, 90)}px;top:330px`, pai);
+      gorro.setAttribute('role', 'button');
+      gorro.setAttribute('aria-label', 'Gorro vermelho');
+      return gorro;
+    });
     const pe = '<ellipse cx="20" cy="40" rx="14" ry="26"/><circle cx="10" cy="8" r="4"/><circle cx="20" cy="5" r="4"/><circle cx="30" cy="8" r="4"/>';
     [[640, 300], [740, 460], [630, 620], [735, 780]].forEach(function (p) {
-      svg(40, 70, '0 0 40 70', `<g fill="#070504" fill-opacity=".8" transform="rotate(180 20 35)">${pe}</g>`, '', `left:${p[0]}px;top:${noChao(p[1], 70)}px`, chao);
+      add('chao', p[1] - 35, p[1] + 35, pai => k.svg(40, 70, '0 0 40 70', `<g fill="#070504" fill-opacity=".8" transform="rotate(180 20 35)">${pe}</g>`, '', `left:${p[0]}px;top:${k.noChao(p[1], 70)}px`, pai));
     });
 
-    /* JAPÃO: noren na entrada, chōchin, teru teru bōzu, tōrō */
-    [1400, 2200].forEach((p, n) => pendurar(p, 720, 60, 60, 212, SVG.chochin, 'brilho-vermelho ' + (n ? 'piscar2' : 'piscar')));
-    poca(1400, 'rgba(200,80,50,.22)'); poca(2200, 'rgba(200,80,50,.22)');
+    /* JAPÃO */
+    [1400, 2200].forEach((p, n) => addPendurar(p, 720, 60, 60, 212, SVG.chochin, 'brilho-vermelho ' + (n ? 'piscar2' : 'piscar')));
+    addPoca(1400, 'rgba(200,80,50,.22)'); addPoca(2200, 'rgba(200,80,50,.22)');
     [[260, 2480], [330, 2540], [210, 2600]].forEach(function (t, n) {
-      const c = pendurar(t[1], t[0], 30, 30, 104, SVG.teru, '');
-      c.firstChild.style.animationDelay = (-n * 1.3) + 's';
+      addPendurar(t[1], t[0], 30, 30, 104, SVG.teru, '', (-n * 1.3) + 's');
     });
-    const toro = criar('div', '', `left:1250px;top:670px;width:100px;height:230px;transform:translateZ(-1500px)`);
-    svg(100, 230, '0 0 100 230', SVG.toro, 'brilho-quente', '', toro);
+    add('mundo', 1500, 1500, function (pai) {
+      const toro = k.criar('div', '', `left:1250px;top:670px;width:100px;height:230px;transform:translateZ(-1500px)`, pai);
+      k.svg(100, 230, '0 0 100 230', SVG.toro, 'brilho-quente', '', toro);
+      return toro;
+    });
 
-    /* CHINA: lanterna de palácio */
-    pendurar(2980, 720, 90, 90, 270, SVG.palacio, 'brilho-vermelho piscar2');
-    poca(2980, 'rgba(210,60,40,.25)');
+    /* CHINA */
+    addPendurar(2980, 720, 90, 90, 270, SVG.palacio, 'brilho-vermelho piscar2');
+    addPoca(2980, 'rgba(210,60,40,.25)');
 
-    /* ÍNDIA: lamparina de sino, guirlanda de cravos, diyas */
-    pendurar(3420, 720, 70, 70, 180, SVG.sino, 'brilho-quente piscar');
-    poca(3420, 'rgba(255,180,80,.3)');
-    svg(320, 60, '0 0 320 60', '<path d="M0 6 C80 60 240 60 320 6" stroke="#e0782a" stroke-width="11" stroke-linecap="round" stroke-dasharray="1 13" fill="none"/>', '', `left:${naDir(3400, 320)}px;top:150px`, dir);
+    /* ÍNDIA */
+    addPendurar(3420, 720, 70, 70, 180, SVG.sino, 'brilho-quente piscar');
+    addPoca(3420, 'rgba(255,180,80,.3)');
+    add('dir', 3240, 3560, pai => k.svg(320, 60, '0 0 320 60', '<path d="M0 6 C80 60 240 60 320 6" stroke="#e0782a" stroke-width="11" stroke-linecap="round" stroke-dasharray="1 13" fill="none"/>', '', `left:${k.naDir(3400, 320)}px;top:150px`, pai));
     [[60, 3280], [60, 3520], [1366, 3300], [1366, 3560]].forEach(function (p, n) {
-      criar('div', 'diya-chao ' + (n % 2 ? 'piscar2' : 'piscar'), `left:${p[0]}px;top:${noChao(p[1], 14)}px`, chao);
+      add('chao', p[1] - 7, p[1] + 7, pai => k.criar('div', 'diya-chao ' + (n % 2 ? 'piscar2' : 'piscar'), `left:${p[0]}px;top:${k.noChao(p[1], 14)}px`, pai));
     });
 
-    /* FILIPINAS: parol */
-    pendurar(3820, 720, 120, 120, 205, SVG.parol, 'brilho-quente piscar');
-    poca(3820, 'rgba(255,200,100,.3)');
-    criar('div', 'lampada piscar2', `left:700px;top:${noTeto(4420, 40)}px`, teto);
-    poca(4420);
+    /* FILIPINAS */
+    addPendurar(3820, 720, 120, 120, 205, SVG.parol, 'brilho-quente piscar');
+    addPoca(3820, 'rgba(255,200,100,.3)');
+    add('teto', 4400, 4440, pai => k.criar('div', 'lampada piscar2', `left:700px;top:${k.noTeto(4420, 40)}px`, pai));
+    addPoca(4420);
 
-    /* Sala do Baú (RA) — etapa 10.3: 4310→4440, no vão entre os quadros 11 e 13 (cobria 40 px do 11) */
+    /* Sala do Baú (RA) */
     const SALA = 4440;
-    const sala = criar('div', 'porta-lateral', `left:${naDir(SALA, 220)}px;top:200px;width:220px;height:700px`, dir);
-    sala.title = 'Sala do Baú — Realidade Aumentada';     // clique: delegação em corredor.js
-    criar('div', 'placa', `left:${naDir(SALA, 220)}px;top:150px;width:220px`, dir, 'SALA DO BAÚ · RA');
+    add('dir', SALA - 110, SALA + 110, function (pai) {
+      const sala = k.criar('div', 'porta-lateral', `left:${k.naDir(SALA, 220)}px;top:200px;width:220px;height:700px`, pai);
+      sala.title = 'Sala do Baú — Realidade Aumentada';
+      return sala;
+    });
+    add('dir', SALA - 110, SALA + 110, pai => k.criar('div', 'placa', `left:${k.naDir(SALA, 220)}px;top:150px;width:220px`, pai, 'SALA DO BAÚ · RA'));
 
-    /* portas */
-    PORTAS.forEach(montarPorta);
+    /* Portas (estado persistente fora do DOM; os nós são gerados no trecho) */
+    PORTAS.forEach(function (p) {
+      const estado = { cfg: p, aberta: false, ate: 0, nunca: true, vaoHtml: null };
+      portas.push(estado);
+      const ladoKey = p.lado === 'E' ? 'esq' : 'dir';
+      const a = p.prof - p.w / 2, b = p.prof + p.w / 2;
+      add(ladoKey, a, b, pai => construirPorta(p, estado, pai));
+      if (p.estilo === 'colonial') {
+        const x = k.naDir(p.prof, p.w), top = p.top != null ? p.top : 900 - p.h;
+        add(ladoKey, a, b, pai => k.svg(p.w, 80, `0 0 ${p.w} 80`,
+          `<path d="M0 80 A${p.w / 2} 80 0 0 1 ${p.w} 80Z" fill="#0d0b08" stroke="#3a2a1a" stroke-width="8"/>` +
+          [15, 40, 65, 90, 115, 140, 165].map(ang => { const r = ang * Math.PI / 180; return `<path d="M${p.w / 2} 80 L${(p.w / 2 - Math.cos(r) * p.w / 2).toFixed(1)} ${(80 - Math.sin(r) * 76).toFixed(1)}" stroke="#4a3a24" stroke-width="3"/>`; }).join('') +
+          `<circle cx="${p.w / 2}" cy="80" r="16" fill="#4a3a24"/>`,
+          '', `left:${x}px;top:${top - 88}px`, pai));
+        const cores = ['#c62a2a', '#e2b33a', '#2a7ac6', '#2aa05a', '#f2f2f2', '#d0602a', '#8a3ab0'];
+        cores.forEach(function (c, n) {
+          add(ladoKey, a, b, pai => k.criar('div', 'fita', `left:${x - 4 + n * 5}px;top:${top - 4}px;height:${50 + (n * 17) % 45}px;background:${c};transform:rotate(${(n - 3) * 2}deg)`, pai));
+        });
+      }
+    });
+
+    return itens;
+  }
+
+  /* ---------- montar tudo (compatibilidade) ---------- */
+  function montar(kit) {
+    receitas(kit).forEach(function (r) {
+      const pai = r.pai === 'mundo' ? document.getElementById('mundo') : kit[r.pai];
+      r.criar(pai);
+    });
   }
 
   /* ---------- a cada quadro: decide se alguma porta abre ---------- */
@@ -252,5 +322,5 @@ Bau.decor = (function () {
     if (p) abrir(p, performance.now());
   }
 
-  return { montar, atualizar, clicarPorta, PORTAS, get portas() { return portas; } };
+  return { montar, receitas, atualizar, clicarPorta, PORTAS, get portas() { return portas; } };
 })();

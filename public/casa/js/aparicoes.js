@@ -207,8 +207,12 @@ Bau.aparicoes = (function () {
     if (Math.random() < 0.3) setTimeout(function () { Bau.som.risada(); }, 1500 + Math.random() * 2000);
   }
 
+  let timer = 0, encerrado = false;
   function agendar(ms) {
-    setTimeout(function () {
+    if (encerrado) return;
+    timer = setTimeout(function () {
+      timer = 0;
+      if (encerrado) return;
       const e = est();
       const livre = e.dentro && Bau.livre();
       if (livre) sortear();
@@ -216,12 +220,13 @@ Bau.aparicoes = (function () {
     }, ms);
   }
 
-  function iniciar() { agendar(6000); }
+  function iniciar() { encerrado = false; agendar(6000); }
+  function encerrar() { encerrado = true; if (timer) { clearTimeout(timer); timer = 0; } }
   function forcar(n) {
     if (!est().dentro) return;
     const nome = ORDEM[n === 0 ? 9 : n - 1];
     if (nome) TODAS[nome]();
   }
 
-  return { iniciar, forcar, ...TODAS };
+  return { iniciar, encerrar, forcar, ...TODAS };
 })();

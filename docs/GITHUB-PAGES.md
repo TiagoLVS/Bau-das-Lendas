@@ -167,12 +167,15 @@ servidor.
 - **Câmera não abre no celular:** confira HTTPS e a permissão do navegador para o site; em iPhone, use o
   Safari atualizado.
 
-## O que ainda depende de você
+## Estado da publicação e pendências
 
-Ainda **não** foram executados:
-- **GitHub:** a configuração do Pages, o commit e push, a execução do workflow nos runners e a
-  publicação.
-- **Aparelhos:** o teste no endereço publicado, no celular e com câmera física.
+- **Etapa 11 (concluída no GitHub):** a publicação inicial na `modo-teste` foi enviada e concluída no
+  workflow `Pages · apresentação` (commit `b9b92fe`), colocando a demonstração no ar em
+  `https://tiagolvs.github.io/Bau-das-Lendas/`.
+- **Etapa 12 (local, aguardando revisão e envio):** melhorias de carga progressiva, recursos estáticos
+  em `casa/img/jardim/` e `casa/img/texturas/`, e diagnóstico (`casa/js/diagnostico.js`) concluídos
+  localmente. Novo commit/push na `modo-teste` e confirmação física no **Galaxy A34 / Firefox
+  Android** dependem de você (roteiro em `docs/MODO-APRESENTACAO.md`).
 
-A validação local está registrada na etapa 11 de `docs/CORRECOES-E-VALIDACAO-LOCAL.md`: build, artefato,
-servidor estático em subpasta e navegador Chromium headless.
+A validação local está registrada em `docs/CORRECOES-E-VALIDACAO-LOCAL.md` (etapas 11 e 12): builds,
+artefato, servidor estático em subpasta e suítes no Chromium headless.

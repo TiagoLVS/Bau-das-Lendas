@@ -9,6 +9,63 @@ físico e nenhum Firefox foram medidos**; "celular" abaixo é **emulação** no 
 390×844 com toque) e "CPU 4×" é a desaceleração de CPU do DevTools.
 
 
+## Etapa 12 (06/12/2026): carregamento progressivo real, jardim estático e diagnóstico
+
+Antes desta etapa, `corredor.js::construir()` ainda criava todas as paredes, 60 quadros, portas,
+marcas, jardim completo e 8 texturas em `<canvas>` antes de `registrarTrechos()` remover os pedaços
+e guardá-los como HTML. Além disso, `jardim.js` duplicava o SVG de 62 kB da fachada 9 vezes
+(`3600 × 3300`) e desenhava o chão num `<canvas>` de `2800 × 2400` px esticado para `7000 × 6000`.
+
+**O que mudou na arquitetura da casa:**
+- **Receitas leves sem DOM/HTML antecipados:** `corredor.js`, `decor.js::receitas()` e
+  `gore.js::receitas()` registram apenas descritores JS nos 27 trechos de 800 px. No portão
+  (`camZ = -5600`), **0 trechos** e **0 nós do corredor** existem; ao retomar no corredor (`?z=…`),
+  o jardim fica adiado até `camZ < -850`.
+- **Limites mantidos:** janela de montagem `CARREGAR_ATRAS = 900` / `CARREGAR_FRENTE = 2800`,
+  desmontagem `1700` / `3600`, `CACHE_TRECHOS = 4` (LRU devolvendo nós para receita leve),
+  `Bau.gore` limitado a 64 imagens em cache e `Bau.aparicoes` a 40 marcas ativas.
+- **Recursos estáticos pré-gerados (`scripts/gerar-jardim-estatico.mjs`):**
+  - `public/casa/img/jardim/` (23 WebPs, **621,8 kB**): 3 faixas de chão `1750 × 500` px (`28–30 kB`),
+    9 pedaços da fachada (`600 × 550` px; porta `900 × 825` px, `6–26 kB` cada), 10 árvores e lua
+    `780 × 780` px. Ficam em SVG vivo apenas as 6 janelas acesas/Loira, portas, varanda, lampiões,
+    OVNI/vaca, Chapeuzinho e lobo.
+  - `public/casa/img/texturas/` (8 WebPs, **1.233,1 kB**): `chao.webp` (`1440 × 2048`), `lambri.webp`
+    (`960 × 290`) e 6 `estampa-*.webp` (`480 × 900`), geradas de `Bau.texturas.procedural`.
+- **Inicialização em etapas cedidas + diagnóstico (`public/casa/js/diagnostico.js`):**
+  `corredor.iniciar()` cede quadros entre preparação, jardim essencial e jardim distante com
+  `AbortController` ligado a `pagehide`. O sinal `pronta` só sai após o primeiro ciclo válido de
+  `quadro()`.
+
+Medição reproduzível no artefato `dist-pages/` sob `/Bau-das-Lendas/` (Chromium headless + GPU AMD
+`gl-egl`, sem cache prévio de imagens no contexto, `tests/artifacts/etapa12-casa/`):
+
+| Métrica | Antes (`b9b92fe`) 1366×768 | Depois 1366×768 | Antes CPU 4× (390×844) | Depois CPU 4× (390×844) |
+| --- | --- | --- | --- | --- |
+| Até `pronta` | 1.359,2 ms | **329,9 ms** | 2.426,5 ms | **855,0 ms** |
+| Maior tarefa longa (> 50 ms) | 951 ms | **0 tarefas** | 2.073 ms | **58 ms** |
+| `corredor.iniciar` | 915,0 ms | **2,8 ms** | 1.917,2 ms | **16,3 ms** |
+| Texturas procedurais na entrada | 732,2 ms | **0 ms** | 1.101,9 ms | **0 ms** |
+| Pico de nós no jardim / casa no portão | 6.670 / 1.703 | **~689 / 689** | 6.708 / 1.703 | **~689 / 689** |
+| Nós totais na página | 11.704 | **1.333** | 4.177 | **1.309** |
+| GTT acima da base / PSS | +1.591 MB / 507 MB | **+906 MB / 435 MB** | +673 MB / 478 MB | **+378 MB / 424 MB** |
+| Corredor (fundo carta 59 → carta 2) | 4 / 7 trechos (cache 4/4) | 4 / 6 trechos (cache 4/4) | 4 / 7 trechos (cache 4/4) | 4 / 6 trechos (cache 4/4) |
+
+Em 3 ciclos completos (`Entrar → toque → fundo → Álbum → Fechar → portão → Início`) no celular
+emulado (390×844): **689 → 689 → 689 nós** ao voltar ao portão (sem acúmulo).
+
+**Experimento controlado de composição (`1366×768`, 4 s por caso):**
+
+| Caso | GPU média | GTT | Camadas | Tarefa JS (4 s) |
+| --- | --- | --- | --- | --- |
+| 1. Original (com `#grao` e `filter` em `#palco`) | 24,0% | 1.807 MB | 67 | 266 ms |
+| 2. Sem `#grao` (`feTurbulence`) | 25,1% | 1.913 MB | 64 | 260 ms |
+| 3. Sem `#grao` e sem `filter` em `#palco` | 22,1% | 1.941 MB | 63 | 237 ms |
+| 4. Restaurado | 22,8% | 1.965 MB | 67 | 265 ms |
+
+Sem diferença relevante em Chromium; filtros e ruído foram preservados. Firefox desktop e Galaxy A34
+(Firefox Android) não estavam disponíveis nesta máquina para confirmar se algum filtro afeta o
+WebRender móvel.
+
 ## Etapa 10.3 (05/12/2026): quadros afastados da parede e portas reposicionadas
 
 As mudanças são estáticas:

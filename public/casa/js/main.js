@@ -12,6 +12,19 @@ import { recurso } from '../../caminhos.js';
 // Aberta fora do site, config.js já redirecionou para "/": não monta a casa à toa.
 if (!Bau.embutida) await new Promise(() => {});
 
+const acPrincipal = new AbortController();
+const encerrarCasa = () => {
+  if (!acPrincipal.signal.aborted) acPrincipal.abort();
+  Bau.diagnostico?.encerrar();
+  Bau.corredor?.destruir?.();
+  Bau.planta?.encerrar?.();
+  Bau.eggs?.encerrar?.();
+  Bau.aparicoes?.encerrar?.();
+};
+window.addEventListener('pagehide', encerrarCasa, { once: true });
+
+Bau.diagnostico?.fimFase('recursos');
+Bau.diagnostico?.iniciarFase('catalogo');
 const decorations = Bau.lendas;
 try {
   let catalog;
@@ -19,19 +32,23 @@ try {
   try { if (APRESENTACAO) throw Error('apresentação'); catalog = await api('/legends'); }
   catch {
     // O catálogo público é curatorial. Não substitui a coleção autenticada.
-    const response = await fetch(recurso('/lendas-ra.json'));
+    const response = await fetch(recurso('/lendas-ra.json'), { signal: acPrincipal.signal });
     if (!response.ok) throw Error('Catálogo indisponível.');
     catalog = await response.json();
   }
   Bau.lendas = houseCatalog(catalog, decorations);
   Bau.exposicao = exhibitCards.map(extra => ({ ...decorations.find(l => l.id === extra.id), ...extra }));
-} catch {
+  Bau.diagnostico?.fimFase('catalogo');
+} catch (err) {
+  if (acPrincipal.signal.aborted || err?.name === 'AbortError') await new Promise(() => {});
   document.getElementById('dica').textContent = 'Não foi possível carregar as lendas oficiais. Atualize a página.';
-  window.parent.postMessage({ bau: true, tipo: 'erro' }, location.origin);   // o site oferece tentar de novo
+  Bau.diagnostico?.falhar('catalogo', err, 'catalogo-indisponivel');
   throw Error('Catálogo oficial indisponível.');
 }
 
-(function () {
+(async function () {
+  const signal = acPrincipal.signal;
+  if (signal.aborted) return;
   const $ = (id) => document.getElementById(id);
   const L = Bau.lendas;
   const C = Bau.corredor;
@@ -41,7 +58,7 @@ try {
     if (!event.target.matches?.('.carta-arte-ilustrada')) return;
     const text = document.createElement('span'); text.className = 'abs carta-lacrada';
     text.textContent = 'IMAGEM INDISPONÍVEL'; event.target.replaceWith(text);
-  }, true);
+  }, { capture: true, signal });
 
   /* ---------- ficha ---------- */
   function atualizarFicha(i) {
@@ -101,7 +118,7 @@ try {
       else { if (somAntesDaPausa) alternarSom(true); Bau.retomar(); }
     }
     if (ev.data.tipo === 'portao') voltarAoPortao();
-  });
+  }, { signal });
   // Pede ao site para abrir o livro (Álbum) nesta carta. Não concede nada: o livro só
   // mostra a leitura se a carta já estiver na coleção da conta.
   function abrirNoAlbum(id) {
@@ -117,12 +134,12 @@ try {
     document.documentElement.style.setProperty('--py', ny.toFixed(3));
     body.style.setProperty('--mx', ev.clientX + 'px');
     body.style.setProperty('--my', ev.clientY + 'px');
-  });
+  }, { signal });
   // no celular: girar o aparelho também olha em volta (exceto com movimento reduzido)
   window.addEventListener('deviceorientation', function (ev) {
     if (ev.gamma == null || Bau.movimentoReduzido || Bau.pausado) return;
     C.olhar(Math.max(-1, Math.min(1, ev.gamma / 30)), Math.max(-1, Math.min(1, (ev.beta - 60) / 30)));
-  });
+  }, { signal });
 
   /* ---------- caminhar: roda do mouse, teclado, toque ---------- */
   // roda do mouse: anda direto (sem travar), mais rápido no jardim
@@ -131,7 +148,7 @@ try {
     let d = ev.deltaY * (ev.deltaMode === 1 ? 40 : 1);  // alguns mouses mandam "linhas"
     d = Math.max(-160, Math.min(160, d));
     C.andar(d * (C.estado.dentro ? RODA_DENTRO : RODA_FORA));
-  }, { passive: true });
+  }, { passive: true, signal });
 
   // setas e botões: uma lenda por vez
   function passo(dir) {
@@ -154,16 +171,16 @@ try {
       else if (/^[0-9]$/.test(ev.key)) Bau.aparicoes.forcar(Number(ev.key));
     }
     if (ev.key === 'Enter' && body.classList.contains('dentro') && document.activeElement === document.body) abrirDossie(C.estado.i);
-  });
+  }, { signal });
 
   let toqueY = null;
-  window.addEventListener('touchstart', (ev) => { toqueY = ev.touches[0].clientY; }, { passive: true });
+  window.addEventListener('touchstart', (ev) => { toqueY = ev.touches[0].clientY; }, { passive: true, signal });
   window.addEventListener('touchend', function (ev) {
     if (toqueY === null) return;
     const dy = toqueY - ev.changedTouches[0].clientY;
     if (Math.abs(dy) > 30) C.andar(dy * (C.estado.dentro ? 3 : 5));
     toqueY = null;
-  }, { passive: true });
+  }, { passive: true, signal });
 
   $('btn-prox').addEventListener('click', () => C.irPara(C.estado.i + 1));
   $('btn-ant').addEventListener('click', () => C.irPara(C.estado.i - 1));
@@ -180,7 +197,7 @@ try {
     if (APRESENTACAO) window.open(destino, '_blank', 'noopener');
     else window.top.location.assign(destino);
   };
-  collection.addEventListener('change', function () { C.atualizarColecao(); });
+  collection.addEventListener('change', function () { C.atualizarColecao(); }, { signal });
 
   /* ---------- som ---------- */
   function alternarSom(forcar) {
@@ -206,7 +223,8 @@ try {
     }
   }
   relogios();
-  setInterval(relogios, 1000);
+  const timerRelogio = setInterval(relogios, 1000);
+  signal.addEventListener('abort', () => clearInterval(timerRelogio), { once: true });
 
   /* ---------- modo projetor: ?brilho=1.5 na URL ajusta a claridade ---------- */
   const brilho = new URLSearchParams(location.search).get('brilho');
@@ -229,27 +247,35 @@ try {
       ev.preventDefault();
       const tipo = pedir[a.dataset.rota];
       if (tipo) window.parent.postMessage({ bau: true, tipo }, location.origin);
-    }, true);
+    }, { capture: true, signal });
   }
 
-  /* ---------- começar ---------- */
-  C.iniciar(L, atualizarFicha, { dentro: entrouNaCasa, saiu: saiuDoPortao });
-
-  /* ---------- estado leve para o site ----------
-     Ao abrir o Álbum/conta, o site descarrega esta casa e guarda só a posição da câmera;
-     ao voltar, a casa é recriada nesse ponto (?z=). Nada da coleção fica aqui. */
+  /* ---------- começar (montagem progressiva + sinal de "pronta" só após 1º ciclo válido) ---------- */
   const retomar = new URLSearchParams(location.search).get('z');
-  if (retomar !== null && retomar !== '') C.posicionar(retomar);
-  let zEnviado = NaN;
-  setInterval(function () {
-    const z = Math.round(C.estado.camZ);
-    if (Math.abs(z - zEnviado) < 20) return;
-    zEnviado = z;
-    window.parent.postMessage({ bau: true, tipo: 'estado', camZ: z }, location.origin);
-  }, 700);
-  window.parent.postMessage({ bau: true, tipo: 'pronta' }, location.origin);
-  entrouNaCasa(false);
-  Bau.planta.montar();
-  Bau.eggs.iniciar();
-  Bau.aparicoes.iniciar();
+  try {
+    await C.iniciar(L, atualizarFicha, { dentro: entrouNaCasa, saiu: saiuDoPortao }, { zInicial: retomar, signal });
+    if (signal.aborted) return;
+
+    /* ---------- estado leve para o site ----------
+       Ao abrir o Álbum/conta, o site descarrega esta casa e guarda só a posição da câmera;
+       ao voltar, a casa é recriada nesse ponto (?z=). Nada da coleção fica aqui. */
+    let zEnviado = NaN;
+    const timerEstado = setInterval(function () {
+      if (signal.aborted) return;
+      const z = Math.round(C.estado.camZ);
+      if (Math.abs(z - zEnviado) < 20) return;
+      zEnviado = z;
+      window.parent.postMessage({ bau: true, tipo: 'estado', camZ: z }, location.origin);
+    }, 700);
+    signal.addEventListener('abort', () => clearInterval(timerEstado), { once: true });
+
+    entrouNaCasa(C.estado.camZ > -1000);
+    Bau.planta.montar();
+    Bau.eggs.iniciar(signal);
+    Bau.aparicoes.iniciar();
+  } catch (err) {
+    if (!signal.aborted && err?.name !== 'AbortError') {
+      Bau.diagnostico?.falhar('montagem-inicial', err, 'erro-montagem');
+    }
+  }
 })();

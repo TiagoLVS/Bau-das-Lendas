@@ -1,4 +1,4 @@
-﻿import {
+import {
   Component,
   lazy,
   Suspense,
@@ -230,7 +230,15 @@ function enderecoCasa(z: number | null) {
 }
 
 type EstadoCasa = 'carregando' | 'pronta' | 'erro'
+type ErroCasa = { codigo?: string; fase?: string; detalhe?: string } | null
 const LIMITE_CARGA_MS = 25000
+
+function textoFaseCasa(fase: string) {
+  if (fase === 'catalogo') return 'Carregando os registros da casa…'
+  if (fase === 'montagem-inicial') return 'Preparando o jardim e a entrada…'
+  if (fase === 'primeiro-ciclo') return 'Iniciando a cena…'
+  return 'Abrindo a casa…'
+}
 
 export default function App() {
   const inicial = useRef(estadoInicial()).current
@@ -256,8 +264,13 @@ export default function App() {
   // (iframe removido) e volta, ao fechar, na mesma posição da câmera (zCasa).
   const [casaAberta, setCasaAberta] = useState(false)
   const [estadoCasa, setEstadoCasa] = useState<EstadoCasa>('carregando')
+  const [faseCasa, setFaseCasa] = useState<string>('recursos')
+  const [erroCasa, setErroCasa] = useState<ErroCasa>(null)
   const [tentativaCasa, setTentativaCasa] = useState(0)
   const zCasa = useRef<number | null>(null)
+  const faseCasaRef = useRef('recursos')
+  const diagnosticoCasaRef = useRef<unknown>(null)
+  const verificaCargaRef = useRef<number | null>(null)
   const casaMontada = casaAberta && painel === null
 
   useEffect(() => {
@@ -279,10 +292,36 @@ export default function App() {
 
   // Carregando a casa: indicador e, se nada responder a tempo, opção de tentar de novo.
   useEffect(() => {
-    if (!casaMontada) return
+    if (!casaMontada) {
+      if (verificaCargaRef.current !== null) {
+        window.clearTimeout(verificaCargaRef.current)
+        verificaCargaRef.current = null
+      }
+      return
+    }
     setEstadoCasa('carregando')
-    const limite = window.setTimeout(() => setEstadoCasa(atual => (atual === 'carregando' ? 'erro' : atual)), LIMITE_CARGA_MS)
-    return () => window.clearTimeout(limite)
+    setFaseCasa('recursos')
+    faseCasaRef.current = 'recursos'
+    setErroCasa(null)
+    diagnosticoCasaRef.current = null
+    const limite = window.setTimeout(() => {
+      setEstadoCasa(atual => {
+        if (atual !== 'carregando') return atual
+        setErroCasa({
+          codigo: 'tempo-esgotado',
+          fase: faseCasaRef.current,
+          detalhe: 'A casa não concluiu o primeiro ciclo dentro do limite de espera.',
+        })
+        return 'erro'
+      })
+    }, LIMITE_CARGA_MS)
+    return () => {
+      window.clearTimeout(limite)
+      if (verificaCargaRef.current !== null) {
+        window.clearTimeout(verificaCargaRef.current)
+        verificaCargaRef.current = null
+      }
+    }
   }, [casaMontada, tentativaCasa])
 
   // A casa tem a própria coleção (selos "no Grimório"); avisa quando a conta muda.
@@ -366,11 +405,39 @@ export default function App() {
   useEffect(() => {
     const aoReceber = (evento: MessageEvent) => {
       if (evento.origin !== window.location.origin || evento.source !== casaRef.current?.contentWindow) return
-      const dados = evento.data as { bau?: boolean; tipo?: string; carta?: string; camZ?: number } | null
+      const dados = evento.data as {
+        bau?: boolean; tipo?: string; carta?: string; camZ?: number;
+        fase?: string; codigo?: string; detalhe?: string; diagnostico?: unknown;
+      } | null
       if (!dados?.bau) return
       if (dados.tipo === 'estado' && typeof dados.camZ === 'number') zCasa.current = dados.camZ
-      if (dados.tipo === 'pronta') { setEstadoCasa('pronta'); window.requestAnimationFrame(() => casaRef.current?.focus()) }
-      if (dados.tipo === 'erro') setEstadoCasa('erro')
+      if (dados.tipo === 'fase' && typeof dados.fase === 'string') {
+        faseCasaRef.current = dados.fase
+        setFaseCasa(dados.fase)
+      }
+      if (dados.tipo === 'pronta') {
+        if (verificaCargaRef.current !== null) {
+          window.clearTimeout(verificaCargaRef.current)
+          verificaCargaRef.current = null
+        }
+        diagnosticoCasaRef.current = dados.diagnostico ?? null
+        setErroCasa(null)
+        setEstadoCasa('pronta')
+        window.requestAnimationFrame(() => casaRef.current?.focus())
+      }
+      if (dados.tipo === 'erro') {
+        if (verificaCargaRef.current !== null) {
+          window.clearTimeout(verificaCargaRef.current)
+          verificaCargaRef.current = null
+        }
+        diagnosticoCasaRef.current = dados.diagnostico ?? null
+        setErroCasa({
+          codigo: typeof dados.codigo === 'string' ? dados.codigo : 'erro-casa',
+          fase: typeof dados.fase === 'string' ? dados.fase : faseCasaRef.current,
+          detalhe: typeof dados.detalhe === 'string' ? dados.detalhe : undefined,
+        })
+        setEstadoCasa('erro')
+      }
       if (dados.tipo === 'abrir-album') abrirAlbum(typeof dados.carta === 'string' ? dados.carta : null)
       if (dados.tipo === 'abrir-conta') abrirConta('entrar')
       // Apresentação: a casa pede a coleção da aba (selos "no Grimório") e a câmera desta página.
@@ -470,19 +537,45 @@ export default function App() {
           className="casa-moldura"
           src={enderecoCasa(zCasa.current)}
           title="Casa das lendas: jardim e corredor interativos"
+          onError={() => {
+            setErroCasa({ codigo: 'iframe-erro', fase: 'recursos', detalhe: 'O navegador não conseguiu abrir a página da casa.' })
+            setEstadoCasa('erro')
+          }}
+          onLoad={() => {
+            if (verificaCargaRef.current !== null) window.clearTimeout(verificaCargaRef.current)
+            verificaCargaRef.current = window.setTimeout(() => {
+              verificaCargaRef.current = null
+              try {
+                const win = casaRef.current?.contentWindow as { Bau?: { diagnostico?: unknown } } | null
+                if (!win?.Bau?.diagnostico) {
+                  setErroCasa({ codigo: 'documento-invalido', fase: 'recursos', detalhe: 'Os scripts da casa não iniciaram.' })
+                  setEstadoCasa('erro')
+                }
+              } catch {
+                setErroCasa({ codigo: 'iframe-inacessivel', fase: 'recursos', detalhe: 'A janela da casa ficou inacessível.' })
+                setEstadoCasa('erro')
+              }
+            }, 1500)
+          }}
         />
       )}
       {casaMontada && estadoCasa !== 'pronta' && (
-        <div className="casa-aviso" role="status" aria-live="polite">
+        <div className="casa-aviso" role="status" aria-live="polite" data-estado-casa={estadoCasa} data-fase-casa={faseCasa}>
           {estadoCasa === 'carregando' ? (
-            <p>Abrindo a casa…</p>
+            <p>{textoFaseCasa(faseCasa)}</p>
           ) : (
             <>
-              <p>Não foi possível abrir a casa. Confira a conexão e tente de novo.</p>
+              <p>Não foi possível abrir a casa. Confira a conexão ou tente novamente.</p>
               <p>
                 <button type="button" className="botao-ritual" onClick={tentarCasaDeNovo}>Tentar novamente</button>{' '}
                 <button type="button" className="botao-discreto" onClick={inicio}>Voltar ao início</button>
               </p>
+              {erroCasa && (
+                <p className="casa-aviso-detalhe">
+                  Diagnóstico: etapa <code>{erroCasa.fase || 'desconhecida'}</code> · código <code>{erroCasa.codigo || 'erro'}</code>
+                  {erroCasa.detalhe ? ` — ${erroCasa.detalhe}` : ''}
+                </p>
+              )}
             </>
           )}
         </div>

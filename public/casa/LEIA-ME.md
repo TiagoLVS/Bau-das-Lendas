@@ -1,3 +1,5 @@
+> **Atualização de 06/12/2026 (etapa 12):** a carga da casa passou a ser progressiva desde a primeira montagem: `corredor.js`, `decor.js::receitas()` e `gore.js::receitas()` guardam apenas descritores leves por trecho de 800 px (sem construir paredes, 60 quadros ou marcas antes do uso) e `jardim.js` carrega o cenário estático em WebPs pré-gerados (`scripts/gerar-jardim-estatico.mjs`) com montagem adiada ao retomar dentro do corredor (`?z=`). O estado das 7 portas fica fora do DOM em `decor.portas` e é reaplicado quando o trecho volta. `js/diagnostico.js` captura erros precoces e confirma `pronta` somente após o primeiro ciclo válido de `quadro()`. Ver `docs/DESEMPENHO.md` e `docs/CORRECOES-E-VALIDACAO-LOCAL.md`.
+
 > **Atualização de 30/11/2026:** esta casa é aberta pelo botão **Entrar na casa** da tela inicial do site (`/`) e fica embutida sob o cabeçalho Início · Álbum · Câmera; Álbum/conta e Início a descarregam. Aberta sozinha, `index.html` redireciona para `/`. O corredor é montado por trechos perto da câmera (`js/corredor.js`, constantes no topo) e as animações ambientes andam no ritmo do laço da casa (`Bau.animacoes`, `js/config.js`); ver `docs/DESEMPENHO.md`. O antigo dossiê da casa foi substituído pelo livro do site: quadros e "VER NO ÁLBUM" abrem a carta no Álbum. As instruções abaixo sobre Live Server são históricas; use `npm start` (README da raiz).
 
 # Baú das Lendas: corredor imersivo
@@ -33,9 +35,11 @@ O site é feito só com HTML, CSS e JavaScript, sem instalar nada.
 |---|---|
 | `index.html` | estrutura: entrada, HUD, dossiê |
 | `css/estilo.css` | todo o visual (cores no topo, em `:root`) |
+| `js/diagnostico.js` | captura precoce de erros/fases em memória e confirmação do 1º ciclo |
 | `js/lendas.js` | **as lendas**: textos e desenhos dos quadros. Para adicionar uma, copie um bloco |
-| `js/texturas.js` | chão de madeira gasta, lambri e papel de parede gerados em canvas |
-| `js/corredor.js` | o corredor 3D, a câmera e onde cada objeto fica |
+| `js/texturas.js` | aponta para `img/texturas/*.webp` (gerador `procedural` preservado para regenerar) |
+| `js/jardim.js` | jardim em montagem progressiva (`img/jardim/*.webp`), janelas vivas, Chapeuzinho e lobo |
+| `js/corredor.js` | receitas leves por trecho de 800 px, cache LRU (4), câmera 3D e cancelamento |
 | `js/easter-eggs.js` | os easter eggs |
 | `js/som.js` | sons sintetizados (sem arquivos de áudio) |
 | `js/main.js` | liga tudo: mouse, scroll, ficha, planta, dossiê |

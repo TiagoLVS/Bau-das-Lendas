@@ -202,9 +202,11 @@ npm run build:apresentacao && npm run test:apresentacao   # modo de apresentaç�
 npm run test:diagnostico                   # falha controlada: confere evidências (tests/artifacts/diagnostico/)
 BAU_TEST_ORIGIN=<site normal> node tests/escape-paineis-browser.mjs   # Escape no Álbum, conta e QR (sem API)
 npm run build:apresentacao && node tests/casa-quadros-browser.mjs     # quadros e portas da casa (alvo do clique, foco, trechos)
+npm run build:pages && node tests/casa-progressiva-browser.mjs        # carga progressiva da casa, cache, falhas e cancelamento
 npm run build:pages && npm run test:pages                             # GitHub Pages: apresentação numa subpasta, servidor estático sem fallback
 #   + Firefox: TMPDIR=~/snap/firefox/common/pw BAU_TEST_FIREFOX=/snap/bin/firefox node tests/casa-quadros-browser.mjs
 node scripts/gerar-entrada-ritual.mjs      # regenera o pentagrama/sangue da entrada (determinístico)
+node scripts/gerar-jardim-estatico.mjs     # regenera os WebPs estáticos do jardim e texturas da casa
 cd backend && .venv/bin/python -m pytest -q   # SQLite; PostgreSQL real com TEST_DATABASE_URL
 ```
 

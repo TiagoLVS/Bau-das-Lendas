@@ -147,7 +147,14 @@ Bau.eggs = (function () {
     document.title = document.hidden ? 'volta… a gente ainda tá aqui' : tituloOriginal;
   });
 
-  function iniciar() {
+  let intervalos = [], timerInicio = 0, acEggs = null;
+  function iniciar(signal) {
+    acEggs = new AbortController();
+    const s = acEggs.signal;
+    if (signal) {
+      if (signal.aborted) return;
+      signal.addEventListener('abort', encerrar, { once: true });
+    }
     if (luaCheia) {
       document.body.classList.add('lua-cheia');
       document.getElementById('selo-lua').hidden = false;
@@ -158,20 +165,27 @@ Bau.eggs = (function () {
       ultimoMovimento = performance.now();
       espantarHachi();
       curupira(ev.clientX, ev.clientY);
-    });
-    window.addEventListener('wheel', function () { ultimoMovimento = performance.now(); espantarHachi(); }, { passive: true });
-    window.addEventListener('keydown', tecla);
+    }, { signal: s });
+    window.addEventListener('wheel', function () { ultimoMovimento = performance.now(); espantarHachi(); }, { passive: true, signal: s });
+    window.addEventListener('keydown', tecla, { signal: s });
     window.addEventListener('pointerdown', function () {
       if (luaCheia && !uivou && Bau.som.ligado && Bau.corredor.estado.dentro) { uivou = true; setTimeout(Bau.som.uivo, 600); }
-    });
+    }, { signal: s });
 
-    setInterval(chapeuzinho, 24000);
-    setTimeout(chapeuzinho, 7000);
-    setInterval(hachishakusama, 2000);
+    intervalos.push(setInterval(chapeuzinho, 24000));
+    timerInicio = setTimeout(chapeuzinho, 7000);
+    intervalos.push(setInterval(hachishakusama, 2000));
 
     console.log('%cBaú das Lendas', 'font: 28px Georgia; color: #d9a24a');
     console.log('%cVocê abriu o console. A casa percebeu.\nTente digitar \"loira\" três vezes fora daqui.', 'font: 12px monospace; color: #b8af9f');
   }
 
-  return { iniciar, garra, saci, kisaragi, aviso, luaCheia };
+  function encerrar() {
+    if (acEggs && !acEggs.signal.aborted) acEggs.abort();
+    if (timerInicio) { clearTimeout(timerInicio); timerInicio = 0; }
+    intervalos.forEach(clearInterval);
+    intervalos = [];
+  }
+
+  return { iniciar, encerrar, garra, saci, kisaragi, aviso, luaCheia };
 })();
