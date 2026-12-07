@@ -4,12 +4,13 @@
 import * as THREE from 'three';
 import { QRTrackerThree } from './qr-tracker.js';
 import { api } from './api.js';
-import { legendImages } from './legend-images.js';
+import { criarCarta, arteDe } from './carta-duas-faces.js';
 import { toqueParaVirar } from './toque-carta.js';
-import { recurso, recursoSrcSet } from './caminhos.js';
+import { recurso } from './caminhos.js';
 
 const $ = (selector) => document.querySelector(selector);
-const flipLabels = ['FACE 1 DE 3 · FRENTE E ATRIBUTOS', 'FACE 2 DE 3 · HISTÓRIA DA LENDA', 'FACE 3 DE 3 · VERSO DA COLEÇÃO'];
+// Indicador da carta de duas faces (etapa 13): frente = arte; verso = relato resumido.
+const ROTULOS_FACE = ['Frente', 'Verso'];
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (char) => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char]));
@@ -46,74 +47,36 @@ async function loadChestModel() {
   return { model, lid, clip };
 }
 function easeOutCubic(t) { return 1 - Math.pow(1 - clamp01(t), 3); }
-function makeFace(entry, stage) {
-  const n = String(entry.numero).padStart(3,'0');
-  const origin = escapeHtml(entry.origem || 'Origem em revisão');
-  const name = escapeHtml(entry.nome);
-  if (stage === 0) {
-    const path = /^\/lendas\/[\w.-]+$/.test(entry.imagem || '') ? entry.imagem : '';
-    const image = legendImages.find(art => art.id === entry.id && art.src);
-    const src = recurso(image?.src || path);   // dados com caminho a partir da raiz → dentro da base
-    const art = src ? `<img src="${escapeHtml(src)}" srcset="${escapeHtml(recursoSrcSet(image?.srcSet || ''))}" sizes="(max-width:600px) 72vw, 275px" decoding="async" alt="Ilustração de ${name}" />` : '<span class="placeholderSymbol" aria-hidden="true">✦</span>';
-    const threat = entry.ameaca == null ? '—' : `${Number(entry.ameaca)}/100`;
-    const encounter = entry.encontro == null ? '—' : `${Number(entry.encontro)}/10`;
-    return `<div class="faceContent">
-      <div class="cardTop"><span>BAÚ DAS LENDAS</span><span>${n} / 060</span></div>
-      <div class="cardArtwork">${art}</div>
-      <h3 class="cardName">${name}</h3>
-      <div class="cardOrigin">${origin}</div>
-      <div class="cardStats"><span>AMEAÇA (JOGO)<b>${escapeHtml(threat)}</b></span><span>ENCONTRO (FICÇÃO)<b>${escapeHtml(encounter)}</b></span></div>
-    </div>`;
-  }
-  if (stage === 1) {
-    return `<div class="faceContent">
-      <div class="cardTop"><span>DOSSIÊ DA LENDA</span><span>${n} / 060</span></div>
-      <h3 class="dossierTitle">${name}</h3><div class="dossierSub">${origin}</div>
-      <div class="textContent">${escapeHtml(entry.historia || 'História ainda em preparação.')}</div>
-      <div class="cardTop"><span>RELATO · VERSÃO EM REVISÃO</span><span>02/03</span></div>
-    </div>`;
-  }
-  return `<div class="faceContent rear">
-    <div class="cardTop" style="position:absolute;top:19px;left:19px;right:19px"><span>ARQUIVO DAS SOMBRAS</span><span>${n}/060</span></div>
-    <span class="rearSigil" aria-hidden="true">✦</span>
-    <h3 class="rearTitle">BAÚ<br>DAS LENDAS</h3>
-    <div class="rearDetails">TERCEIRA FACE · VERSO<br>UMA HISTÓRIA NÃO DEVE SER ESQUECIDA</div>
-    <div class="cardTop" style="position:absolute;bottom:19px;left:19px;right:19px"><span>COLEÇÃO 2026</span><span>03/03</span></div>
-  </div>`;
-}
-function setFace(element, entry, stage) {
-  element.innerHTML = makeFace(entry, stage);
-  element.querySelectorAll('img').forEach(image => image.addEventListener('error', () => {
-    const fallback = document.createElement('span');
-    fallback.className = 'placeholderSymbol';
-    fallback.textContent = '✦';
-    fallback.setAttribute('role', 'img');
-    fallback.setAttribute('aria-label', `Imagem indisponível: ${entry.nome}`);
-    image.replaceWith(fallback);
-  }, { once: true }));
-}
+// Carta 3D que sai do baú (etapa 13): é a própria frente da carta, não uma miniatura dentro de outra
+// carta desenhada. Primeiro, a frente sem arte (nome legível, como em carta-duas-faces.js); quando a
+// arte oficial carrega, ela ocupa a carta inteira (2:3, sem cortar; o plano tem 512 × 724).
 function drawCanvasCard(ctx, item) {
   ctx.clearRect(0,0,512,724);
   const grad = ctx.createLinearGradient(0,0,0,724);
-  grad.addColorStop(0,'#24141b'); grad.addColorStop(1,'#090b10');
+  grad.addColorStop(0,'#3a2a24'); grad.addColorStop(1,'#17110e');
   ctx.fillStyle=grad;ctx.fillRect(0,0,512,724);
-  ctx.strokeStyle='#a56a70';ctx.lineWidth=12;ctx.strokeRect(18,18,476,688);
-  ctx.strokeStyle='#5e4248';ctx.lineWidth=3;ctx.strokeRect(37,37,438,650);
-  ctx.fillStyle='#c7ada7';ctx.font='23px Georgia';ctx.textAlign='center';
-  ctx.fillText('BAÚ DAS LENDAS',256,105);
-  ctx.fillStyle='#a05b61';ctx.font='165px Georgia';ctx.fillText('✦',256,334);
-  ctx.fillStyle='#eadcd5';ctx.font='bold 34px Georgia';
-  const words=item.nome.toUpperCase().split(/\s+/);
+  ctx.strokeStyle='#8a6a4a';ctx.lineWidth=3;ctx.strokeRect(14,14,484,696);
+  ctx.strokeStyle='#5c4532';ctx.lineWidth=2;ctx.strokeRect(26,26,460,672);
+  ctx.textAlign='center';
+  ctx.fillStyle='#9b4a54';ctx.font='130px Georgia';ctx.fillText('✦',256,250);
+  ctx.fillStyle='#b49478';ctx.font='bold 20px Georgia';ctx.fillText(`REGISTRO ${String(item.numero).padStart(3,'0')}`,256,330);
+  ctx.fillStyle='#e6d8bf';ctx.font='bold 46px Georgia';
+  const words=item.nome.split(/\s+/);
   const lines=[''];
   for (const word of words) {
     const last=lines.length-1;
     const test=(lines[last]+' '+word).trim();
-    if (ctx.measureText(test).width>425 && lines[last]) lines.push(word);
+    if (ctx.measureText(test).width>420 && lines[last]) lines.push(word);
     else lines[last]=test;
   }
-  lines.slice(0,3).forEach((line,index)=>ctx.fillText(line,256,478+index*49));
-  ctx.font='20px Georgia';ctx.fillStyle='#caa5a0';
-  ctx.fillText(`${String(item.numero).padStart(3,'0')} / 060`,256,650);
+  lines.slice(0,3).forEach((line,index)=>ctx.fillText(line,256,410+index*54));
+  ctx.fillStyle='#c9a98a';ctx.font='italic 26px Georgia';ctx.fillText('Ilustração pendente',256,600);
+}
+function drawCanvasArt(ctx, image) {
+  ctx.fillStyle='#120e0b';ctx.fillRect(0,0,512,724);
+  const scale=Math.min(512/image.naturalWidth,724/image.naturalHeight);
+  const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
+  ctx.drawImage(image,256-w/2,362-h/2,w,h);
 }
 
 // ui: { status(texto), progresso(texto), sessaoPerdida() }
@@ -142,9 +105,8 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
   let progress = null;
   let current=null, phase='idle', detected=false;
   let freshScanRequired=false, hasSeenTargetAway=false, openingAt=0;
-  let flipStage=0, flipTurns=0;
-  const rotor=$('#cardRotor'), reward=$('#rewardOverlay'), stage=$('#cardStage');
-  const faceA=$('#faceA'), faceB=$('#faceB');
+  let carta=null;                                 // carta de duas faces revelada (carta-duas-faces.js)
+  const reward=$('#rewardOverlay'), stage=$('#cardStage'), encaixe=$('#cardTilt');
   const openButton=$('#openChest'), rescanButton=$('#rescanButton');
   const status = texto => { if (vivo && ativo) ui.status(texto); };
 
@@ -448,12 +410,10 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
   function showReward() {
     phase='reward';card3d.visible=false;apagarBrilho();marcarTitulo(false);needsRender=true;
     try { const info=renderer.info; document.documentElement.dataset.gl=`${info.memory.geometries}/${info.memory.textures}/${info.programs?.length??0}`; } catch { /* diagnóstico opcional */ }
-    setFace(faceA,current,0);
-    setFace(faceB,current,1);
-    flipStage=0;flipTurns=0;
-    rotor.style.transition='none';rotor.style.transform='rotateY(0deg)';
-    void rotor.offsetWidth;rotor.style.transition='transform .78s cubic-bezier(.2,.8,.2,1)';
-    $('#flipLabel').textContent=flipLabels[0];
+    carta?.destruir();
+    carta=criarCarta(current,{ aoVirar: face => { $('#flipLabel').textContent=ROTULOS_FACE[face]; } });
+    encaixe.replaceChildren(carta.el);
+    $('#flipLabel').textContent=ROTULOS_FACE[0];
     // Raridade como texto discreto fora da arte (a carta e a moldura oficiais não mudam).
     $('#rarityLabel').textContent=NOMES_RARIDADE[current.raridade]||'';
     const allCollected=Boolean(progress?.complete);
@@ -476,7 +436,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
       if(!vivo||phase!=='reward'||tilt) return;
       tilt=anexarInclinacao($('#cardTilt'),$('#tiltControl'));
     }).catch(()=>{});
-    status(`${current.nome} entrou na ${demo ? 'coleção desta apresentação' : 'sua coleção'}. Gire a carta para revelar as três faces.`);
+    status(`${current.nome} entrou na ${demo ? 'coleção desta apresentação' : 'sua coleção'}. Vire a carta para ler o relato no verso.`);
   }
 
   on(openButton,'click',async()=>{
@@ -517,17 +477,14 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
     if(!result.legend) { esquecerChave(); phase='ready';showReady();return; }
     current=result.legend;
     drawCanvasCard(context,current);texture.needsUpdate=true;
-    const art = legendImages.find(image => image.id === current.id && image.src);
+    const art = arteDe(current);                  // mesma arte (e mesmo ID) da carta revelada
     if (art) {
       const card = current, image = new Image();
       image.onload = () => {
         if (!vivo || current !== card) return;
-        context.fillStyle='#151117';context.fillRect(64,136,384,258);
-        const scale=Math.min(384/image.naturalWidth,258/image.naturalHeight);
-        const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
-        context.drawImage(image,256-w/2,265-h/2,w,h);texture.needsUpdate=true;
+        drawCanvasArt(context,image);texture.needsUpdate=true;
       };
-      image.src=recurso(art.src);
+      image.src=art.src;
     }
     phase='opening';openingAt=performance.now();enq.suja=true;
     avaliarTitulo();                              // antes de a carta aparecer (360 ms)
@@ -536,21 +493,19 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
     status('O baú foi aberto... algo está saindo de dentro dele!');
   });
 
+  // Duas faces (etapa 13): frente → verso → frente. A legenda discreta (#flipButton) e o toque na carta
+  // fazem o mesmo; a carta só tem este controle de virada.
   function girarCarta() {
-    if(phase!=='reward') return;
-    const next=(flipStage+1)%3;
-    setFace(flipTurns%2===0?faceB:faceA,current,next);
-    flipStage=next;flipTurns+=1;
-    rotor.style.transform=`rotateY(${flipTurns*180}deg)`;
-    $('#flipLabel').textContent=flipLabels[next];
+    if(phase!=='reward' || !carta) return;
+    carta.virar();
   }
-  // O botão GIRAR CARTA continua (controle próprio da câmera); tocar na carta faz o mesmo.
   on($('#flipButton'),'click',girarCarta);
   toqueParaVirar(stage, girarCarta, { signal: sinal.signal });
 
   function fecharRecompensa() {
     tilt?.destruir();tilt=null;
     reward.hidden=true;reward.classList.remove('entrance');
+    carta?.destruir();carta=null;
     card3d.visible=false;apagarBrilho();marcarTitulo(false);setLid(0);innerGlow.intensity=0;needsRender=true;
   }
   on(rescanButton,'click',()=>{
@@ -631,7 +586,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
     reiniciar(novoProgresso) {
       if (!vivo) return;
       rodada++; esquecerChave(); current = null;
-      fecharRecompensa(); faceA.replaceChildren(); faceB.replaceChildren();
+      fecharRecompensa(); encaixe.replaceChildren();
       phase = 'idle'; freshScanRequired = false; hasSeenTargetAway = false;
       progress = novoProgresso ?? null; updateProgress();
       showReady();
@@ -641,7 +596,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
       if (!vivo) return;
       this.suspender(); vivo = false; sinal.abort(); marcarTitulo(false);
       tilt?.destruir(); tilt = null;
-      reward.hidden = true; reward.classList.remove('entrance'); faceA.replaceChildren(); faceB.replaceChildren();
+      reward.hidden = true; reward.classList.remove('entrance'); carta?.destruir(); carta = null; encaixe.replaceChildren();
       tracker.dispose(); texture.dispose();
       glbChest?.mixer.stopAllAction();
     },

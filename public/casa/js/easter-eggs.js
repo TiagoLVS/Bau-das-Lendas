@@ -24,7 +24,8 @@ Bau.eggs = (function () {
   /* ---------- 1. Chapeuzinho… e depois o lobo ---------- */
   function atravessar(simbolo, w, h, viewBox, atraso) {
     const C = Bau.corredor;
-    const prof = Math.min(C.estado.camZ + 1500, C.D - 300);
+    // Toque (câmera fixa virada para a parede): atravessam mais perto, ao lado do quadro em foco.
+    const prof = Math.min(C.estado.camZ + (Bau.modoToque ? 700 : 1500), C.D - 300);
     const caixa = C.adicionar('div', '', `left:0;top:${900 - h}px;width:1440px;height:${h}px;transform:translateZ(-${prof}px)`);
     const anda = C.adicionar('div', '', `left:0;bottom:0;animation:atravessar 9s linear ${atraso}s both`, caixa);
     anda.innerHTML = `<svg class="balanco" width="${w}" height="${h}" viewBox="${viewBox}"><use href="#${simbolo}"/></svg>`;
@@ -169,6 +170,7 @@ Bau.eggs = (function () {
     window.addEventListener('wheel', function () { ultimoMovimento = performance.now(); espantarHachi(); }, { passive: true, signal: s });
     window.addEventListener('keydown', tecla, { signal: s });
     window.addEventListener('pointerdown', function () {
+      ultimoMovimento = performance.now();        // toque nas setas também conta como movimento
       if (luaCheia && !uivou && Bau.som.ligado && Bau.corredor.estado.dentro) { uivou = true; setTimeout(Bau.som.uivo, 600); }
     }, { signal: s });
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ColecaoTemporaria } from './colecao-temporaria.js'
 import { recurso } from '../caminhos'
 
@@ -7,18 +7,39 @@ import { recurso } from '../caminhos'
 // abrir e fechar a câmera. Ao sair, o iframe é removido e libera câmera, leitor e cena 3D.
 // Protocolo (postMessage, sempre { bau: true, tipo }):
 //   câmera → página: camera-pronta · sortear { chave, rodada } · abrir-album { carta } · fechar · reiniciar
+//                    · recompensa { aberta } (etapa 13.1)
 //   página → câmera: estado { rodada, progresso } · sorteio { chave, rodada, resultado } · reiniciada { rodada, progresso }
 const CHAVE = /^[A-Za-z0-9-]{8,64}$/
 
-type Mensagem = { bau?: unknown; tipo?: unknown; chave?: unknown; rodada?: unknown; carta?: unknown }
+type Mensagem = { bau?: unknown; tipo?: unknown; chave?: unknown; rodada?: unknown; carta?: unknown; aberta?: unknown }
 type Props = {
   colecao: ColecaoTemporaria
   aoAbrirAlbum: (carta: string | null) => void
   aoFechar: () => void
+  aoSobrepor?: (sobreposta: boolean) => void
 }
+// Paisagem baixa (a mesma condição do layout em duas colunas de public/ra.css).
+const PAISAGEM_BAIXA = '(orientation: landscape) and (max-height: 560px)'
 
-export default function CameraApresentacao({ colecao, aoAbrirAlbum, aoFechar }: Props) {
+export default function CameraApresentacao({ colecao, aoAbrirAlbum, aoFechar, aoSobrepor }: Props) {
   const ref = useRef<HTMLIFrameElement>(null)
+  // Etapa 13.1: com a carta revelada aberta em paisagem baixa, o iframe cobre também o cabeçalho
+  // (como a carta do Álbum, que é sobreposta à página). Ao fechar a carta, girar o aparelho ou sair,
+  // o cabeçalho volta. Sem isso, em 568 × 320 a carta da câmera ficava com 171 × 256 px.
+  const [recompensa, setRecompensa] = useState(false)
+  const [paisagemBaixa, setPaisagemBaixa] = useState(() => window.matchMedia?.(PAISAGEM_BAIXA).matches ?? false)
+  useEffect(() => {
+    const mq = window.matchMedia?.(PAISAGEM_BAIXA)
+    if (!mq) return
+    const mudar = () => setPaisagemBaixa(mq.matches)
+    mq.addEventListener('change', mudar); mudar()
+    return () => mq.removeEventListener('change', mudar)
+  }, [])
+  const sobreposta = recompensa && paisagemBaixa
+  const sobrepor = useRef(aoSobrepor)
+  useEffect(() => { sobrepor.current = aoSobrepor })
+  useEffect(() => { sobrepor.current?.(sobreposta) }, [sobreposta])
+  useEffect(() => () => sobrepor.current?.(false), [])
   const acoes = useRef({ aoAbrirAlbum, aoFechar })
   useEffect(() => { acoes.current = { aoAbrirAlbum, aoFechar } })
 
@@ -42,6 +63,7 @@ export default function CameraApresentacao({ colecao, aoAbrirAlbum, aoFechar }: 
         else enviar('reiniciada', estado())
       } else if (dados.tipo === 'abrir-album') acoes.current.aoAbrirAlbum(typeof dados.carta === 'string' ? dados.carta : null)
       else if (dados.tipo === 'fechar') acoes.current.aoFechar()
+      else if (dados.tipo === 'recompensa' && typeof dados.aberta === 'boolean') setRecompensa(dados.aberta)
       // O botão da câmera só aparece com a coleção completa (sem confirmação nesse caso).
       else if (dados.tipo === 'reiniciar' && colecao.progresso().complete) colecao.reiniciar()
     }
@@ -65,7 +87,7 @@ export default function CameraApresentacao({ colecao, aoAbrirAlbum, aoFechar }: 
   return (
     <iframe
       ref={ref}
-      className="camera-moldura"
+      className={sobreposta ? 'camera-moldura sobreposta' : 'camera-moldura'}
       src={recurso('/ra-apresentacao.html')}
       title="Câmera do modo de apresentação"
       allow="camera; accelerometer; gyroscope"

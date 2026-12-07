@@ -70,20 +70,32 @@ Bau.planta = (function () {
     el('path', { d: 'M0 0 L-18 -44 A48 48 0 0 1 18 -44 Z', fill: 'rgba(217,162,74,.18)', stroke: 'rgba(217,162,74,.55)', 'stroke-width': 1 }, voce);
     el('circle', { r: 4.5, fill: '#d9a24a', stroke: '#0b0a09', 'stroke-width': 1.5 }, voce);
 
-    requestAnimationFrame(atualizar);
+    // Toque (etapa 14): sem laço próprio; o corredor chama tique() quando algo muda (corte, vigia).
+    if (Bau.modoToque) tique();
+    else requestAnimationFrame(atualizar);
   }
 
   function marcarVisto(i) { vistos.add(i); }
 
   let ultimoVoce = '', ultimasCartas = '';
   let parada = false, encerrado = false, rafId = 0, antes = 0;
-  Bau.aoRetomar.push(function () { if (parada && !encerrado) { parada = false; rafId = requestAnimationFrame(atualizar); } });
+  Bau.aoRetomar.push(function () { if (parada && !encerrado && !Bau.modoToque) { parada = false; rafId = requestAnimationFrame(atualizar); } });
+  // Uma atualização sem reagendar (modo toque). Só escreve o que mudou.
+  function tique() {
+    if (encerrado || !voce || !Bau.livre()) return;
+    desenhar();
+  }
   function atualizar(agora) {
     rafId = 0;
     if (encerrado) return;
     if (!Bau.livre()) { parada = true; return; }
     if (agora && agora - antes < 31) { rafId = requestAnimationFrame(atualizar); return; }
     antes = agora || performance.now();
+    desenhar();
+    rafId = requestAnimationFrame(atualizar);
+  }
+  let ultimasPortas = '';
+  function desenhar() {
     const C = Bau.corredor, e = C.estado;
     // Escreve no SVG só o que mudou desde o quadro anterior.
     const posicao = `translate(90 ${y(e.camZ).toFixed(1)}) rotate(${(e.yaw + e.giro).toFixed(1)})`;
@@ -96,13 +108,17 @@ Bau.planta = (function () {
       });
     }
     const abertas = Bau.decor.portas;
-    let n = 0;
+    let n = 0, chavePortas = '';
     portas.forEach(function (p) {
       const obj = abertas.find(o => o.cfg.id === p.id);
       const aberta = obj && obj.aberta;
       if (aberta) n++;
-      p.r.setAttribute('fill', aberta ? '#e0452a' : '#8a6a3a');
+      chavePortas += aberta ? '1' : '0';
     });
+    if (chavePortas !== ultimasPortas) {
+      ultimasPortas = chavePortas;
+      portas.forEach(function (p, k) { p.r.setAttribute('fill', chavePortas[k] === '1' ? '#e0452a' : '#8a6a3a'); });
+    }
     const z = C.zonaEm(e.camZ + 650); // a ala da carta que você está vendo
     const ala = document.getElementById('planta-ala');
     if (ala.textContent !== z.nome) ala.textContent = z.nome;
@@ -112,7 +128,6 @@ Bau.planta = (function () {
     const textoPortas = n ? '● PORTA ABERTA' : 'PORTAS ' + portas.length;
     const elPortas = document.getElementById('planta-portas');
     if (elPortas.textContent !== textoPortas) { elPortas.textContent = textoPortas; elPortas.style.color = n ? '#e0452a' : ''; }
-    rafId = requestAnimationFrame(atualizar);
   }
 
   function encerrar() {
@@ -120,5 +135,5 @@ Bau.planta = (function () {
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   }
 
-  return { montar, marcarVisto, encerrar };
+  return { montar, marcarVisto, encerrar, tique };
 })();

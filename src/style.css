@@ -836,6 +836,9 @@ html[data-reduzir='true'] *::after {
 /* ---------- Modo de apresentação (só no build da apresentação: npm run apresentar) ---------- */
 /* Câmera dentro da página principal (iframe da mesma origem), abaixo do cabeçalho. */
 .camera-moldura { position: absolute; left: 0; top: var(--altura-menu, 0px); z-index: 900; width: 100%; height: calc(100% - var(--altura-menu, 0px)); border: 0; display: block; background: #08090b; }
+/* Etapa 13.1: carta revelada em paisagem baixa — a câmera cobre a tela toda, como a carta do Álbum
+   (src/apresentacao/CameraApresentacao.tsx). O cabeçalho volta ao fechar a carta ou girar o aparelho. */
+.camera-moldura.sobreposta { top: 0; height: 100%; z-index: 1150; }
 button.limiar-camera { padding: 0; background: none; border: 0; cursor: pointer; }
 .menu-apresentacao { gap: clamp(8px, 1.4vw, 16px); }
 .selo-apresentacao { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 0; text-align: right; }

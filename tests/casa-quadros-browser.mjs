@@ -120,10 +120,14 @@ async function pontoNaPagina(page, [x, y]) {
 
 async function varrerCartas(page, casa, motor, indices) {
   const relatorio = []
+  // Etapa 14: no celular (modo toque) a câmera é fixa em cada parada e não olha em volta; a vista "de
+  // longe" (olhar de lado duas paradas antes) não existe mais. Lá, cada carta é conferida em foco, na
+  // própria parada, sem olhar (olhar() é ignorado).
+  const toque = await casa.evaluate(() => Bau.corredor.modoToque === true)
   for (const i of indices) {
     const lado = await ladoDe(casa, i), nx = lado === 'E' ? -0.5 : 0.5
     // De longe (duas paradas antes): fora de foco, vista oblíqua.
-    if (i >= 2) {
+    if (i >= 2 && !toque) {
       await olhar(page, casa, await alvoDe(casa, i - 2), nx)
       const g = await grade(casa, i)
       // Em telas baixas, o painel da casa pode cobrir a carta vista de longe: sem pontos, a vista é pulada
@@ -273,16 +277,20 @@ try {
       const ctx = await diag.contexto(browser, `celular-${w}x${h}`, { viewport: { width: w, height: h }, reducedMotion: 'reduce', isMobile: true, hasTouch: true })
       const page = await ctx.newPage()
       const casa = await abrirCasa(page)
+      assert.equal(await casa.evaluate(() => Bau.corredor.modoToque), true, 'celular emulado: modo toque (etapa 14)')
       await varrerCartas(page, casa, `celular ${w}×${h}`, [3, 4, 5, 7, 11])
-      await olhar(page, casa, await alvoDe(casa, 3), 0.5)
+      // Câmera fixa: a carta 5 se vê na própria parada; o toque nela (em foco) abre o Álbum nela.
+      await olhar(page, casa, await alvoDe(casa, 5), 0.5)
       const g = await grade(casa, 5)
-      diag.acao('toque na carta 5 fora de foco')
+      conferirGrade(`celular ${w}×${h}: carta 5 na parada`, g, { foco: true })
+      const nome5 = await casa.evaluate(() => Bau.lendas[5].nome)
+      diag.acao('toque na carta 5 em foco')
       await page.touchscreen.tap(...await pontoNaPagina(page, g.centro))
-      await casa.waitForFunction(() => Bau.corredor.estado.i === 5, null, { timeout: 5000 })
+      await page.getByText(new RegExp(`${nome5} ainda não está na coleção`)).waitFor({ timeout: 15000 })
       await page.screenshot({ path: join(capturas, `celular-${w}x${h}.png`) }).catch(() => {})
       await diag.fechar(ctx)
     })
-    ok(`celular ${w} × ${h} (toque): cartas 3, 4, 5, 7 e 11 sem nada da parede por cima; toque na carta 5 leva até ela`)
+    ok(`celular ${w} × ${h} (toque, câmera fixa): cartas 4, 5, 6, 8 e 12 em foco na própria parada sem nada da parede por cima; toque na carta 6 em foco abre o Álbum nela`)
   }
 
   // 8. Firefox (opcional): mesmas verificações de alvo.

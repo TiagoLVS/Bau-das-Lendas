@@ -118,11 +118,9 @@ try {
     await page.getByRole('button', { name: 'ABRIR BAÚ', exact: true }).click()
     await page.locator('#rewardOverlay:not([hidden])').waitFor()
     await page.getByText('1 / 60 REGISTROS DESCOBERTOS', { exact: true }).waitFor()
-    await page.getByRole('button', { name: 'GIRAR CARTA' }).click()
-    await page.getByText('FACE 2 DE 3', { exact: false }).waitFor()
-    await page.waitForTimeout(800)
-    await page.getByRole('button', { name: 'GIRAR CARTA' }).click()
-    await page.getByText('FACE 3 DE 3', { exact: false }).waitFor()
+    // Duas faces (etapa 13): a legenda discreta substitui GIRAR CARTA.
+    await page.locator('#flipButton').click()
+    await page.locator('#flipLabel', { hasText: 'Verso' }).waitFor()
     await page.waitForTimeout(800)
     await page.screenshot({ path: `${artifacts}/${mobile ? 'mobile' : 'desktop'}-carta.png` })
     assert.equal(drawKeys[0],drawKeys[1],'Retry mantém a chave da abertura')
@@ -146,11 +144,11 @@ try {
     }
     await card.click()
     // Raridade do jogo como texto discreto fora da arte.
-    assert.match(await page.locator('.inspecao-raridade').innerText(), /Raridade\s*(Comum|Rara|Lendária)/i)
+    assert.match(await page.locator('.inspecao-raridade').innerText(), /Carta\s*(comum|rara|lendária)/i)
     await page.getByRole('button',{name:/na carta para virar/}).click()
-    await page.getByRole('heading',{name:'O relato',exact:true}).waitFor()
+    await page.locator('.inspecao-carta .carta2[data-face="verso"] .carta2-resumo').waitFor()
     await page.getByRole('button',{name:/na carta para virar/}).click()
-    await page.locator('.inspecao-verso').waitFor()
+    await page.locator('.inspecao-carta .carta2[data-face="frente"]').waitFor()
     await page.locator('.inspecao-fechar').click()
     await page.locator('.grimorio-fechar').click()
     const logout=await page.request.post(`${origin}/api/auth/logout`,{headers:{Origin:origin,'X-Bau-Request':'1'}})
@@ -163,7 +161,7 @@ try {
     await page.getByRole('button',{name:/Abrir minha coleção/}).click()
     await page.getByText('1/60',{exact:true}).waitFor()
     assert.deepEqual(errors, [], 'Nenhum erro JavaScript não tratado')
-    results.push(`${mobile ? 'Mobile emulado' : 'Desktop'}: cadastro/login, scroll 3D, capa/dobra, 60 posições, dois QRs decodificados, câmera sintética, sorteio real/retry, cota diária (2ª abertura do dia recusada), três faces e álbum individual passaram.`)
+    results.push(`${mobile ? 'Mobile emulado' : 'Desktop'}: cadastro/login, scroll 3D, capa/dobra, 60 posições, dois QRs decodificados, câmera sintética, sorteio real/retry, cota diária (2ª abertura do dia recusada), frente e verso e álbum individual passaram.`)
     console.log(results.at(-1))
     await context.close()
   }

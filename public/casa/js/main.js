@@ -20,6 +20,7 @@ const encerrarCasa = () => {
   Bau.planta?.encerrar?.();
   Bau.eggs?.encerrar?.();
   Bau.aparicoes?.encerrar?.();
+  Bau.jardim?.encerrar?.();
 };
 window.addEventListener('pagehide', encerrarCasa, { once: true });
 
@@ -54,6 +55,8 @@ try {
   const C = Bau.corredor;
   const body = document.body;
   const vistos = new Set();
+  // Modo toque (config.js, etapa 14): câmera fixa por parada, setas como controle principal.
+  const TOQUE = Bau.modoToque === true;
   document.addEventListener('error', function (event) {
     if (!event.target.matches?.('.carta-arte-ilustrada')) return;
     const text = document.createElement('span'); text.className = 'abs carta-lacrada';
@@ -76,6 +79,8 @@ try {
     $('rodape-cam').textContent = 'CAM 02 — ' + l.ala;
     Bau.planta.marcarVisto(i);
     $('btn-ant').disabled = i === 0;
+    // Toque: sem passar do último registro (no computador, "próxima" no fim segue até o fundo do corredor).
+    if (TOQUE) $('btn-prox').disabled = i >= L.length - 1;
   }
 
   /* ---------- jardim → porta → corredor ---------- */
@@ -88,7 +93,9 @@ try {
   function entrouNaCasa(dentro) {
     body.classList.toggle('dentro', dentro);           // painel da lenda, planta etc.
     $('nav-corredor')?.classList.toggle('ativo', dentro);
-    $('dica').textContent = dentro ? 'MOVA O MOUSE PARA OLHAR · ROLE PARA CAMINHAR' : 'MOVA O MOUSE PARA OLHAR · ROLE PARA ATRAVESSAR O JARDIM';
+    $('dica').textContent = TOQUE
+      ? (dentro ? 'USE AS SETAS PARA EXPLORAR AS CARTAS' : 'TOQUE EM SEGUIR AS PEGADAS PARA ENTRAR')
+      : (dentro ? 'MOVA O MOUSE PARA OLHAR · ROLE PARA CAMINHAR' : 'MOVA O MOUSE PARA OLHAR · ROLE PARA ATRAVESSAR O JARDIM');
     if (!dentro) $('rodape-cam').textContent = 'CAM 01 — JARDIM';
   }
 
@@ -125,8 +132,10 @@ try {
     window.parent.postMessage({ bau: true, tipo: 'abrir-album', carta: id }, location.origin);
   }
 
-  /* ---------- mouse: olhar + lanterna ---------- */
-  window.addEventListener('pointermove', function (ev) {
+  /* ---------- mouse: olhar + lanterna ----------
+     Toque (etapa 14): nenhum destes ouvintes é registrado. Arrastar o dedo, tocar fora dos controles,
+     inclinar ou girar o aparelho não mexe na câmera virtual, e o sensor de orientação nem é pedido. */
+  if (!TOQUE) window.addEventListener('pointermove', function (ev) {
     const nx = (ev.clientX / window.innerWidth) * 2 - 1;
     const ny = (ev.clientY / window.innerHeight) * 2 - 1;
     C.olhar(nx, ny);
@@ -135,8 +144,8 @@ try {
     body.style.setProperty('--mx', ev.clientX + 'px');
     body.style.setProperty('--my', ev.clientY + 'px');
   }, { signal });
-  // no celular: girar o aparelho também olha em volta (exceto com movimento reduzido)
-  window.addEventListener('deviceorientation', function (ev) {
+  // computador com sensor (raro): girar o aparelho também olha em volta (exceto com movimento reduzido)
+  if (!TOQUE) window.addEventListener('deviceorientation', function (ev) {
     if (ev.gamma == null || Bau.movimentoReduzido || Bau.pausado) return;
     C.olhar(Math.max(-1, Math.min(1, ev.gamma / 30)), Math.max(-1, Math.min(1, (ev.beta - 60) / 30)));
   }, { signal });
@@ -144,7 +153,7 @@ try {
   /* ---------- caminhar: roda do mouse, teclado, toque ---------- */
   // roda do mouse: anda direto (sem travar), mais rápido no jardim
   const RODA_FORA = 3.2, RODA_DENTRO = 2.2;
-  window.addEventListener('wheel', function (ev) {
+  if (!TOQUE) window.addEventListener('wheel', function (ev) {
     let d = ev.deltaY * (ev.deltaMode === 1 ? 40 : 1);  // alguns mouses mandam "linhas"
     d = Math.max(-160, Math.min(160, d));
     C.andar(d * (C.estado.dentro ? RODA_DENTRO : RODA_FORA));
@@ -153,6 +162,12 @@ try {
   // setas e botões: uma lenda por vez
   function passo(dir) {
     const e = C.estado;
+    if (TOQUE) {
+      // Uma carta por acionamento, sem contornar a lista; do jardim, "próxima" entra na 1ª parada.
+      if (!e.dentro) { if (dir > 0) seguirPegadas(); return; }
+      if (C.irPara(e.i + dir)) Bau.eggs.garra();
+      return;
+    }
     if (!e.dentro) { C.andar(dir * 700); return; }
     if (dir < 0 && e.kisaragi) { C.irPara(L.length - 1); return; }
     C.irPara(e.i + dir);
@@ -160,6 +175,7 @@ try {
   }
 
   window.addEventListener('keydown', function (ev) {
+    if (!$('ajuda').hidden) return;                     // a Ajuda aberta recebe o teclado
     if (['ArrowDown', 'ArrowRight', 'PageDown'].includes(ev.key)) { ev.preventDefault(); passo(1); }
     if (['ArrowUp', 'ArrowLeft', 'PageUp'].includes(ev.key)) { ev.preventDefault(); passo(-1); }
     // atalhos de apresentação: a s d f g h j k l ç
@@ -173,17 +189,25 @@ try {
     if (ev.key === 'Enter' && body.classList.contains('dentro') && document.activeElement === document.body) abrirDossie(C.estado.i);
   }, { signal });
 
+  // Arrastar para caminhar: só fora do modo toque (no toque, as setas fazem a navegação).
   let toqueY = null;
-  window.addEventListener('touchstart', (ev) => { toqueY = ev.touches[0].clientY; }, { passive: true, signal });
-  window.addEventListener('touchend', function (ev) {
-    if (toqueY === null) return;
-    const dy = toqueY - ev.changedTouches[0].clientY;
-    if (Math.abs(dy) > 30) C.andar(dy * (C.estado.dentro ? 3 : 5));
-    toqueY = null;
-  }, { passive: true, signal });
+  if (!TOQUE) {
+    window.addEventListener('touchstart', (ev) => { toqueY = ev.touches[0].clientY; }, { passive: true, signal });
+    window.addEventListener('touchend', function (ev) {
+      if (toqueY === null) return;
+      const dy = toqueY - ev.changedTouches[0].clientY;
+      if (Math.abs(dy) > 30) C.andar(dy * (C.estado.dentro ? 3 : 5));
+      toqueY = null;
+    }, { passive: true, signal });
+  }
 
-  $('btn-prox').addEventListener('click', () => C.irPara(C.estado.i + 1));
-  $('btn-ant').addEventListener('click', () => C.irPara(C.estado.i - 1));
+  if (TOQUE) {
+    $('btn-prox').addEventListener('click', () => passo(1));
+    $('btn-ant').addEventListener('click', () => passo(-1));
+  } else {
+    $('btn-prox').addEventListener('click', () => C.irPara(C.estado.i + 1));
+    $('btn-ant').addEventListener('click', () => C.irPara(C.estado.i - 1));
+  }
   $('btn-dossie').addEventListener('click', () => abrirDossie(C.estado.i));
 
   /* ---------- leitura no livro ---------- */
@@ -198,6 +222,63 @@ try {
     else window.top.location.assign(destino);
   };
   collection.addEventListener('change', function () { C.atualizarColecao(); }, { signal });
+
+  /* ---------- ajuda: uso, modo da câmera e diagnóstico (etapa 15) ----------
+     Nada é gravado no navegador nem enviado para fora. A versão do build (versao.json) só é pedida
+     quando a Ajuda abre. Trocar o modo pede ao site para recriar a casa nesta mesma posição. */
+  const ajuda = $('ajuda'), btnAjuda = $('btn-ajuda');
+  let versaoTexto = null;
+  function linhaDado(dl, rotulo, valor) {
+    const dt = document.createElement('dt'); dt.textContent = rotulo;
+    const dd = document.createElement('dd'); dd.textContent = valor;
+    dl.append(dt, dd);
+  }
+  function preencherAjuda() {
+    $('ajuda-uso').textContent = TOQUE
+      ? 'Use as setas: Carta anterior (esquerda) e Próxima carta (direita). A câmera fica parada em cada carta; mover o aparelho ou arrastar o dedo não muda a visão. Toque na carta em foco para vê-la no Álbum.'
+      : 'Mova o mouse para olhar e role para caminhar; as setas do teclado e os botões trocam de carta. Clique na carta em foco para vê-la no Álbum.';
+    ajuda.querySelectorAll('[data-modo]').forEach(function (b) { b.setAttribute('aria-pressed', String((b.dataset.modo === 'toque') === TOQUE)); });
+    const dl = $('ajuda-dados'); dl.replaceChildren();
+    linhaDado(dl, 'Versão', versaoTexto || 'consultando…');
+    linhaDado(dl, 'Modo', (TOQUE ? 'câmera fixa · perfil leve' : 'câmera livre · computador') + ' (' + Bau.modoOrigem + ')');
+    Object.entries(Bau.consultas).forEach(function ([k, v]) { linhaDado(dl, k, String(v)); });
+    linhaDado(dl, 'Tela', `${innerWidth}×${innerHeight} · DPR ${devicePixelRatio}`);
+    linhaDado(dl, 'Sensor de orientação', TOQUE ? 'não ouvido' : 'ouvido (olhar)');
+    const t = Bau.trechos?.ativos?.();
+    if (t) linhaDado(dl, 'Trechos montados / em cache', `${t.montados} / ${t.emCache}`);
+  }
+  function abrirAjuda() {
+    preencherAjuda();
+    ajuda.hidden = false; btnAjuda.setAttribute('aria-expanded', 'true');
+    $('ajuda-fechar').focus();
+    if (versaoTexto === null) {
+      fetch(recurso('/versao.json'), { cache: 'no-store', signal }).then(r => r.ok ? r.json() : null).then(function (v) {
+        versaoTexto = v ? `${v.commit}${v.alteracoesLocais ? ' + alterações locais' : ''} · ${String(v.gerado).replace('T', ' ').slice(0, 16)} UTC · ${v.modo}` : 'sem versao.json (servidor de desenvolvimento?)';
+        if (!ajuda.hidden) preencherAjuda();
+      }).catch(function () { versaoTexto = 'indisponível'; if (!ajuda.hidden) preencherAjuda(); });
+    }
+  }
+  function fecharAjuda() { if (ajuda.hidden) return; ajuda.hidden = true; btnAjuda.setAttribute('aria-expanded', 'false'); btnAjuda.focus(); }
+  btnAjuda.addEventListener('click', function () { if (ajuda.hidden) abrirAjuda(); else fecharAjuda(); }, { signal });
+  $('ajuda-fechar').addEventListener('click', fecharAjuda, { signal });
+  ajuda.addEventListener('click', function (ev) { if (ev.target === ajuda) fecharAjuda(); }, { signal });
+  ajuda.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') { ev.stopPropagation(); fecharAjuda(); return; }
+    if (ev.key !== 'Tab') return;                       // foco preso no diálogo
+    const focaveis = [...ajuda.querySelectorAll('button, summary')].filter(el => el.offsetParent !== null);
+    const i = focaveis.indexOf(document.activeElement);
+    if (ev.shiftKey && i <= 0) { ev.preventDefault(); focaveis.at(-1).focus(); }
+    else if (!ev.shiftKey && i === focaveis.length - 1) { ev.preventDefault(); focaveis[0].focus(); }
+  }, { signal });
+  ajuda.querySelectorAll('[data-modo]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      const querToque = b.dataset.modo === 'toque';
+      if (querToque === TOQUE) { fecharAjuda(); return; }     // já está neste modo: nada a recriar
+      const e = C.estado;
+      const camZ = e.dentro ? C.zDaCartaNoModo(e.i, querToque) : Math.round(e.camZ);
+      window.parent.postMessage({ bau: true, tipo: 'modo-casa', modo: b.dataset.modo, camZ }, location.origin);
+    }, { signal });
+  });
 
   /* ---------- som ---------- */
   function alternarSom(forcar) {

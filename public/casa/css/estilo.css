@@ -777,3 +777,139 @@ html.embutida #topo { display: none; }
   html.embutida #limiar h1 { margin-top: 0; font-size: clamp(24px, 9vh, 40px); }
   html.embutida #limiar .acoes { margin-top: 14px; }
 }
+
+/* =========================================================
+   ETAPA 14 — MODO TOQUE (câmera fixa por parada) E PERFIL LEVE
+   html.casa-toque e html.casa-leve são postas por js/config.js quando o navegador declara
+   (hover: none) e (pointer: coarse). Nada deste bloco vale para o computador.
+   ========================================================= */
+
+/* ---------- setas: controle principal ----------
+   Esquerda = carta anterior, direita = próxima carta, VER NO ÁLBUM no meio. Botões de 52 px (mín. 44),
+   contraste alto sobre fundo escuro, foco visível. A ficha fica mais compacta para o quadro aparecer. */
+html.casa-toque #ficha { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+html.casa-toque #ficha-nome { margin-top: 8px; font-size: clamp(30px, 9vw, 46px); }
+html.casa-toque #ficha-frase { margin-top: 6px; font-size: 15px; line-height: 1.35; }
+html.casa-toque #ficha .acoes { margin-top: 12px; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 10px; }
+html.casa-toque #btn-ant { order: -1; }
+html.casa-toque #ficha .btn-quadrado { width: 52px; height: 52px; flex: 0 0 auto; background: rgba(11,10,9,.86); border: 1px solid #8a7550; color: var(--osso-2); }
+html.casa-toque #ficha .btn-quadrado svg { width: 22px; height: 22px; }
+html.casa-toque #ficha .btn-quadrado:disabled { opacity: .3; cursor: default; }
+html.casa-toque #ficha .btn-quadrado:focus-visible, html.casa-toque #btn-dossie:focus-visible { outline: 2px solid var(--ambar); outline-offset: 3px; }
+html.casa-toque #btn-dossie { flex: 1 1 auto; min-width: 0; justify-content: center; padding: 0 12px; background: rgba(11,10,9,.86); }
+/* a dica volta a aparecer no celular (no computador estreito ela continua oculta) */
+html.casa-toque #rodape { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); gap: 10px; }
+html.casa-toque #dica { display: inline; font-size: 10px; letter-spacing: .12em; }
+html.casa-toque .rodape-dir { gap: 10px; flex-wrap: nowrap; }
+html.casa-toque #btn-som { padding: 6px 10px; min-height: 44px; white-space: nowrap; font-size: 10px; letter-spacing: .14em; }
+/* em pé numa tela baixa (ex.: 320 × 568): ficha compacta, sem a frase e sem o local (mesma regra de
+   FICHA_COMPACTA em corredor.js, que reserva menos altura embaixo) */
+@media (orientation: portrait) and (max-height: 620px) {
+  html.casa-toque #ficha-frase, html.casa-toque #ficha-local, html.casa-toque .ficha-meta .sep { display: none; }
+  html.casa-toque #ficha-nome { margin-top: 4px; font-size: 28px; }
+  html.casa-toque #ficha .acoes { margin-top: 8px; }
+}
+/* celular deitado: a carta fica à direita (corredor.js, calcularPoseToque) e a ficha à esquerda, sem
+   cobri-la; em tela baixa a ficha fica compacta (só nome e setas; a frase e o número voltam em pé) e a
+   dica e o REC saem para não disputar a altura com o quadro. */
+@media (orientation: landscape) {
+  html.casa-toque #ficha { width: min(440px, calc(50% - var(--gutter))); }
+  html.casa-toque #btn-dossie { gap: 8px; padding: 0 8px; font-size: 11px; letter-spacing: .12em; }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  html.casa-toque #ficha { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  html.casa-toque #ficha-frase, html.casa-toque #ficha .ficha-meta { display: none; }
+  html.casa-toque #ficha-nome { margin-top: 0; font-size: 24px; }
+  html.casa-toque #ficha .acoes { margin-top: 6px; gap: 8px; }
+  html.casa-toque #ficha .btn-quadrado { width: 48px; height: 48px; }
+  html.casa-toque #btn-dossie { min-height: 48px; }
+  html.casa-toque #rodape { left: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+  html.casa-toque .rodape-esq, html.casa-toque #dica { display: none; }
+}
+/* corte entre paradas: véu escuro curto (criado por corredor.js só no modo toque) */
+#corte { position: fixed; inset: 0; z-index: 9; background: #050404; opacity: 0; pointer-events: none; }
+
+/* ---------- perfil leve: efeitos de tela inteira ---------- */
+/* Sem filtro sobre a cena inteira (obrigava a desenhar a cena 3D numa superfície extra e filtrar a cada
+   quadro). A claridade que ele dava (brilho 1,3 e contraste 1,05) foi para as texturas, uma vez, quando
+   são geradas (js/texturas.js); o ?brilho= do projetor não vale no perfil leve. */
+html.casa-leve #palco { filter: none; transition: none; }
+/* Lanterna (gradiente que seguia o mouse) e vinheta (sombra interna de 220 px) viram uma só camada
+   estática com gradiente: uma mistura de tela inteira a menos. O #grao nem existe (config.js). */
+html.casa-leve #lanterna { display: none; }
+html.casa-leve #vinheta { box-shadow: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 46%, rgba(3,3,3,0) 0, rgba(3,3,3,0) 45%, rgba(3,3,3,.3) 75%, rgba(3,3,3,.78) 100%); }
+/* apagão: em vez de filtrar a cena, a vinheta escurece tudo por um instante */
+html.casa-leve body.apagao #palco { filter: none !important; }
+html.casa-leve body.apagao #vinheta { background: rgba(2,2,2,.96); }
+/* hora morta: o "sinal instável" sem filtro animado na cena inteira */
+html.casa-leve body.hora-morta #cena { animation: none; }
+html.casa-leve #planta { backdrop-filter: none; background: rgba(10,9,8,.94); }
+/* texturas leves com metade da resolução (scripts/gerar-texturas-leves.mjs): exibidas no MESMO tamanho das
+   originais (estampa e chão já têm background-size fixo acima), então o desenho e a repetição não mudam. */
+html.casa-leve .parede .lambri { background-size: 960px 290px; }
+/* Etapa 15 — chão e teto em pedaços. Medido (memory-infra do Chromium, parada 6, 390×844): o chão e o teto
+   inteiros (1440 × 21380 px cada, vistos de raspão) eram rasterizados numa escala só, a do trecho mais
+   perto: ~137 MB de 172 MB de tiles. Cada pedaço montado vira a própria camada 3D (rasterizada na escala em
+   que aparece; fora da vista, nada): 42 MB. Os pedaços ficam 1 px atrás do plano das marcas do chão/teto
+   (pegadas, poças, soleiras), que continuam por cima. */
+html.casa-leve .chao, html.casa-leve .teto { transform-style: preserve-3d; }
+html.casa-leve .chao > .chao-pedaco, html.casa-leve .teto > .teto-pedaco { transform: translateZ(-1px); }
+
+/* ---------- perfil leve: quadros ---------- */
+/* Sem filtro de brilho por quadro (cada filtro numa peça 3D vira uma superfície própria); só o quadro
+   em foco ganha brilho. Sem reflexo holográfico (mistura de camadas). Foco em 0,35 s, não 1,3 s. */
+html.casa-leve .carta { filter: none; transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+html.casa-leve .carta.foco { filter: brightness(1.25); }
+html.casa-leve .carta-holo { display: none; }
+html.casa-leve .carta.foco .carta-in, html.casa-leve .carta.foco .carta-scan, html.casa-leve .carta.grande .carta-in,
+html.casa-leve .lacre-anel { animation: none; }
+
+/* ---------- perfil leve: brilhos, sombras e desfoques ---------- */
+html.casa-leve .olho-ambar, html.casa-leve .olho-sangue, html.casa-leve .olho-veneno, html.casa-leve .olho-morto,
+html.casa-leve .olho-musgo { filter: none; }
+html.casa-leve .brilho-quente, html.casa-leve .brilho-vermelho, html.casa-leve .papel-picado { filter: none; }
+html.casa-leve .vulto { filter: none; opacity: .8; }
+html.casa-leve .figura-palida, html.casa-leve .sombra-shoji { filter: none; }
+html.casa-leve .rosto-parede { filter: none; mix-blend-mode: normal; animation-name: rosto-sai-leve; }
+@keyframes rosto-sai-leve { 0% { opacity: 0; transform: scale(.85); } 40%, 60% { opacity: .6; } 100% { opacity: 0; transform: scale(1.06); } }
+html.casa-leve .veias-g { animation: none; }
+html.casa-leve .sangue-tela { mix-blend-mode: normal; }
+/* Promoções de camada sem utilidade: os atores do jardim só precisam delas enquanto andam (jardim). */
+html.casa-leve body.dentro .j-ator { will-change: auto; }
+
+/* =========================================================
+   ETAPA 15 — AJUDA DA CASA (uso, câmera fixa/livre, diagnóstico)
+   ========================================================= */
+/* computador: da altura do SOM, e o grupo da direita do rodapé não quebra linha (a 1024 px o botão novo
+   fazia o rodapé ganhar uma segunda linha por cima das setas da ficha); toque: área de 44 px */
+#btn-ajuda { min-width: 34px; min-height: 32px; padding: 0 10px; background: none; border: 1px solid var(--linha-2); color: var(--fumaca);
+  font: 13px var(--mono); cursor: pointer; }
+.rodape-dir { flex-wrap: nowrap; }
+html.casa-toque #btn-ajuda { min-width: 44px; min-height: 44px; }
+#btn-ajuda[aria-expanded="true"] { color: var(--ambar); border-color: var(--ambar-escuro); }
+/* celular deitado em tela baixa: o rodapé fica só com o SOM (ao lado do quadro); a Ajuda vai para o canto
+   superior direito, livre nesse enquadramento */
+@media (orientation: landscape) and (max-height: 480px) {
+  html.casa-toque #btn-ajuda { position: fixed; top: calc(8px + env(safe-area-inset-top, 0px)); right: var(--gutter); }
+}
+#ajuda { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(5,4,4,.78); }
+#ajuda[hidden] { display: none; }
+#ajuda .ajuda-caixa { width: min(440px, 100%); max-height: calc(100% - 8px); overflow: auto; padding: 18px; background: #0d0c0a;
+  border: 1px solid #4a3f2c; font: 13px/1.45 var(--texto); color: var(--osso); }
+#ajuda h2 { margin: 0 0 8px; font: 26px var(--serif); }
+#ajuda p { margin: 0 0 12px; color: var(--texto-2); }
+#ajuda fieldset { margin: 0 0 12px; padding: 10px; border: 1px solid var(--linha-2); display: grid; gap: 8px; }
+#ajuda legend { font: 11px var(--mono); letter-spacing: .14em; color: var(--ambar); }
+#ajuda legend small { color: var(--fumaca); letter-spacing: 0; }
+#ajuda [data-modo] { min-height: 44px; padding: 6px 10px; display: grid; text-align: left; background: none; border: 1px solid var(--linha-2);
+  color: var(--osso); font: 12px var(--mono); letter-spacing: .08em; cursor: pointer; }
+#ajuda [data-modo] small { color: var(--fumaca); letter-spacing: 0; }
+#ajuda [data-modo][aria-pressed="true"] { border-color: var(--ambar); color: var(--ambar); }
+#ajuda details { margin: 0 0 12px; }
+#ajuda summary { min-height: 32px; cursor: pointer; font: 11px var(--mono); letter-spacing: .14em; color: var(--fumaca); }
+#ajuda dl { margin: 6px 0 0; display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; font: 11px/1.4 var(--mono); word-break: break-word; }
+#ajuda dt { color: var(--fumaca); }
+#ajuda dd { margin: 0; color: var(--osso); }
+#ajuda-fechar { min-height: 44px; width: 100%; background: none; border: 1px solid var(--ambar-escuro); color: var(--ambar); font: 12px var(--mono); letter-spacing: .2em; cursor: pointer; }
+#ajuda button:focus-visible, #ajuda summary:focus-visible { outline: 2px solid var(--ambar); outline-offset: 2px; }

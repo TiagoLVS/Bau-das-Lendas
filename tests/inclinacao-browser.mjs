@@ -176,7 +176,8 @@ try {
     const tilt = await page.locator('.inspecao-inclinacao').evaluate(el => [parseFloat(el.style.getPropertyValue('--rx')), parseFloat(el.style.getPropertyValue('--ry'))])
     assert.ok(Math.abs(tilt[0]) > 5 && Math.abs(tilt[1]) > 5, `inclinação no Grimório: ${tilt}`)
     await page.getByRole('button', { name: /na carta para virar/ }).click()
-    await page.getByRole('heading', { name: 'O relato', exact: true }).waitFor()
+    // Etapa 13: carta de duas faces; o verso (resumo) substitui o antigo título "O relato" da terceira face.
+    await page.locator('.inspecao [data-face="verso"]').waitFor()
     assert.ok(Math.abs(parseFloat(await page.locator('.inspecao-inclinacao').evaluate(el => el.style.getPropertyValue('--rx')))) > 5)
     await page.keyboard.press('Escape')
     await page.locator('.inspecao').waitFor({ state: 'detached' })

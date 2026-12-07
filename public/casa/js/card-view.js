@@ -19,7 +19,7 @@ function flipSound() {
 }
 
 // interativa: false (etapa 10.4) — a carta só mostra a arte, sem virar a si mesma. Usado no Álbum, onde
-// quem vira é a carta inteira (três faces, public/toque-carta.js): como botão próprio, a miniatura
+// quem vira é a carta inteira (duas faces desde a etapa 13; public/toque-carta.js): como botão próprio, a miniatura
 // tomava o toque (toque-carta.js ignora [role=button]) e virava só ela, sem avançar a face.
 export function mountCard(legend, { unlocked = false, extra = false, preview = false, interativa = true } = {}) {
   const el = document.createElement('article')

@@ -105,13 +105,14 @@ categoria, sem repetidas até completar as 60. Categorias esgotadas saem do sort
   baixo), manchas e escorridos de sangue antigo nas paredes e duas lanternas de parede acesas. É tudo
   estático, exceto as duas chamas, que ficam paradas com movimento reduzido. Nada disso recebe clique
   ou foco.
-- **Carta no Álbum:** toque (celular) ou clique (computador) na carta para virar; continuam as 3
-  faces. A legenda "Toque/Clique na carta para virar" também é o botão para teclado (Enter/Espaço).
-  Arrastar, rolar o relato, selecionar texto, tocar em links e o toque que abriu a carta não viram.
-  Escape fecha a carta e, no segundo toque, o Álbum. Etapa 10.4: nas cartas com ilustração, tocar na
-  arte também avança a face. Antes, a arte virava só a miniatura e a face ficava em "1 de 3". O Álbum
-  já abre com o contador certo, sem passar por "—/60" com a coleção pronta.
-- **Carta na câmera:** tocar na carta revelada também vira; o botão GIRAR CARTA continua.
+- **Carta no Álbum:** toque (celular) ou clique (computador) na carta para virar. Desde a etapa 13
+  a carta tem **duas faces** (frente e verso; veja a seção abaixo). A legenda "Toque/Clique na carta
+  para virar" também é o botão para teclado (Enter/Espaço). Arrastar, selecionar texto, abrir
+  "Fontes", tocar em links e o toque que abriu a carta não viram. Escape fecha a carta e, no segundo
+  toque, o Álbum. Etapa 10.4: tocar na arte vira a carta inteira (não uma miniatura dentro dela). O
+  Álbum já abre com o contador certo, sem passar por "—/60" com a coleção pronta.
+- **Carta na câmera:** tocar na carta revelada vira. Desde a etapa 13, o botão grande GIRAR CARTA deu
+  lugar à legenda discreta "Toque/Clique na carta para virar".
 - **Luz da revelação:** ao abrir o baú, um brilho quente nasce na abertura, a carta sobe com um
   halo breve e a luz apaga ao terminar (mesmo tempo de antes: 1,75 s). Com movimento reduzido, o
   brilho é fraco e fixo. A animação só apresenta a carta já sorteada: não sorteia de novo nem gasta
@@ -126,6 +127,59 @@ categoria, sem repetidas até completar as 60. Categorias esgotadas saem do sort
   deixar a aba. Em telas largas onde a carta não chega a ele, o título fica. FECHAR CÂMERA, a frase de
   estado, o contador e os botões continuam visíveis. Limitação: em celular em pé, a frase de estado
   e o contador ainda passam por cima da carta durante a subida (~1,2 s).
+
+### Carta de duas faces (etapa 13, vale também para o site normal)
+
+A carta aberta no Álbum e a carta revelada na câmera são **a mesma carta**, montada pelo mesmo módulo
+(`public/carta-duas-faces.js` + `public/carta-duas-faces.css`):
+
+- **Frente:** a arte oficial inteira, em 2:3, como a própria carta (a moldura impressa faz parte da
+  arte; nada de painel ou moldura extra em volta). Sem arte, ou se a imagem falhar, a frente é uma
+  carta 2:3 com o número do registro, o nome e "Ilustração pendente" / "Ilustração indisponível" —
+  nunca a imagem de outra lenda.
+- **Verso:** o mesmo retângulo, com o nome, a origem, o **relato resumido** e, no rodapé, ameaça/encontro
+  e o controle discreto **Fontes** (abre a lista por cima do relato, sem aumentar a carta).
+- **Virar:** frente → verso → frente, em torno do eixo vertical (0,6 s; sem animação com movimento
+  reduzido). Só existe "Frente" ou "Verso" no indicador; não há terceira face.
+- **Fora da carta:** a raridade ("Carta rara" etc.) e Fechar (Álbum) / NOVO BAÚ e VER NO ÁLBUM (câmera).
+- **Acessibilidade:** a face escondida fica inerte (fora do Tab e do leitor de tela); o foco fica
+  preso na carta do Álbum; Escape fecha e devolve o foco a quem a abriu; a legenda tem foco visível.
+
+**Onde ficam os resumos:** `public/resumos-cartas.js`, um texto por ID estável do catálogo (as 60).
+Cada um foi escrito a partir do relato completo da própria carta (`historia` em
+`public/lendas-ra.json`, às vezes com o lugar/data de `origem`), sem acrescentar fatos. O catálogo, a
+API e o SQL continuam com o relato completo; nada é cortado em tempo de execução (sem reticências,
+sem `line-clamp`). Tamanho: 26–44 palavras, até ~230 caracteres, para caber **sem rolagem** na menor
+carta real (câmera com o celular deitado, ≈ 197 × 296 px, a 14 px). Para mudar um resumo, edite só o
+texto do ID e rode `npm test` e `node tests/cartas-duas-faces-browser.mjs`. O verso tem rolagem
+própria só como rede de segurança para zoom ou fonte ampliada; no uso comum a 100% as 60 cabem
+inteiras, inclusive no celular de 4" deitado (568 × 320, etapa 13.1).
+
+**Carta da câmera em paisagem baixa (etapa 13.1):** com o celular deitado (altura até 560 px), a carta
+revelada passa a cobrir também o cabeçalho do site, como a carta do Álbum, para usar a altura toda
+(em 568 × 320: 205 × 308 px em vez de 171 × 256). Enquanto isso o cabeçalho fica inerte e o painel
+ganha **FECHAR CÂMERA ×**; NOVO BAÚ, VER NO ÁLBUM, fechar a câmera ou girar para retrato devolvem
+o cabeçalho na hora.
+
+**Resumos provisórios:** Kappa (058), Kasa-obake (059) e La Ursa (060) não têm história no catálogo
+(`lendas-ra.json` e `database/02_catalogo.sql` dizem "Texto em preparação"). O verso deles avisa
+que o relato está em preparação; há **57 resumos definitivos e 3 provisórios**. Completar exige
+pesquisar relatos e fontes primeiro.
+
+**Arte do verso (ponto único de troca):** hoje o verso usa um fundo provisório de papel feito em CSS.
+Quando a arte comum do verso existir:
+
+1. Exporte **uma** imagem 2:3, de preferência **1024 × 1536** em WebP (≈ 100–250 kB). Deixe o
+   centro limpo: o texto ocupa a área a ~6–7% das bordas laterais e ~6–7% de cima/baixo.
+2. Salve em `public/casa/img/verso-relato.webp` (ou outro nome dentro de `public/`).
+3. Em `public/carta-duas-faces.js`, troque `export const ARTE_VERSO = null` por
+   `export const ARTE_VERSO = '/casa/img/verso-relato.webp'` (caminho a partir da raiz do site; a
+   base `/Bau-das-Lendas/` do Pages é acrescentada sozinha por `recurso()`).
+4. Rode `npm run build:apresentacao`, `npm run build:pages` e os testes acima.
+
+A imagem é pedida **uma vez por página**; se falhar, fica o fundo provisório (sem repetir 404). O
+texto continua em HTML por cima da arte (selecionável, legível por leitor de tela, sem imagem com
+texto embutido).
 
 ### Quadros e portas da casa (etapa 10.3, valem também para o site normal)
 
@@ -234,15 +288,37 @@ Mesmas otimizações do site normal, sem nenhuma animação contínua nova:
 O catálogo da apresentação (46 kB) só é carregado quando a página precisa dele. Não foi
 adicionada nenhuma dependência ao site.
 
+**Casa no celular (etapa 14):** a regra `(hover: none) and (pointer: coarse)` liga o modo toque e o
+perfil leve (detalhes e medidas em `docs/CORRECOES-E-VALIDACAO-LOCAL.md`, etapa 14).
+- A câmera virtual fica fixa em cada parada e muda só pelas setas (**Carta anterior** / **Próxima
+  carta**), com um corte curto.
+- Sensores, arraste e roda não mexem na visão.
+- Sem `#grao`, sem filtro na cena inteira e com menos trechos montados.
+- O laço da casa para quando a câmera está parada. No jardim ele continua, porque a Chapeuzinho e o lobo
+  andam.
+- No computador nada mudou.
+- Relato físico mais recente: no A34/Firefox, em aba privativa, a casa abriu mas travava muito. Que o
+  perfil leve resolve isso **ainda precisa ser confirmado no aparelho**.
+- Etapa 15: o vídeo de 06/12 (22:54) foi gravado com a versão publicada `519cc10`, **anterior** à etapa 14.
+  Nesta etapa:
+  - **Ajuda (?):** traz a versão do build, o modo e as consultas de ponteiro/hover, e a escolha **Câmera
+    fixa / livre**, válida só na aba;
+  - **jardim:** a câmera fica fixa olhando a casa;
+  - **barra do navegador:** a barra que aparece e some não reenquadra;
+  - **memória:** texturas leves com ¼ dos pixels e chão/teto do corredor em pedaços, com menos memória de
+    camadas.
+
 ## Roteiro manual no celular (Galaxy A34 / Firefox Android pendente)
 
 A câmera simulada e o Chromium desktop dos testes **não** substituem o aparelho físico nem o
 Firefox Android. Depois da publicação (ou num servidor HTTPS local), conferir no **Galaxy A34**:
 
+0. **Versão (etapa 15):** na casa, toque em **?** → **Diagnóstico** e anote a linha **Versão** (deve ser o commit publicado, sem "alterações locais") e **Modo** (esperado: "câmera fixa · perfil leve (automático)"); anote também `hover: none` e `pointer: coarse`. Se o modo aparecer como "câmera livre", use **Fixa · modo leve** na mesma Ajuda e informe os valores das consultas.
 1. **Cache frio e depois quente:** abrir em aba anônima/nova, dispensar o aviso ("Entendi, continuar") e tocar em **Entrar na casa**; atualizar e repetir com cache quente. Anotar se o aviso passa de "Abrindo a casa…" / "Preparando o jardim e a entrada…" para o jardim ou se aparece o quadro de erro (anotar o código e a etapa técnica exibidos).
 2. **Retrato e paisagem:** girar o aparelho ainda no jardim e dentro do corredor, conferindo se há rolagem lateral, corte ou tela cinza.
-3. **Jardim e personagens:** aguardar alguns segundos no portão para confirmar Chapeuzinho e o lobo atravessando o caminho, as janelas acesas e a porta abrindo ao caminhar até ela (arrastar para cima no jardim ou tocar em **SEGUIR AS PEGADAS**).
-4. **Corredor, portas e quadros:** entrar, deslizar pelo corredor até outras alas, abrir uma porta pelo toque, tocar num quadro fora de foco (aproxima) e em foco (abre no Álbum), e voltar ao portão.
+3. **Jardim e personagens:** no portão, a visão fica parada olhando a casa — **incline e mova o aparelho, arraste e toque no cenário**: nada deve girar. Chapeuzinho e o lobo continuam atravessando o caminho. Tocar em **SEGUIR AS PEGADAS** (entra direto na 1ª carta, com um corte curto).
+4. **Corredor, setas, portas e quadros (etapa 14):** avançar e voltar pelas setas (**Carta anterior** à esquerda, **Próxima carta** à direita). Conferir que cada toque troca uma carta, sem pausa longa, e que a anterior fica apagada na 1ª. Parado numa carta, **inclinar e mover o aparelho e arrastar o dedo na cena**: a visão não pode se mexer. Abrir uma porta pelo toque e tocar no quadro em foco (abre no Álbum). Para voltar ao início, use **Início** no cabeçalho.
+4a. **Fluidez (o relato que motivou a etapa 14):** parar numa carta por ~30 s e trocar várias vezes seguidas. Anotar se ainda trava, em que momento (entrada, troca, parado, aparição) e as versões do Android e do Firefox.
 5. **Alternar painéis e segundo plano:** ir de Casa → Álbum → Câmera (apontar para `IMPRESSAO/QR-APRESENTACAO-A4.pdf`, abrir baús) → Casa; trocar de aplicativo ou deixar a aba em segundo plano por ~30 s e voltar.
 6. **Recuperação de erro (se ocorrer ou simulando modo avião ao entrar na casa):** conferir que **Tentar novamente**, **Voltar ao início** e o cabeçalho continuam operáveis.
 7. **Dados para diagnóstico (se a tela vazia persistir):** informar versão exata do Firefox e do Android, se o Chrome no mesmo A34 abre a casa normalmente e o que aparece em **Diagnóstico: etapa / código** (ou no console remoto via `about:debugging`, executando `scripts/medir-casa-console.js`).
@@ -251,7 +327,9 @@ Roteiro geral de apresentação (câmera e QR):
 
 1. Abrir o endereço: aparecem "Modo de apresentação" e "0/60".
 2. Câmera → INICIAR CÂMERA → permitir. Apontar para o QR impresso a ~25–40 cm: aparece o baú.
-3. ABRIR BAÚ → carta; girar; "Ativar movimento" (iPhone pede permissão). NOVO BAÚ e repetir 5 vezes.
+3. ABRIR BAÚ → carta (frente = arte inteira); tocar na carta: verso com o relato inteiro, sem rolagem;
+   tocar de novo: frente. "Ativar movimento" (iPhone pede permissão). NOVO BAÚ e repetir 5 vezes;
+   girar o celular com a carta aberta (deitado, a carta fica à esquerda e os botões à direita).
 4. Álbum: 5 cartas. Início → Entrar na casa → selos "no Grimório". Câmera de novo: "5 / 60".
 5. Trocar de aplicativo por ~30 s e voltar: as cartas continuam.
 6. Atualizar a página: 0/60.
@@ -264,6 +342,7 @@ Roteiro geral de apresentação (câmera e QR):
 npm test                          # Node: sorteio/raridades/reinício, builds, QR, leitor, link, casa progressiva
 npm run test:qr-apresentacao      # PNG e SVG renderizados no Chromium, PDF rasterizado, regeneração idêntica
 npm run build:apresentacao && npm run test:apresentacao   # navegador contra o build, API bloqueada, aviso
+npm run build:apresentacao && node tests/cartas-duas-faces-browser.mjs   # carta de duas faces: 60 versos × 7 telas
 npm run build:pages && npm run test:pages                 # apresentação na subpasta (/Bau-das-Lendas/)
 npm run build:pages && node tests/casa-progressiva-browser.mjs   # carga progressiva, cache, falhas e cancelamento
 npm run test:diagnostico          # falha CONTROLADA: confere que as evidências são salvas e a saída é 1
@@ -376,6 +455,12 @@ acompanham as portas), `public/casa/js/corredor.js` (alvo do clique) e `tests/ca
 `public/casa/js/corredor.js`, `jardim.js`, `decor.js`, `gore.js`, `texturas.js`, `planta.js`,
 `aparicoes.js`, `easter-eggs.js`, `main.js`, `src/App.tsx`, `src/style.css`,
 `tests/casa-progressiva-browser.mjs` e `tests/casa-progressiva.test.mjs`.
+
+**Etapa 13 (carta de duas faces):** novos `public/carta-duas-faces.js`, `public/carta-duas-faces.css`,
+`public/resumos-cartas.js`, `tests/cartas-duas-faces.test.mjs` e `tests/cartas-duas-faces-browser.mjs`;
+alterados `src/Album.tsx`, `src/album.css`, `public/ra-leitor.js`, `public/ra.css`, `public/ra.html`,
+`apresentacao/estatico/ra-apresentacao.html`, `public/casa/js/card-view.js` (comentário) e os testes
+de navegador que esperavam três faces; removido `src/IllustratedCard.tsx` (sem uso).
 
 O backend não foi alterado: não há bypass da cota e o servidor continua exigindo conta, QR da
 conta e uma carta por dia.

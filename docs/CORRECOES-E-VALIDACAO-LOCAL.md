@@ -6,6 +6,710 @@ mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitH
 ou implantado automaticamente nesta etapa. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
 
+## Etapa 15 — vídeo do A34: versão publicada, câmera realmente fixa e casa mais leve (07/12/2026)
+
+Trabalho **local** na `modo-teste`, por cima das etapas 13 e 14:
+- `pwd`: `…/modo-teste/Bau-das-Lendas`;
+- HEAD local e `origin/modo-teste` (depois de `git fetch`) = `519cc100a44a303d7ff140632980d98fc6d0e474`;
+- as etapas 13 e 14 estão **no índice (staged) sem commit**; as mudanças desta etapa estão no diretório de trabalho, fora do índice.
+
+Não houve commit, push, publicação, troca de branch nem workflow. `backend/.env`, banco pessoal e
+`backend/.venv` não foram lidos nem alterados (o Python do `.venv` só foi executado, com
+`PYTHONDONTWRITEBYTECODE=1`, para a API descartável). Sem Docker.
+
+### 1. Por que a visão do vídeo se movia (causa comprovada: versão publicada antiga)
+
+O vídeo `WhatsApp Video 2026-12-06 at 22.54.22.mp4` (A34, REGISTRO 04/60 / Tamamo-no-Mae) mostra:
+- a perspectiva mudando com a carta selecionada;
+- depois, a Kisaragi Station;
+- por fim, uma recarga.
+
+Evidências:
+
+| Conferência | Resultado |
+| --- | --- |
+| `git rev-parse HEAD` / `origin/modo-teste` (após `fetch`) | ambos `519cc10` ("Arrumando o projeto no celular") |
+| Última execução do workflow `Pages · apresentação` (`gh run list`) | 47663992964, `519cc10`, sucesso, concluída em 2026-12-07 01:33 UTC = **22:33 de 06/12 em Brasília**, 21 min antes do vídeo |
+| `casa/js/main.js` publicado × `git show 519cc10:public/casa/js/main.js` | **idênticos** (mesmo MD5); contém `addEventListener('deviceorientation'` e `touchend` (caminhada por arraste) |
+| `config.js`, `main.js`, `corredor.js`, `estilo.css` publicados | nenhuma ocorrência de `modoToque`/`casa-toque` |
+| `casa/img/texturas/chao-leve.webp` publicado | 404 |
+
+Conclusão: o A34 rodou a versão **anterior à etapa 14**. Nela, a orientação do aparelho movia o olhar
+(possibilidade 1 das três). A Kisaragi Station também combina com essa versão: ela só é alcançável andando
+além da 60ª carta, o que o modo toque da etapa 14 impede.
+- A detecção do modo toque (possibilidade 2) não pôde ser conferida no A34, porque o código dela não
+  estava publicado.
+- No código local, auditado abaixo, nenhum controlador disputa a câmera (possibilidade 3).
+- O travamento relatado também corresponde à versão antiga. A versão nova continua **sem confirmação física**.
+
+**Para não depender de suposição na próxima vez:**
+- **Versão no artefato.** Todo build grava `versao.json`, pelo plugin `versaoDoBuild` em `vite.config.ts`.
+  Ele traz:
+  - o commit (no GitHub Actions, `GITHUB_SHA`);
+  - se havia alterações locais;
+  - a data e o modo do build.
+- **Ajuda na casa.** O botão "?" no rodapé abre a Ajuda. No item "Diagnóstico", recolhido, ela mostra:
+  - a versão;
+  - o modo ativo e a origem dele (automático ou escolhido);
+  - as consultas `hover: none`, `pointer: coarse`, `any-pointer: fine` e `any-hover: hover`, e `maxTouchPoints`;
+  - o tamanho da tela e o DPR;
+  - se o sensor de orientação é ouvido.
+- **Privacidade.** O `versao.json` só é pedido quando a Ajuda abre. Nada é gravado no navegador nem enviado
+  para fora.
+
+### 2. Auditoria de quem escreve a câmera (código local)
+
+No modo toque, ninguém além da pose da parada escreve a câmera:
+- **Sensores e entradas:** nenhum ouvinte de `deviceorientation`, `pointermove`, `wheel` ou
+  `touchstart`/`touchend` é registrado. `devicemotion` não é usado em nenhum lugar da casa.
+- **Funções de movimento:** `olhar()`, `girar()` (o giro do Saci) e `andar()` retornam sem efeito. Não há
+  balanço de caminhada, e `seguir()`/`entrar()` viram corte, sem passeio automático.
+- **Escrita da pose:** a pose é escrita em um só lugar (`aplicarTransformCena`) e só quando muda. O laço
+  para em repouso, e retomada, vigia e timers não alteram a pose.
+- **Componente pai:** só posiciona o iframe; não transforma a cena.
+
+Achados e correções desta etapa:
+- **Barra do navegador:** uma mudança só de altura (a barra de endereço aparecendo e sumindo) recalculava a
+  escala e o enquadramento, dando um "zoom" involuntário. Agora, no toque:
+  - a escala e a pose usam uma altura de referência por largura e orientação;
+  - só largura, orientação ou mudança de altura acima de 25% reenquadram (`ajustar`, `corredor.js`).
+- **Jardim:** a câmera estava fixa, mas olhava reto a partir do início do caminho, com a casa deslocada.
+  Agora (`poseJardim`) ela mira a fachada: centrada em pé (o texto da entrada fica embaixo) e a 66% da
+  largura quando deitada (o texto fica à esquerda). Recalcula só ao girar ou redimensionar.
+- **Escolha explícita do modo:** a Ajuda tem "Câmera da casa: Fixa · modo leve / Livre". A escolha:
+  - vale só na aba: fica guardada na memória do site (`useRef` em `App.tsx`) e chega à casa como `?modo=`;
+  - recria a casa uma vez, na mesma carta (a casa envia a profundidade equivalente no outro modo, porque a
+    câmera do toque para a 470 px e a do computador a 650);
+  - some ao recarregar;
+  - não depende de configuração escondida do navegador e não recarrega em ciclo.
+
+  A detecção automática continua sendo `(hover: none) and (pointer: coarse)`, decidida uma vez em
+  `config.js`, antes dos controles e da cena.
+
+### 3. Jardim e cartas no celular
+
+- **Jardim:**
+  - **Câmera:** fixa, olhando a casa desde o primeiro quadro. Sensores, movimento, ponteiro, roda, arraste
+    e toque no cenário não mudam a visão (testado com arraste real).
+  - **Laço:** o laço da casa **para** no jardim também.
+  - **Personagens:** a Chapeuzinho e o lobo andam por um timer leve (~15 atualizações/s), que só escreve
+    o que mudou e para quando o jardim sai de cena ou a aba fica em segundo plano.
+  - **Animações:** o OVNI, o feixe e a vaca seguem com as animações nativas do navegador. As velas e as
+    luzes ficam paradas.
+  - **Entrada:** SEGUIR AS PEGADAS corta para a 1ª carta.
+- **Cartas:** enquadramento fixo por parada, nas duas paredes; carta inteira e tocável; setas como único
+  meio de mudar de parada; limites de 1 a 60. Sensores, eggs, portas e aparições não mexem na pose. Testado:
+  - pose idêntica para a mesma parada com sensores disparados durante a troca;
+  - depois de 30 trocas;
+  - depois do Álbum e do segundo plano;
+  - com a altura mudando como a barra do navegador.
+
+  Início volta ao jardim com a mesma visão.
+- **Descartado com medida:** os personagens como animação do navegador (WAAPI) zeravam o processamento,
+  mas dobravam a memória de camadas do jardim (167 MB contra 82,5 MB), porque o navegador rasteriza a
+  camada animada na maior escala do trajeto. Voltaram ao timer leve.
+
+### 4. Recursos: inventário e reduções
+
+Inventário do perfil móvel (dimensões naturais, bytes, memória decodificada a 4 bytes/px):
+
+| Recurso | Uso | Antes (etapa 14, "-leve") | Depois (etapa 15) |
+| --- | --- | --- | --- |
+| `chao-leve.webp` | chão do corredor (repetido em y, exibido a 1440 × 2048) | 1440 × 2048, 660 kB, 11,8 MB | **720 × 1024, 90 kB, 2,9 MB** |
+| `estampa-*-leve.webp` (6 alas) | paredes (repetidas em x, exibidas a 480 × 900) | 480 × 900, 94–141 kB, 1,7 MB cada | **240 × 450, 16–32 kB, 0,4 MB cada** |
+| `lambri-leve.webp` | lambri (repetido em x, exibido a 960 × 290) | 960 × 290, 52 kB, 1,1 MB | **480 × 145, 6,5 kB, 0,3 MB** |
+| total das 8 texturas leves | — | 1,39 MB, 22,6 MB decodificados | **227 kB, 5,7 MB decodificados** |
+| jardim (fachada 9 peças, chão 3 faixas, árvores, mata 8, lua) | portão | 1800 px de fachada para ~1460 px de tela no A34 (já perto do exibido); ~42 MB decodificados | sem mudança (reduzir borraria) |
+| quadros das paredes | miniatura de 320 px; a arte de 768 px só no quadro em foco (etapa 14) | — | sem mudança |
+
+Como as texturas foram geradas:
+- **Origem:** as texturas leves da etapa 14 eram **recomprimidas** dos WebP, nas mesmas dimensões, e por
+  isso não reduziam memória. Agora `scripts/gerar-texturas-leves.mjs` parte do **desenho procedural**
+  original (`Bau.texturas.procedural`, o mesmo de `scripts/gerar-jardim-estatico.mjs`).
+- **Escala e claridade:** metade da resolução por lado, com a claridade do filtro do `#palco` embutida.
+- **Exibição:** cada textura aparece no mesmo tamanho da original (`background-size` no CSS), então o
+  desenho e a repetição não mudam.
+- **Comparação visual:** em DPR 2,6, 100%, 75% e 50% ficam iguais na escala da tela. Num recorte em tamanho
+  real, a parede a 50% perde o grão fino, mas mantém o desenho; a carta é HTML e não muda.
+- **Computador:** as originais do computador não foram tocadas.
+
+**Chão e teto em pedaços (a maior redução).** Medido com memory-infra (ver `sondas-memoria.txt`), na
+parada 6:
+- o chão e o teto inteiros (1440 × 21380 px, vistos de raspão) eram rasterizados numa só escala: ~137 MB de
+  172 MB de tiles;
+- no perfil leve, cada pedaço montado vira a própria camada 3D, 1 px atrás das marcas do chão, que
+  continuam por cima: **42,5 MB**;
+- conferido visualmente no Chromium e no Firefox 162.
+
+As paredes renderiam só ~6 MB a mais e têm peças sobrepostas, então ficaram como estão.
+
+### 5. Medição (três builds, mesmo roteiro, mesmas condições)
+
+Ferramenta: `tests/casa-mobile-medida.mjs`, ampliada nesta etapa com:
+- memória de rasterização e de imagens por alocador (memory-infra);
+- timers e ouvintes ativos;
+- janelas paradas após 15 e após 30 trocas;
+- 5 ciclos de entrada → cartas → Álbum → Câmera → jardim.
+
+Condições: Chromium headless 156 com GPU desta máquina, 390 × 844, DPR 2, toque emulado e CPU 4×, nos
+builds do Pages sob `/Bau-das-Lendas/`:
+- **publicado** = `git archive 519cc10`, idêntico ao servido;
+- **etapa 14** = o índice;
+- **etapa 15** = o diretório de trabalho.
+
+Aparições, portas e eggs sorteados ficaram desligados nas janelas paradas; uma porta e uma aparição foram
+medidas à parte, forçadas. **Não equivale ao A34 nem ao Firefox Android.** O computador estava mais
+carregado do que na etapa 14 (a entrada do publicado subiu de ~380 para ~1200 ms), então compare as colunas
+entre si, não com a tabela da etapa 14. Arquivos: `tests/artifacts/etapa15-casa-mobile/{pub,e14,e15}-retrato.json`.
+
+| CPU 4×, retrato 390 × 844 | publicado (519cc10) | etapa 14 | **etapa 15** |
+| --- | --- | --- | --- |
+| entrada até "pronta" | 1188 ms | 830 ms | 1216 ms (ruído entre rodadas; sem mudança na carga) |
+| SEGUIR AS PEGADAS → 1ª carta assentada | 8015 ms | 197 ms | 368 ms |
+| **jardim parado**: tarefas / quadros desenhados por s | 822 ms/s / 8 | 617 ms/s / 11 | **306 ms/s / 15** |
+| jardim parado: quadros pedidos pela casa (rAF/s) | 149 | 76 | **0** |
+| jardim parado: memória de camadas | 62 MB | 65 MB | 88 MB (+24 MB, causa não identificada; ver § 4) |
+| **carta parada**: tarefas | 1021 ms/s | 7 ms/s | **5 ms/s** |
+| carta parada: memória de camadas / imagens na GPU | 80 / 201 MB | 39 / 80 MB | **31 / 45 MB** |
+| carta parada: camadas (área nominal) | 217 (128 Mpx) | 143 (80 Mpx) | 186 (**30 Mpx**) |
+| depois de 15 trocas: tarefas / camadas MB | 965 ms/s / 72 MB | 7 ms/s / 36 MB | **6 ms/s / 28 MB** |
+| depois de 30 trocas: tarefas / camadas MB | 1051 ms/s / 167 MB | 55 ms/s / 96 MB | 45 ms/s / 98 MB (coleta de lixo; ver abaixo) |
+| porta + aparição forçadas: tarefas / quadros por s | 1049 ms/s / 24 | 458 ms/s / 58 | **399 ms/s / 58** |
+| toque → carta assentada, mediana / p95 (15 toques) | 3112 / 3612 ms | 144 / 414 ms | 144 / 347 ms |
+| idem, toques 16 a 30 | 2785 / 2975 ms | 95 / 157 ms | 113 / 162 ms |
+| tarefas longas nas 15 trocas (maior) | 607 (342 ms) | 7 (240 ms) | 7 (213 ms) |
+| fundo do corredor e volta: camadas / imagens na GPU | 225 / 458 MB | 75 / 199 MB | **68 / 80 MB** |
+
+Leitura:
+- **Ganhos desta etapa sobre a 14:**
+  - **jardim:** o processamento caiu pela metade e a casa deixou de pedir quadros. É redução de trabalho:
+    câmera, trechos, planta e animações ambientes param, e só dois personagens se movem;
+  - **cartas:** menos memória de camadas e de imagens, pelas texturas menores e pelo chão/teto em pedaços;
+  - **fundo e volta:** imagens na GPU de 199 para 80 MB.
+- **Quase iguais à etapa 14:** a carta parada já era praticamente ociosa, e as trocas assentam igual.
+- **Custo ocioso depois de 15/30 trocas** (pedido do item 4):
+  - timers (3–4 intervalos fixos), ouvintes (constantes) e animações (caem) não crescem;
+  - o tempo extra é `MajorGC`, coleta de lixo das trocas;
+  - não há sinal de vazamento.
+- **Ciclos (5 ×):**
+  - nós (1772–1848), intervalos (4), ouvintes (155) e camadas (64) ficam estáveis em todos os ciclos, nos
+    três builds;
+  - a memória de imagens decodificadas oscila de 135 a 271 MB (publicado 114–179, etapa 14 149–316) sem
+    crescer em linha reta. É o cache de decodificação do Chromium, compartilhado com o Álbum e a Câmera e
+    liberado sob pressão, não um vazamento da casa;
+  - a memória de camadas no fim de cada ciclo (175 MB) foi medida 2,5 s depois de entrar e inclui o pico
+    transitório da entrada, que cai para ~83 MB em regime (ver `sondas-memoria.txt`).
+
+### 6. Testes
+
+| Suíte | Resultado |
+| --- | --- |
+| `tsc`; builds normal, apresentação e Pages (184 arquivos, 184 referências na base, com `versao.json`) | ok |
+| `npm test` (inclui `casa-mobile.test.mjs`: regra centralizada, escolha só pelo site, sem armazenamento, texturas com metade das dimensões e geradas do desenho, `versao.json`, Ajuda) | 77/77 |
+| `casa-mobile-browser.mjs`, Chromium + Firefox 162 | **17/17** (novas: jardim estável, pose de referência, Ajuda e modo) |
+| `casa-quadros` (com Firefox) / repetida após o ajuste do rodapé | 9/9 / 8/8 |
+| `casa-progressiva` | 5/5 |
+| `pages-subpasta` | 11/11 |
+| `apresentacao` | 22/22 |
+| `cartas-duas-faces` (com Firefox; recompensa em paisagem baixa) | 15/15 |
+| `enquadramento-carta` | 14/14 |
+| site normal, API/banco descartáveis: `interface`, `navegacao`, `world-integration`, `cards-official`, `seguranca`, `inclinacao`, `ra-browser` | aprovadas (`ra-browser` 13/13; fluxo `.y4m` ignorado como antes) |
+
+`casa-mobile-browser.mjs` passou a verificar também:
+- **Jardim:** pose idêntica e a fachada no mesmo lugar da tela sob orientação, `devicemotion`, ponteiro,
+  roda, arraste real (toques do DevTools) e toque no cenário; personagens se movendo; laço parado.
+- **Durante a troca:** sensores e ponteiro disparados no meio da troca não mudam a pose final.
+- **Pose de referência:** a mesma pose depois de 30 trocas, do Álbum e do segundo plano, e com a altura
+  790/800/844 (escala igual). Início volta à mesma visão do jardim.
+- **Ajuda e modo:**
+  - diagnóstico com a versão (12 dígitos), modo e consultas;
+  - Livre ↔ Fixa na mesma carta; Escape e foco;
+  - recarregar volta ao automático, sem `localStorage`/`sessionStorage`;
+  - num computador com mouse, "Fixa" liga a câmera fixa (mouse e roda não mexem).
+- **Tamanhos:** os 6 tamanhos agora conferem também o botão "?".
+
+Falhas intermediárias registradas:
+1. **Produto:**
+   - **Troca de modo uma carta adiante:** a troca de modo pela Ajuda abria uma carta adiante, porque a
+     posição era guardada como profundidade e as câmeras param a distâncias diferentes. Corrigido: a casa
+     envia a profundidade equivalente.
+   - **"?" sobre a carta em 568 × 320:** o "?" empurrou o SOM para cima da carta. Corrigido: em paisagem
+     baixa o "?" vai para o canto superior direito.
+   - **"?" sobre as setas no computador a 1024 × 768:** o "?" fazia o rodapé quebrar linha e cobrir as
+     setas (pego pela `interface`). Corrigido: no computador ele tem a altura do SOM e o grupo não quebra
+     linha. A `interface` passou na repetição.
+2. **Teste:** depois de trocar o modo, o teste procurou a casa enquanto o iframe era trocado. Corrigido
+   esperando o iframe novo (`modo=` no endereço).
+3. **Ferramenta de medição:** contava como ouvinte da página o `click` que ela mesma registrava a cada toque.
+   Corrigido.
+
+**Não testado:**
+- A34 físico;
+- Firefox Android;
+- emulação móvel no Firefox (só as preferências de ponteiro no Firefox de computador);
+- zoom real do navegador;
+- memória de GPU do A34 (os números de memória são do Chromium desta máquina).
+
+### Arquivos
+
+- **Câmera e modo:**
+  - `public/casa/js/corredor.js`: `poseJardim`, `ajusteDaTela`, altura de referência em `ajustar`, laço
+    parado também no jardim, `zDaCartaNoModo`;
+  - `public/casa/js/config.js`: `Bau.consultas`, `Bau.modoOrigem`, `?modo=`, animações nativas do OVNI no
+    leve;
+  - `public/casa/js/jardim.js`: `atoresLeves`, `moverAtores`, `encerrar`;
+  - `public/casa/js/main.js`: Ajuda.
+- **Página da casa e site:**
+  - `public/casa/index.html`: o "?" e o diálogo da Ajuda;
+  - `public/casa/css/estilo.css`: Ajuda, lambri leve, chão e teto em pedaços;
+  - `src/App.tsx`: modo da casa só na memória da aba;
+  - `vite.config.ts`: `versaoDoBuild`.
+- **Texturas:** `scripts/gerar-texturas-leves.mjs` (reescrito: gera do desenho) e as 8
+  `public/casa/img/texturas/*-leve.webp` **regeneradas** (já estavam no índice com o conteúdo antigo: é
+  preciso adicioná-las de novo ao commit).
+- **Testes:** `tests/casa-mobile.test.mjs`, `tests/casa-mobile-browser.mjs`, `tests/casa-mobile-medida.mjs`.
+
+Blocos para portar depois à `new-implements`: os mesmos da etapa 14, mais `versaoDoBuild`, a Ajuda
+(`index.html` + `main.js` + CSS), `poseJardim`/`ajusteDaTela`, `atoresLeves`, o CSS do chão/teto em
+pedaços, o gerador de texturas e o tratamento de `modo-casa` no `App.tsx`.
+
+## Etapa 14 — casa no celular: câmera fixa por parada, setas e perfil leve (06/12/2026)
+
+Trabalho local na `modo-teste` (HEAD `519cc100a44a303d7ff140632980d98fc6d0e474`, igual a
+`origin/modo-teste` no último `fetch` local), por cima das etapas 13/13.1, que continuam sem commit. Sem
+commit, push, publicação, deploy ou workflow. `main` e `new-implements` intocadas; `backend/.env`, banco
+pessoal e `backend/.venv` não lidos nem alterados (o Python do `.venv` só foi executado, com
+`PYTHONDONTWRITEBYTECODE=1`, para a API descartável). Sem Docker.
+
+### Relato físico que motivou a etapa
+
+No **Galaxy A34, Android, Firefox**, em **aba privativa**, a casa **abriu**, mas **travava muito**, e olhar/caminhar
+livremente ficou ruim pelo celular. Isso atualiza o relato anterior de tela vazia. **Não** se conclui que o
+cache era a causa única. **Não** se declara o A34 resolvido. As versões exatas do Android e do Firefox não
+foram informadas. A confirmação física continua **pendente** (roteiro em `docs/MODO-APRESENTACAO.md`).
+
+### O que mudou
+
+**Detecção do modo toque** (`public/casa/js/config.js`). A regra é única:
+`matchMedia('(hover: none) and (pointer: coarse)')`, ou seja, o ponteiro principal é o dedo e não há
+passar o mouse por cima.
+- A decisão não usa User-Agent nem largura. Um computador com mouse em janela estreita continua no modo
+  de computador (testado). Um notebook com tela de toque e mouse também, porque o ponteiro principal dele
+  é fino.
+- O modo é decidido uma vez, quando a casa é montada. Girar o aparelho não muda o modo nem registra
+  ouvintes de novo.
+- Liga as classes `html.casa-toque` e `html.casa-leve`, e `Bau.leve`. O perfil leve é automático e não
+  depende de memória do aparelho nem de outra informação opcional.
+
+**Câmera virtual fixa** (`corredor.js`, `main.js`). No modo toque:
+- Não são registrados ouvintes de `deviceorientation` (nem pedido de permissão), `pointermove` (olhar e
+  lanterna), `wheel` nem `touchstart`/`touchend` (arrastar para caminhar).
+- `olhar()`, `girar()` (giro de 360° do Saci) e `andar()` não fazem nada. O balanço de caminhada é zero.
+- Cada parada tem uma pose fixa que mira o centro da carta em foco, na parede esquerda ou direita:
+  - a câmera fica a 470 px da carta (no computador, 650);
+  - o ângulo base é ≈ 49,5°;
+  - um ajuste fixo de enquadramento é recalculado só ao girar/redimensionar a tela. Em pé, a carta fica
+    centrada acima da ficha. Deitado, a carta fica a 64% da largura e a ficha fica à esquerda.
+- A pose não é recalculada por sensor nem por dedo. Parada, a casa não reescreve o transform da câmera.
+
+**Setas** (`#btn-ant`/`#btn-prox`, os mesmos botões, agora com os nomes acessíveis **Carta anterior** e
+**Próxima carta**):
+- No toque: 52 × 52 px (48 em tela baixa), fundo escuro, borda clara e foco visível. A seta esquerda
+  (anterior) fica à esquerda, VER NO ÁLBUM no meio e a seta direita (próxima) à direita.
+- Cada acionamento muda uma carta. A troca é um corte curto: um véu escuro de 200 ms some sobre o novo
+  enquadramento. Com movimento reduzido, o corte é seco.
+- Toques rápidos não deixam fila: 8 toques dão exatamente 8 passos, e o índice e a ficha já mostram a
+  parada nova.
+- Anterior fica desativada na 1ª carta e próxima na 60ª, sem dar a volta na lista.
+- Dica nova: **USE AS SETAS PARA EXPLORAR AS CARTAS** (no jardim: TOQUE EM SEGUIR AS PEGADAS PARA ENTRAR).
+- No computador, as setas, o mouse, a roda, o teclado e o fim do corredor continuam como antes.
+
+**Entrada, retorno e orientação:**
+- O jardim, a Chapeuzinho e o lobo continuam na entrada. SEGUIR AS PEGADAS corta direto para a 1ª parada,
+  em vez da caminhada automática de ~8 s.
+- Enquanto o jardim está parado na tela, os trechos da 1ª parada são montados um por vez, em tempo ocioso,
+  ainda ocultos. Assim a entrada não cria tudo de uma vez.
+- Casa → Álbum/Câmera → Casa volta à mesma parada, porque `?z=` sempre cai numa parada no toque.
+- Em segundo plano o laço para. Sensores atrasados não fazem nada e, ao voltar, a pose é a mesma.
+- Girar a tela só reenquadra. A volta ao início continua pelo **Início** do cabeçalho do site.
+- O fim do corredor (Kisaragi) não é alcançável no toque, porque próxima para na 60ª.
+
+**Perfil leve (só no celular):**
+
+| Antes | Depois (perfil leve) | Por quê |
+| --- | --- | --- |
+| `#grao`: SVG `feTurbulence` de tela inteira com `mix-blend-mode: screen` | removido da página (`config.js`) | ruído procedural e mistura de tela inteira |
+| `filter: brightness(1.3) contrast(1.05)` em `#palco` (cena 3D inteira) | sem filtro; a claridade foi para as texturas `*-leve.webp` (`scripts/gerar-texturas-leves.mjs`) | obrigava uma superfície extra da cena inteira |
+| `#lanterna` (gradiente que seguia o mouse) e `#vinheta` (sombra interna de 220 px) | uma camada estática com gradiente | uma mistura de tela inteira a menos |
+| `filter: brightness(.85)` em cada quadro; reflexo holográfico com `mix-blend-mode` | sem filtro (só o quadro em foco: brilho 1,25) e sem reflexo | cada filtro numa peça 3D vira uma superfície |
+| foco do quadro em 1,3 s | 0,35 s | transição curta |
+| `backdrop-filter` da planta, `drop-shadow` duplo nos olhos, brilhos das lanternas, desfoques de vulto, sombra do shoji, rosto na parede (com mistura) | sem filtro, sem desfoque e sem mistura | — |
+| apagão e "hora morta" com filtro na cena inteira | apagão pela vinheta; hora morta sem o filtro animado | — |
+| animações ambientes (lâmpadas, pêndulos, olhos, flutuar/scanner do quadro, lacre) avançadas a ~30 Hz | **congeladas dentro da casa** (adotadas e pausadas no 1º quadro) | sem desenho contínuo |
+| no jardim, as animações em degraus (velas) eram escritas a cada quadro | só a cada 150 ms | a virada do degrau atrasa no máximo isso |
+| montagem: 900 atrás / 2800 à frente, desmontar 1700/3600, cache 4, névoa 1800/2300/2800, recorte 1100/5600 | 450 / 1700, desmontar 1000/2400, cache 2, névoa 1000/1350/1700, recorte 600/1900 | parada atual, anterior e próxima, com a névoa opaca na borda da montagem |
+| quadros da parede com `srcset` (arte de 768 px em telas densas) | só a miniatura de 320 px; a arte maior só para o quadro em foco | volta à miniatura ao sair do foco |
+| laço de ~30 Hz sempre rodando; planta com laço próprio (mesmo oculta) | **laço parado** na parada; uma vigia de 750 ms cuida das portas, da pausa de animações novas e da planta | qualquer seta, giro ou retomada acorda o laço |
+
+**Personagens preservados:**
+- O jardim continua com o laço de ~30 Hz, porque a Chapeuzinho e o lobo andam pelo caminho a cada quadro.
+- As portas abrem, ao acaso ou pelo toque.
+- As aparições acontecem. As partes finitas (crescer, escorrer, sumir) seguem com o navegador e as partes
+  em laço ficam paradas.
+- A travessia da Chapeuzinho e do lobo no corredor passa mais perto (700 px), para cruzar a vista fixa.
+
+**Câmera real/QR, carta de duas faces, recompensa em paisagem baixa, coleção temporária, QR, catálogo,
+IDs, raridades, sorteio e regras não foram tocados.**
+
+### Medição antes × depois
+
+Ferramenta: `tests/casa-mobile-medida.mjs`. O mesmo roteiro foi aplicado aos dois builds do Pages, sob
+`/Bau-das-Lendas/`:
+- build **antes**: o código local antes desta etapa;
+- build **depois**: o código final.
+
+Condições:
+- Chromium headless com GPU desta máquina (ANGLE/EGL);
+- emulação de celular (toque, DPR 2);
+- CPU desacelerada 4× via DevTools, aplicada depois da navegação inicial (antes dela a troca de processo
+  a descartava);
+- sorteios de aparições, portas e easter eggs desligados durante a medida, igual nos dois builds. O custo
+  de uma aparição e de uma porta é medido à parte, forçado.
+
+**Isto não equivale ao A34 nem ao Firefox Android.** É comparação relativa. Arquivos:
+`tests/artifacts/etapa14-casa-mobile/{antes,depois}-{retrato,paisagem}.json`.
+
+| Medida (CPU 4×) | Retrato 390×844 antes | depois | Paisagem 844×390 antes | depois |
+| --- | --- | --- | --- | --- |
+| Entrada (clique → casa pronta) | 382 ms | 388 ms | 390 ms | 383 ms |
+| SEGUIR AS PEGADAS → 1ª parada assentada | 7948 ms (caminhada) | 83 ms (corte) | 7969 ms | 103 ms |
+| maior tarefa longa nessa entrada | 107 ms | 77 ms | 116 ms | 77 ms |
+| **Carta parada**: tempo de tarefas do processo da página | **847 ms/s** | **3,6 ms/s** | **850 ms/s** | **3,2 ms/s** |
+| carta parada: quadros desenhados / pinturas por s | 30 / 67 | 0 / 0 | 30 / 64 | 0 / 0 |
+| carta parada: quadros pedidos pela casa (rAF) por s | 136 | 0 | 137 | 0 |
+| carta parada: camadas compostas (área em Mpx) | 221 (128) | 147 (80) | 218 (128) | 144 (80) |
+| carta parada: nós / animações / imagens | 1889 / 44 / 55 | 1552 / 24 / 42 | 1851 / 42 / 55 | 1533 / 22 / 42 |
+| parada depois de 15 trocas: tarefas / quadros por s | 723 ms/s / 30 | 34 ms/s / 0 | 750 ms/s / 30 | 28 ms/s / 0 |
+| com 1 aparição + 1 porta forçadas: tarefas / quadros por s | 904 ms/s / 48 | 274 ms/s / 58 | 932 ms/s / 46 | 303 ms/s / 58 |
+| jardim parado: tarefas / quadros por s | 255 ms/s / 17 | 228 ms/s / 16 | 296 ms/s / 31 | 243 ms/s / 30 |
+| **Toque em "próxima" (15 toques)**: 1ª mudança, mediana / p95 | 99 / 139 ms | 62 / 137 ms | 92 / 142 ms | 64 / 153 ms |
+| toque → pose assentada, mediana / p95 | **2798 / 2843 ms** | **62 / 137 ms** | 2778 / 2860 ms | 64 / 153 ms |
+| tarefas longas nas 15 trocas (maior) | 27 (107 ms) | 3 (94 ms) | 22 (123 ms) | 3 (89 ms) |
+| fundo do corredor e volta: trechos montados / em cache / nós / camadas | 6 / 4 / 2397 / 287 | 4 / 2 / 1686 / 156 | 6 / 4 / 2359 / 284 | 4 / 2 / 1667 / 153 |
+| Álbum e volta: mesma parada | 15 → 15 | 15 → 15 | 15 → 15 | 15 → 15 |
+
+Leitura dos números:
+- O ganho principal está **durante o uso**, não na carga inicial (a entrada ficou igual, ~0,38 s).
+  - Parada numa carta, a casa deixou de ocupar ~85% do processo da página emulado e de desenhar 30
+    quadros por segundo; agora fica praticamente ociosa.
+  - Cada troca assenta em ~60 ms, contra ~2,8 s antes.
+- O que resta de custo contínuo:
+  - O **jardim**: o laço continua para os personagens (−11% a −18%).
+  - As **aparições e portas**: efeitos finitos do navegador, ~⅓ do custo anterior.
+- A maior camada continua sendo o chão/teto do corredor inteiro (1442 × 21380 px em espaço de camada; só a
+  parte visível é rasterizada). Ela não foi dividida, porque não houve ganho demonstrado. Fica como próximo
+  alvo, se o A34 ainda travar.
+- Memória: `performance.memory` do Chromium headless ficou quantizada em 10 MB nos dois builds e não
+  serve de comparação. A GPU desta máquina não equivale à Mali do A34.
+
+### Testes
+
+Builds em pastas temporárias e `dist-apresentacao` reconstruído (nenhum servidor o usava). Banco/API
+descartáveis: Postgres 18 em 55433 e API em 8001, a partir do diretório temporário. Todas as portas e
+processos criados foram encerrados.
+
+| Suíte | Resultado |
+| --- | --- |
+| `tsc`; builds normal, apresentação e Pages (Pages: 183 arquivos, 184 referências na base) | ok |
+| `npm test` (inclui o novo `tests/casa-mobile.test.mjs`) | 76/76 |
+| `tests/casa-mobile-browser.mjs` (nova), Chromium + Firefox 162 | 15/15 |
+| `casa-quadros` (celular adaptado), com Firefox | 9/9 |
+| `casa-progressiva` (gesto adaptado) | 5/5 |
+| `pages-subpasta` | 11/11 |
+| `apresentacao` | 22/22 |
+| `cartas-duas-faces` (inclui paisagem baixa: fechar e recuperar o cabeçalho), com Firefox | 15/15 |
+| `enquadramento-carta` | 14/14 |
+| `interface`, `navegacao`, `world-integration`, `seguranca` | aprovadas |
+| `cards-official` (celular adaptado) | aprovada |
+| `ra-browser` (câmera do site normal) | 13/13 (o fluxo `.y4m` exige `BAU_FAKE_CAMERA_Y4M` e foi ignorado, como antes) |
+| `inclinacao` | 9/9, depois de ajustar uma expectativa antiga |
+
+`casa-mobile-browser.mjs` cobre:
+- setas em ordem, limites e toques rápidos;
+- pose idêntica sob orientação, ponteiro, roda e **arraste real (toques do DevTools)**;
+- laço parado (0 quadros em 1,5 s) e retomada;
+- quadros 1, 2, 25, 38 e 60 inteiros e tocáveis;
+- Álbum e Câmera com volta à parada;
+- portas e aparições sem mexer na câmera;
+- miniatura × arte maior;
+- 25 trocas com montagem ≤ 5 e cache ≤ 2;
+- giro 390×844 ↔ 844×390 ↔ 568×320 ↔ 360×640 sem ouvintes duplicados;
+- segundo plano;
+- os 6 tamanhos de celular sem controles sobre o quadro e sem rolagem lateral;
+- 3 entradas/saídas;
+- computador 1366×768 e janela estreita **com mouse** (modo computador, rolagem, mouse e teclado);
+- Firefox 162: com mouse fica no modo computador. Com as preferências de ponteiro grosso sem hover
+  (`ui.primaryPointerCapabilities = 1`), entra no modo toque.
+- nenhum pedido à API.
+
+Expectativas móveis ajustadas porque o requisito mudou de propósito (a cobertura do computador foi mantida):
+- `casa-progressiva`: no toque, arrastar **não** anda. No jardim, os nós são contados sem o corredor
+  oculto pré-montado, que tem seu próprio limite (≤ 4 trechos).
+- `casa-quadros`: no celular não existe mais a vista "de longe" olhando de lado. Cada carta é conferida em
+  foco na própria parada, e o toque nela abre o Álbum.
+- `cards-official`: no celular, entra por SEGUIR AS PEGADAS e confere que a roda não anda.
+- `inclinacao`: esperava o título "O relato" da carta de três faces. A carta é de duas faces desde a etapa
+  13 (expectativa que ficou para trás lá). Agora espera o verso.
+
+Registro de falhas durante a etapa:
+- 1ª rodada da suíte nova:
+  - a exposição do Saci ainda usava `srcset`, corrigido;
+  - em 568×320 o botão SOM encostava no canto do quadro, então o alvo deitado passou de 68% para 64%.
+- A intermitência de foco da `casa-quadros` no Firefox (13.1) não se repetiu nesta rodada.
+- Uma rodada de `cards-official`/`seguranca` foi recusada pela proteção do teste: eu tinha posto
+  `DATABASE_URL` igual ao banco de testes. A rodada seguinte faltou o papel `bau_app` no banco descartável.
+  Nenhuma das duas executou testes. Corrigido o ambiente, ambas passaram.
+
+**Não testado:**
+- A34 físico;
+- Firefox Android;
+- emulação móvel no Firefox (só preferências de ponteiro no Firefox de computador);
+- zoom real do navegador;
+- memória de GPU.
+
+Evidências (ignoradas pelo Git): `tests/artifacts/etapa14-casa-mobile/`, com as medidas JSON, as
+capturas antes/depois, jardim, tamanhos, giro, aparição e Firefox, e os logs das suítes.
+
+### Arquivos e blocos para portar depois à `new-implements` (não transferidos agora)
+
+- `public/casa/js/config.js`: a regra `Bau.modoToque`/`Bau.leve`, a remoção do `#grao` e
+  `Bau.animacoes` (congelar e degraus).
+- `public/casa/js/corredor.js`:
+  - as constantes por modo;
+  - `YAW_TOQUE`/`calcularPoseToque`;
+  - `cortarPara` e o véu;
+  - `acordar`/vigia/laço ocioso;
+  - `prepararEntrada`;
+  - `arteDoQuadro`;
+  - `posicionar` e `?z=` em paradas.
+- `public/casa/js/main.js`: os ouvintes condicionados a `!TOQUE`, `passo()` no toque, a dica e próxima
+  desativada no fim.
+- `public/casa/js/planta.js` (`tique`), `cartas.js` (miniatura no leve), `texturas.js` (sufixo `-leve`),
+  `easter-eggs.js` (toque conta como movimento; travessia mais perto).
+- `public/casa/css/estilo.css`: o bloco "ETAPA 14".
+- `public/casa/index.html`: os rótulos das setas.
+- `public/casa/img/texturas/*-leve.webp` e `scripts/gerar-texturas-leves.mjs`.
+- Testes: `tests/casa-mobile-browser.mjs`, `tests/casa-mobile.test.mjs`, `tests/casa-mobile-medida.mjs` e
+  os ajustes em `casa-progressiva`, `casa-quadros`, `cards-official` e `inclinacao`.
+
+## Etapa 13.1 — câmera em paisagem baixa, resumos provisórios e estado da publicação (06/12/2026)
+
+Complemento local da etapa 13 na `modo-teste` (HEAD `519cc100a44a303d7ff140632980d98fc6d0e474`, igual a
+`origin/modo-teste` no último `fetch` local; etapa 13 ainda sem commit). Sem commit, push, publicação
+ou alteração de `main` / `new-implements`. **O fundo do verso ficou como estava** (`ARTE_VERSO = null`,
+papel em CSS); nenhuma imagem nova. A falha da casa no **A34 / Firefox Android continua pendente** de
+confirmação física.
+
+**1. Por que a câmera tinha menos espaço que o Álbum (568 × 320, build real, medido):**
+
+| | Álbum | Câmera (etapa 13) | Câmera (13.1) |
+| --- | --- | --- | --- |
+| Onde fica | portal no `<body>`, cobre a página inteira (z 1001) | iframe **abaixo do cabeçalho** (`top: 52px`, altura 268) | iframe cobre o cabeçalho enquanto a carta está aberta (`top: 0`, altura 320) |
+| Margens verticais | 8 + 8 px | 6 + 6 px | 6 + 6 px |
+| Cabeçalho/controles na coluna da carta | nenhum (ficam ao lado) | nenhum (ficam ao lado) | nenhum |
+| Altura para a carta | 304 px | **256 px** | **308 px** |
+| Carta 2:3 | 203 × 304 | **171 × 256** | **205 × 308** |
+| Versos que não cabem (60 cartas, 14 px) | 0 | **50** | **0** |
+
+O limite era só a altura do iframe: os 52 px do cabeçalho do site. A composição dentro da recompensa
+já punha raridade, legenda e botões numa coluna lateral; margens e títulos não ocupavam a coluna da
+carta. Medidas em `tests/artifacts/etapa13-1-paisagem/` (`medida-60-antes.txt`, `medida-60-depois.txt`,
+`caixas-*.txt`, `568x320-camera-antes.png` / `-depois.png`). O "antes" é um build temporário igual
+ao atual, só sem a sobreposição.
+
+**Mudança:** em paisagem baixa (`orientation: landscape` e altura ≤ 560 px, mesma condição do layout em
+duas colunas de `public/ra.css`), com a carta revelada aberta, o iframe da câmera cobre também o
+cabeçalho, como a inspeção do Álbum:
+- a câmera avisa a página (`recompensa { aberta }`, `apresentacao/estatico/ra-apresentacao.js`);
+- `src/apresentacao/CameraApresentacao.tsx` aplica `.camera-moldura.sobreposta` (`src/style.css`) e
+  `src/App.tsx` deixa o cabeçalho `inert` só durante a sobreposição;
+- saída própria nessa condição: **FECHAR CÂMERA ×** no painel (`ra-apresentacao.html`, `public/ra.css`);
+- NOVO BAÚ, VER NO ÁLBUM, FECHAR CÂMERA ou girar para retrato devolvem o cabeçalho na hora.
+
+Também melhora 740 × 360 (carta 197 × 296 → 232 × 348) e 844 × 390 (217 × 326 → 252 × 378). Proporção
+2:3, as duas faces no mesmo retângulo, arte inteira, fonte do relato ≥ 14 px (sem `scale`/`zoom`),
+nenhum resumo encurtado. O site normal (`/ra.html`, sem cabeçalho) não muda. A rolagem própria do verso
+continua só como rede de segurança para zoom/fonte ampliada.
+
+**2. Resumos provisórios:**
+
+| ID | Nome | Antes | Material no catálogo | Resultado |
+| --- | --- | --- | --- | --- |
+| `kappa` | Kappa (058) | aviso "Relato em preparação" | `historia` = "Texto em preparação…"; origem "Japão · Yōkai aquático"; sem fontes; sem arte | mantido o aviso honesto (sem história de onde derivar) |
+| `kasa-obake` | Kasa-obake (059) | idem | `historia` provisória; origem "Japão · Yōkai de objetos"; sem fontes; sem arte | idem |
+| `la-ursa` | La Ursa (060) | idem | `historia` provisória; origem "Brasil · Tradição carnavalesca"; sem fontes; sem arte | idem |
+
+`database/02_catalogo.sql` traz o mesmo texto provisório. Logo, há **57 resumos definitivos e 3
+provisórios**. Para completar, é preciso pesquisar relatos e fontes para essas três lendas e
+atualizar o catálogo, a API e o SQL numa etapa própria; só depois escrever os resumos.
+(`docs/IMAGENS.md` lista caminhos de arte para elas, mas os arquivos não existem.)
+
+**3. Guia do Pages:** `docs/GITHUB-PAGES.md`, seção "Estado da publicação e pendências". Etapa 12
+publicada (commit `519cc10…`, workflow `Pages · apresentação`, execução 47663992964 informada por você);
+etapas 13 e 13.1 só locais; A34 pendente.
+
+**Validação 13.1** (em sequência; saídas e portas temporárias; `dist/` e as suas 5175/5176 intocados):
+
+| Execução | Resultado |
+| --- | --- |
+| `npx tsc`; `vite build` normal (pasta temporária); `npm run build:apresentacao`; `npm run build:pages` | ok; Pages: 175 arquivos, 184 referências dentro da base |
+| `BAU_EXIGIR_PAGES=1 npm test` | **71/71** |
+| `node tests/cartas-duas-faces-browser.mjs` (+ Firefox 162) | 1ª rodada: **falhou por erro do próprio teste** (conferia o cabeçalho depois de fechar o contexto), corrigido; 2ª: **15/15**. Em 568 × 320: câmera 205 × 308, **0/60** transbordam (antes 171 × 256, 50/60); 740 × 360 232 × 348; 844 × 390 252 × 378; 320 × 568, 360 × 640, 390 × 844, 1366 × 768 e 1920 × 1080 sem mudança e sem transbordar. No Firefox, os 16 palcos reais cabem |
+| `npm run test:apresentacao` | **22/22** |
+| `npm run test:pages` | **11/11** |
+| `node tests/enquadramento-carta-browser.mjs` | **14/14** |
+| `node tests/casa-quadros-browser.mjs` com `BAU_TEST_FIREFOX` | 1ª rodada: Chromium ok, **Firefox falhou** ("carta 4 em foco: foco false"); repetida no build do `519cc10` (sem etapa 13) e no atual: **9/9 nas duas**. A casa não foi alterada; registrado como intermitente do Firefox, não reproduzido |
+| Site normal (navegação, câmera, cartas oficiais, assets, integração, visual) | **não reexecutado na 13.1**: as mudanças só valem para a câmera em iframe da apresentação (a regra nova de `ra.css` não tem elemento no `ra.html`); passaram na etapa 13 |
+
+**Não testado:** aparelho físico (A34 / Firefox Android); Firefox com emulação de celular/toque; zoom
+real do navegador acima de 100%.
+
+**Arquivos (13.1):** `src/apresentacao/CameraApresentacao.tsx`, `src/App.tsx`, `src/style.css`,
+`apresentacao/estatico/ra-apresentacao.js`, `apresentacao/estatico/ra-apresentacao.html`,
+`public/ra.css`, `tests/cartas-duas-faces-browser.mjs` (568 × 320 volta a exigir 0/60 e ganha a etapa
+"paisagem-baixa-sobreposicao"), `docs/GITHUB-PAGES.md`, `docs/MODO-APRESENTACAO.md` e este arquivo.
+**Para portar à `new-implements`:** o protocolo `recompensa` e a classe `sobreposta` só valem para a
+câmera em iframe da apresentação.
+
+## Etapa 13 — carta de duas faces no Álbum e na câmera (06/12/2026)
+
+Na branch `modo-teste`, sobre o commit `519cc10` (etapa 12 já registrada por você). Sem commit, push,
+merge, PR, publicação ou alteração de `main` / `new-implements`. Escopo: só a carta aberta no Álbum e a
+carta revelada na câmera; capa/folhas do livro, casa e abertura do site não mudaram. **Esta etapa é
+visual e não é correção comprovada do problema do Galaxy A34 / Firefox Android**, que continua
+pendente de confirmação física.
+
+**Contrato da carta (Álbum e câmera, mesmo módulo `public/carta-duas-faces.js` + `.css`):**
+- duas faces no mesmo retângulo 2:3: **frente** = arte oficial inteira (`object-fit: contain`, a moldura
+  impressa é da arte; sem painel extra); **verso** = nome, origem, relato resumido e rodapé com
+  ameaça/encontro e "Fontes" (lista por cima do relato, sem aumentar a carta);
+- frente → verso → frente, rotação no eixo vertical (0,6 s; sem animação com movimento reduzido);
+  indicador só "Frente"/"Verso"; a terceira face decorativa saiu;
+- sem arte, ou se a imagem falhar: frente 2:3 com registro, nome e "Ilustração pendente" /
+  "Ilustração indisponível" (também com verso); nunca a arte de outra lenda;
+- raridade como texto discreto **fora** da carta; Fechar (Álbum) e NOVO BAÚ / VER NO ÁLBUM (câmera)
+  fora da superfície que gira;
+- a carta não tem ouvintes próprios: quem vira é `public/toque-carta.js` (etapa 10/10.4), que ignora
+  seleção de texto, links, `<summary>`, arrastar e o toque que abriu — a correção da etapa 10.4
+  (nenhuma miniatura interna que vira sozinha) continua valendo;
+- acessibilidade: face escondida com `inert` + `aria-hidden`; foco preso no diálogo do Álbum
+  (renderizado em portal no `<body>`); Escape fecha e devolve o foco a quem abriu; legenda
+  "Toque/Clique na carta para virar" é botão (Enter/Espaço) com foco visível.
+
+**Resumos (`public/resumos-cartas.js`):** um texto por ID estável (as 60), derivado só do campo
+`historia` da própria carta em `public/lendas-ra.json` (às vezes com lugar/data de `origem`).
+`lendas-ra.json`, textos da API e SQL **não** mudaram. Nada é cortado em tempo de execução (sem
+`substring`, reticências, `line-clamp` ou `overflow: hidden` no texto). Medindo as 60 nas cartas
+reais, a 1ª versão (29–58 palavras, até 335 caracteres) **não cabia** na câmera em celular pequeno e
+deitado (até 139 px a mais). Seguindo "reduza o texto antes da fonte", os resumos foram reescritos
+para **26–44 palavras, 169–227 caracteres** (as 3 entradas provisórias dizem que o relato está em
+preparação). Fonte do resumo: 16 px; 14 px só nas cartas menores (piso).
+
+**Arte do verso:** fundo provisório de papel em CSS. Ponto único de troca: `ARTE_VERSO` em
+`public/carta-duas-faces.js` (hoje `null`). Instruções (imagem 2:3, sugerido 1024 × 1536 WebP, área
+segura ~6–7% das bordas, caminho a partir da raiz; a base `/Bau-das-Lendas/` entra por `recurso()`)
+em `docs/MODO-APRESENTACAO.md`, "Carta de duas faces". A imagem é pedida uma vez por página; se
+falhar, fica o fundo provisório (sem 404 repetido).
+
+**Câmera:** o botão grande GIRAR CARTA virou a legenda discreta; "Frente/Verso" foi para a linha da
+raridade, no cabeçalho; NOVO BAÚ e VER NO ÁLBUM lado a lado (40 px); "Ativar movimento" compacto na
+linha da legenda; aviso duplicado "Progresso temporário" do painel removido (já está no topo).
+Celular deitado: carta à esquerda com a altura toda, cabeçalho e botões à direita, margem vertical de
+6 px. A carta 3D da revelação (canvas 512 × 724) desenha a arte inteira em `contain`, ou uma frente
+sem arte com o nome. Luz, halo, tempo da revelação (1,75 s), enquadramento 10.1, título 10.2, giro de
+tela e movimento reduzido preservados. Único ajuste na entrada do painel: o pico de 109% da animação
+`emerge` virou 100% (mesmo tempo), porque a carta agora ocupa toda a altura livre e o pico a levava
+para fora da tela (achado por `tests/enquadramento-carta-browser.mjs`).
+
+**Tamanhos medidos (cartas reais; Chromium e Firefox 162 desktop):**
+
+| Tela | Carta na câmera | Carta no Álbum | Resumo |
+| --- | --- | --- | --- |
+| 320 × 568 | 222 × 334 | 271 × 406 | 14–16 px |
+| 360 × 640 | 270 × 406 | 319 × 478 | 16 px |
+| 390 × 844 | 362 × 543 | 362 × 543 | 16 px |
+| 844 × 390 (deitado) | 217 × 326 | 249 × 374 | 14–15,2 px |
+| 740 × 360 (deitado) | 197 × 296 | 229 × 344 | 14 px |
+| 1366 × 768 | 365 × 548 | 431 × 646 | 16 px |
+| 1920 × 1080 | 460 × 690 | 560 × 840 | 16 px |
+| 568 × 320 (4" deitado) — **limite na entrega da 13; resolvido na 13.1** | 171 × 256: 50/60 versos usavam a rolagem de segurança | 203 × 304: cabem | 14 px |
+
+Em todos, exceto a câmera em 568 × 320: as **60** cartas montadas no tamanho real do palco têm `scrollHeight ≤ clientHeight` no
+verso; carta inteira na tela; legenda, Fechar, NOVO BAÚ, VER NO ÁLBUM e Frente/Verso alcançáveis e
+fora da carta; sem rolagem do documento.
+
+**Falhas encontradas durante a etapa e corrigidas:**
+1. Versos transbordando (1ª medição): câmera 320 × 568 (carta 174 × 261) e celular deitado. Corrigido
+   com controles compactos (carta 194 → 222 px de largura em 320 × 568), verso mais eficiente e
+   resumos reescritos (acima).
+2. Firefox: cartas sem rodapé (sem fontes nem ameaça/encontro) tinham o relato encostado embaixo;
+   corrigido com `.carta2-resumo:last-child { margin-bottom: auto }` (centralizado com e sem rodapé).
+3. `tests/enquadramento-carta-browser.mjs` (1600 × 600, QR grande): "painel HTML da carta fora da
+   tela" (topo −25 px) por causa do pico de 109% da entrada — corrigido (acima); o teste agora mede a
+   carta 2:3 (`#cardTilt`), já que `#cardStage` passou a ser o palco inteiro.
+4. Sondas: "Ativar movimento" sem estilo no Álbum após remover `src/IllustratedCard.tsx` (o CSS vinha
+   por ele) → `src/Album.tsx` importa `public/casa/css/card-view.css`; canvas falso do teste Node sem
+   `createRadialGradient` → frente sem arte da carta 3D usa gradiente linear.
+
+**Testes:** novo `tests/cartas-duas-faces.test.mjs` (Node: 60 IDs, tamanho, sem reticências, não é
+começo do relato, CSS sem truncamento, `ARTE_VERSO` único, Álbum e câmera no mesmo módulo) e novo
+`tests/cartas-duas-faces-browser.mjs` (7 telas, as 60 em cada palco real, teclado, foco, Escape,
+`inert`, Fontes/link/seleção, cliques rápidos, NOVO BAÚ, falha da arte, movimento reduzido, sem
+`/api`, sem resposta ≥ 400; `BAU_TEST_FIREFOX=/snap/bin/firefox` repete no Firefox). Adaptados à
+carta de duas faces: `tests/apresentacao-browser.mjs`, `pages-subpasta-browser.mjs`,
+`cards-official-browser.mjs`, `assets-browser.mjs`, `visual-browser.mjs`, `integration-browser.mjs`,
+`navegacao-browser.mjs`, `ra-browser.mjs`, `enquadramento-carta-browser.mjs` e `api-ra.test.mjs`.
+
+| Execução (em sequência; `dist/` e suas 5175/5176 intocados; site normal temporário na 5185 com API e PostgreSQL 18 descartáveis em 8001/55433, configurados só por variáveis, sem ler `backend/.env`) | Resultado |
+| --- | --- |
+| `npx tsc`; `vite build` normal (pasta temporária); `npm run build:apresentacao`; `npm run build:pages` | ok; Pages: 175 arquivos, 184 referências dentro da base |
+| `BAU_EXIGIR_PAGES=1 npm test` | **71/71** (67 + 4 novos de `cartas-duas-faces.test.mjs`) |
+| `node tests/cartas-duas-faces-browser.mjs` com `BAU_TEST_FIREFOX=/snap/bin/firefox` | **15/15** (Chromium: 8 telas, Álbum/teclado, câmera, movimento reduzido; Firefox 162 desktop: 15 palcos reais + revelação 390 × 844) — 1ª rodada falhou por erro de sintaxe do próprio teste, corrigido |
+| `npm run test:apresentacao` | **22/22** (duas rodadas) |
+| `npm run test:pages` | **11/11** (duas rodadas; 428 e 439 pedidos, todos na base, sem `/api`) |
+| `node tests/enquadramento-carta-browser.mjs` | 1ª: **falhou** (pico de 109% da entrada, ver falha 3); depois **14/14** |
+| `node tests/casa-quadros-browser.mjs` (casa sem regressão) | **8/8** |
+| Site normal: navegação, câmera (`ra-browser`), cartas oficiais, assets, integração, visual | **15**, **13**, aprovadas (desktop e celular), aprovada, aprovadas, aprovadas |
+
+**Evidências** (`tests/artifacts/etapa13-cartas/`, ignorado pelo Git): frente e verso da câmera e do
+Álbum nas 8 telas; Fontes abertas; nome longo; frente sem arte e arte indisponível; Firefox 390 × 844;
+`virada-camera.webm` (vídeo curto da virada); `antes-depois/` com o mesmo roteiro no build do commit
+`519cc10` e no atual (390 × 844 e 1366 × 768) e `comparacao-390x844-camera.png` /
+`comparacao-390x844-album.png` lado a lado. Relatórios e traces das suítes em
+`tests/artifacts/diagnostico/`.
+
+**Arquivos:** novos `public/carta-duas-faces.js`, `public/carta-duas-faces.css`,
+`public/resumos-cartas.js` e os dois testes; alterados `src/Album.tsx`, `src/album.css`,
+`public/ra-leitor.js`, `public/ra.css`, `public/ra.html`, `apresentacao/estatico/ra-apresentacao.html`,
+`public/casa/js/card-view.js` (comentário), README e guias; removido `src/IllustratedCard.tsx` (sem uso).
+
+**Blocos para portar depois para a `new-implements`** (não alterada aqui): (1) `public/carta-duas-faces.js`
++ `.css` + `public/resumos-cartas.js` inteiros; (2) em `src/Album.tsx`, o diálogo da inspeção em
+portal com `criarCarta`, foco preso/devolvido e `src/album.css` (bloco `.inspecao*`); (3) em
+`public/ra-leitor.js`, `showReward`/`girarCarta`/`drawCanvasCard`/`drawCanvasArt` e a remoção de
+`makeFace`/`setFace`; (4) em `public/ra.css`, o bloco "Carta revelada (etapa 13)", a legenda
+`.legenda-virar`, o `emerge` sem pico e a paisagem baixa; (5) a marcação do painel da recompensa em
+`public/ra.html` (e, só na apresentação, `ra-apresentacao.html`); (6) os dois testes novos.
+
+**Limitações:** câmera em 568 × 320 (celular de 4" deitado): o cabeçalho do site deixa a carta com
+≈ 171 × 256 px e 50 dos 60 versos passam a usar a rolagem própria do verso (texto inteiro, sem corte;
+deslizar o texto não vira a carta); no Álbum, na mesma tela, todos cabem. Encurtar todos os resumos
+para esse tamanho deixaria cerca de 22 palavras por lenda. Não testado no aparelho físico (**Galaxy A34 / Firefox Android pendente**); Firefox só
+desktop (sem emulação de toque/celular); Chromium emulado não confirma navegador móvel real. Zoom do
+navegador/fonte grande do sistema acima do normal pode não caber: nesse caso o verso ganha rolagem
+própria (rede de segurança), em vez de cortar o texto. Em telas muito grandes o verso tem espaço
+sobrando (o bloco fica centrado; a fonte não passa de 16 px).
+
 ## Etapa 12 — carregamento progressivo real da casa, diagnóstico e recuperação (05–06/12/2026)
 
 Na branch `modo-teste`, sobre o commit `b9b92fe25f69e9e69c19e81dfe00bff5bed1fec2` (no qual a

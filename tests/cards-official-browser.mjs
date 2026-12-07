@@ -166,18 +166,18 @@ try {
     assert.equal(await page.locator('.posicao.revelada').count(), ARTES)
     await page.getByRole('button', { name: 'Próxima folha', exact: true }).click()
     await page.getByRole('button', { name: 'Abrir carta Loira do Banheiro', exact: true }).click()
-    // Etapa 10.4: na inspeção do Álbum quem vira é a carta inteira (três faces, contrato da etapa 10).
-    // A arte ilustrada não é mais um botão próprio que virava só a miniatura: ela tomava o clique e a
-    // face não avançava. Teclado: a legenda "… na carta para virar" é o botão.
-    const faceInspecao = async () => Number(/Face (\d) de 3/.exec(await page.locator('.inspecao-topo small').textContent())?.[1])
-    const reactCard = page.locator('.inspecao-arte .carta-x')
+    // Etapa 10.4: na inspeção do Álbum quem vira é a carta inteira; desde a etapa 13 ela tem duas faces
+    // (frente = arte oficial inteira, verso = relato). A arte não é um botão próprio. Teclado: a legenda
+    // "… na carta para virar" é o botão.
+    const faceInspecao = async () => ({ Frente: 1, Verso: 2 })[/(Frente|Verso)\s*$/.exec(await page.locator('.inspecao-topo small').textContent())?.[1]]
+    const reactCard = page.locator('.inspecao-carta .carta2-arte')
     await reactCard.waitFor()
     assert.equal(await reactCard.getAttribute('role'), null, 'a arte não é um botão próprio')
     assert.equal(await faceInspecao(), 1)
     await reactCard.click()
-    assert.equal(await faceInspecao(), 2, 'clique na arte ilustrada avança uma face')
+    assert.equal(await faceInspecao(), 2, 'clique na arte ilustrada mostra o verso')
     await page.getByRole('button', { name: /na carta para virar/ }).press('Enter')
-    assert.equal(await faceInspecao(), 3, 'Enter na legenda avança uma face')
+    assert.equal(await faceInspecao(), 1, 'Enter na legenda volta à frente')
     await page.screenshot({ path: `${destination}/${mobile ? 'mobile' : 'desktop'}-grimorio.png`, animations: 'disabled' })
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
@@ -200,6 +200,16 @@ try {
     assert.equal(new Set(houseIds.map(l => l[0])).size, 60)
     const frame = await page.locator('.casa-moldura').boundingBox()
     await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2)
+    // Etapa 14: no celular (modo toque) a câmera é fixa por parada; a roda/arraste não caminham e a entrada
+    // é pelo botão SEGUIR AS PEGADAS. No computador, a roda continua atravessando o jardim.
+    const toque = await casa.evaluate(() => Bau.corredor.modoToque === true)
+    if (toque) {
+      const z0 = await casa.evaluate(() => Bau.corredor.estado.alvoZ)
+      await page.mouse.wheel(0, 500); await page.waitForTimeout(300)
+      assert.equal(await casa.evaluate(() => Bau.corredor.estado.alvoZ), z0, 'modo toque: a roda não caminha')
+      const b = await casa.locator('#btn-entrar').boundingBox()
+      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+    }
     for (let i = 0; i < 18 && !await casa.evaluate(() => Bau.corredor.estado.dentro); i++) {
       await page.mouse.wheel(0, 500); await page.waitForTimeout(100)
     }
@@ -211,24 +221,26 @@ try {
     await casa.waitForFunction(() => Bau.corredor.estado.i === 0)
     await casa.locator('#btn-dossie').click()
     await page.locator('.inspecao-carta[aria-label="Carta Loira do Banheiro"]').waitFor()
-    const bookCard = page.locator('.inspecao-arte .carta-x')
+    const bookCard = page.locator('.inspecao-carta .carta2-arte')
     assert.equal(await faceInspecao(), 1)
     await bookCard.click()
-    assert.equal(await faceInspecao(), 2, 'aberta pela casa: clique na arte avança uma face')
+    assert.equal(await faceInspecao(), 2, 'aberta pela casa: clique na arte mostra o verso')
     await page.screenshot({ path: `${destination}/${mobile ? 'mobile' : 'desktop'}-corredor-livro.png`, animations: 'disabled' })
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
     casa = await waitHouse(page) // o livro aberto pela casa, ao fechar, recria a casa no mesmo ponto
     await casa.waitForFunction(() => Bau.pausado === false && Bau.corredor.estado.dentro && Bau.corredor.estado.i === 0)
-    for (let i = 0; i < 22 && await casa.evaluate(() => Bau.corredor.estado.camZ > -4500); i++) {
-      await page.mouse.wheel(0, -500); await page.waitForTimeout(100)
+    if (!toque) {
+      for (let i = 0; i < 22 && await casa.evaluate(() => Bau.corredor.estado.camZ > -4500); i++) {
+        await page.mouse.wheel(0, -500); await page.waitForTimeout(100)
+      }
+      await casa.waitForFunction(() => !Bau.corredor.estado.dentro && Bau.corredor.estado.camZ < -4500)
     }
-    await casa.waitForFunction(() => !Bau.corredor.estado.dentro && Bau.corredor.estado.camZ < -4500)
     await page.goto(`${origin}/casa/cartas.html`)
     await page.locator('.topo nav').getByRole('link', { name: 'Álbum', exact: true }).click()
     await page.getByText(`${ARTES}/60`, { exact: true }).waitFor()
     assert.deepEqual(errors, [])
-    console.log(`${mobile ? 'Celular emulado com movimento reduzido' : 'Desktop'}: ${ARTES + 1} imagens, ${ARTES} cartas oficiais, Saci em exposição, flip/toque/teclado, persistência, livro e casa (jardim ↔ corredor, leitura no livro) APROVADOS.`)
+    console.log(`${mobile ? 'Celular emulado com movimento reduzido' : 'Desktop'}: ${ARTES + 1} imagens, ${ARTES} cartas oficiais, Saci em exposição, flip/toque/teclado, persistência, livro e casa (${mobile ? "SEGUIR AS PEGADAS → corredor, roda sem efeito" : "jardim ↔ corredor"}, leitura no livro) APROVADOS.`)
     await context.close()
   }
 

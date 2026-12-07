@@ -107,8 +107,16 @@ async function prepareRa({ pending = false, complete = false, unauthorized = fal
   const ui = { statuses: [], lost: 0 }
   // Estado da cota informado pelo "servidor" (os testes mudam para simular o dia seguinte).
   const diaServidor = { available: true, complete, next_draw_at: null, timezone: 'America/Sao_Paulo' }
+  // Carta de duas faces (etapa 13) simulada: registra a lenda revelada e as viradas (sem DOM real).
+  const cartas = []
+  const criarCarta = (lenda, { aoVirar } = {}) => {
+    const carta = { lenda, viradas: 0, el: element(), destruida: false,
+      get face() { return this.viradas % 2 }, virar() { this.viradas++; aoVirar?.(this.face) }, destruir() { this.destruida = true } }
+    cartas.push(carta); return carta
+  }
+  const arteDe = lenda => legendImages.find(a => a.id === lenda.id && a.src) || null
   const context = vm.createContext({ document, THREE, QRTrackerThree: MindARThree, console, crypto, legendImages, AbortController, toqueParaVirar,
-    jsQR: () => null, ui, recurso: caminho => caminho, recursoSrcSet: srcset => srcset,
+    jsQR: () => null, ui, recurso: caminho => caminho, recursoSrcSet: srcset => srcset, criarCarta, arteDe,
     window: { addEventListener() {}, location: { reload() {} } },
     performance: { now: () => clock }, innerWidth: 800, innerHeight: 600,
     sessionStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
@@ -133,7 +141,7 @@ globalThis.ready = criarLeitor({ user: { id: 'user-1' }, video: {}, container: {
   .then(leitor => { leitor.ativar(); return leitor })`, context)
   const leitor = await context.ready
   await new Promise(resolve => setImmediate(resolve)) // progresso carregado em paralelo
-  return { elements, calls, mindar, storage, objects, leitor, ui, diaServidor, setTime: value => { clock = value } }
+  return { elements, calls, mindar, storage, objects, leitor, ui, diaServidor, cartas, setTime: value => { clock = value } }
 }
 
 test('RA: leituras logo ao abrir a página já mostram o QR de teste e os avisos de outros QRs (etapa 10.4)', async () => {
@@ -154,7 +162,7 @@ test('RA: leituras logo ao abrir a página já mostram o QR de teste e os avisos
 })
 
 test('RA sorteia só no toque, reutiliza chave no retry e cria outra após escanear novamente', async () => {
-  const { elements: e, calls, mindar, objects, setTime, diaServidor, ui } = await prepareRa()
+  const { elements: e, calls, mindar, objects, setTime, diaServidor, ui, cartas } = await prepareRa()
   const click = id => e.get(id).handlers.click()
   assert.equal(mindar.scanning, true, 'ativar() liga a leitura')
   assert.equal(calls.filter(c => c.path === '/auth/me').length, 0, 'o leitor não decide a sessão')
@@ -171,12 +179,15 @@ test('RA sorteia só no toque, reutiliza chave no retry e cria outra após escan
   assert.ok(hinge.rotation.x < 0 && hinge.rotation.x > -1.65, 'Tampa abre durante a animação')
   assert.ok(objects.some(object => object.visible && object.position.y > .05 && object.position.z > .22), 'Carta emerge do baú')
   mindar.anchor.onTargetLost(); setTime(2000); mindar.animate()
-  assert.match(e.get('#faceA').innerHTML, /Carta do servidor/)
+  // Etapa 13: duas faces. A carta revelada é a do servidor; frente → verso → frente.
+  assert.equal(cartas.at(-1).lenda.nome, 'Carta do servidor')
   assert.equal(e.get('#rewardOverlay').hidden, false)
+  assert.match(e.get('#flipLabel').textContent, /^Frente/)
   await click('#flipButton')
-  assert.match(e.get('#flipLabel').textContent, /FACE 2 DE 3/)
+  assert.match(e.get('#flipLabel').textContent, /^Verso/)
   await click('#flipButton')
-  assert.match(e.get('#flipLabel').textContent, /FACE 3 DE 3/)
+  assert.match(e.get('#flipLabel').textContent, /^Frente/)
+  assert.equal(cartas.at(-1).viradas, 2, 'um clique = uma virada')
   // Mesmo dia: a cota acabou; o toque não chama o servidor. O horário informado já "passou" no
   // relógio do aparelho (simula relógio adiantado): só 1 reconsulta, sem sequência de pedidos.
   Object.assign(diaServidor, { available: false, next_draw_at: '2000-01-01T00:00:00-03:00' })
@@ -221,6 +232,6 @@ test('RA: sessão expirada no sorteio desliga a leitura; resposta atrasada após
   assert.equal(late.mindar.scanning, false)
   assert.equal(late.mindar.disposed, true)
   release(); await pending
-  assert.doesNotMatch(late.elements.get('#faceA').innerHTML ?? '', /Carta do servidor/, 'resposta antiga não atualiza a tela')
+  assert.equal(late.cartas.length, 0, 'resposta antiga não revela carta na tela')
   assert.equal(late.elements.get('#rewardOverlay').hidden, true)
 })

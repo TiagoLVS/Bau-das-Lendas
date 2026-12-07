@@ -220,12 +220,16 @@ const TEMPORARIA_VAZIA = { cartas: [], progresso: PROGRESSO_VAZIO }
 
 // Endereço da casa da main (public/casa/), em modo embutido: o cabeçalho é o deste app.
 // z: posição da câmera virtual a retomar (estado leve guardado ao abrir o Álbum/conta).
-function enderecoCasa(z: number | null) {
+// modo: escolha explícita na Ajuda da casa (etapa 15), válida só nesta aba (memória da página, nada
+// gravado no navegador). Sem escolha, a casa decide pelo ponteiro/hover.
+export type ModoCasa = 'toque' | 'computador'
+function enderecoCasa(z: number | null, modo: ModoCasa | null = null) {
   const query = new URLSearchParams(window.location.search)
   const destino = new URLSearchParams({ embutido: '1' })
   const brilho = query.get('brilho') // modo projetor da casa
   if (brilho) destino.set('brilho', brilho)
   if (z !== null) destino.set('z', String(z))
+  if (modo) destino.set('modo', modo)
   return recurso(`/casa/index.html?${destino}`)
 }
 
@@ -243,6 +247,8 @@ function textoFaseCasa(fase: string) {
 export default function App() {
   const inicial = useRef(estadoInicial()).current
   const [painel, setPainel] = useState<Painel>(inicial.painel)
+  // Etapa 13.1: carta da câmera aberta em paisagem baixa cobre o cabeçalho (fica inerte enquanto isso).
+  const [cameraSobreposta, setCameraSobreposta] = useState(false)
   const [modoConta, setModoConta] = useState<ModoConta>(inicial.modo)
   const [cartaAlbum, setCartaAlbum] = useState<string | null>(inicial.carta)
   const [aviso, setAviso] = useState('')
@@ -268,6 +274,7 @@ export default function App() {
   const [erroCasa, setErroCasa] = useState<ErroCasa>(null)
   const [tentativaCasa, setTentativaCasa] = useState(0)
   const zCasa = useRef<number | null>(null)
+  const modoCasa = useRef<ModoCasa | null>(null)
   const faseCasaRef = useRef('recursos')
   const diagnosticoCasaRef = useRef<unknown>(null)
   const verificaCargaRef = useRef<number | null>(null)
@@ -438,6 +445,19 @@ export default function App() {
         })
         setEstadoCasa('erro')
       }
+      // Ajuda da casa: troca do modo da câmera. Recria a casa uma vez, na mesma posição (sem ciclo de recarga:
+      // a casa só pede a troca quando o modo escolhido difere do ativo).
+      if (dados.tipo === 'modo-casa') {
+        const modo = (dados as { modo?: unknown }).modo
+        const novo: ModoCasa | null = modo === 'toque' || modo === 'computador' ? modo : null
+        if (novo !== modoCasa.current) {
+          modoCasa.current = novo
+          // a casa manda a posição equivalente da mesma carta no novo modo
+          if (typeof dados.camZ === 'number' && Number.isFinite(dados.camZ)) zCasa.current = dados.camZ
+          else lembrarCasa()
+          setTentativaCasa(n => n + 1)
+        }
+      }
       if (dados.tipo === 'abrir-album') abrirAlbum(typeof dados.carta === 'string' ? dados.carta : null)
       if (dados.tipo === 'abrir-conta') abrirConta('entrar')
       // Apresentação: a casa pede a coleção da aba (selos "no Grimório") e a câmera desta página.
@@ -535,7 +555,7 @@ export default function App() {
           key={tentativaCasa}
           ref={casaRef}
           className="casa-moldura"
-          src={enderecoCasa(zCasa.current)}
+          src={enderecoCasa(zCasa.current, modoCasa.current)}
           title="Casa das lendas: jardim e corredor interativos"
           onError={() => {
             setErroCasa({ codigo: 'iframe-erro', fase: 'recursos', detalhe: 'O navegador não conseguiu abrir a página da casa.' })
@@ -581,7 +601,7 @@ export default function App() {
         </div>
       )}
 
-      <header className={APRESENTACAO ? 'menu menu-modo-apresentacao' : 'menu'} ref={menuRef}>
+      <header className={APRESENTACAO ? 'menu menu-modo-apresentacao' : 'menu'} ref={menuRef} inert={cameraSobreposta && painel === 'camera'}>
         <button
           type="button"
           className="marca"
@@ -666,7 +686,7 @@ export default function App() {
         colecao ? (
           <Contencao aoFalhar={fecharPainel}>
             <Suspense fallback={<p className="carregando-painel" role="status">Abrindo a câmera…</p>}>
-              <CameraApresentacao colecao={colecao} aoAbrirAlbum={abrirAlbum} aoFechar={fecharPainel} />
+              <CameraApresentacao colecao={colecao} aoAbrirAlbum={abrirAlbum} aoFechar={fecharPainel} aoSobrepor={setCameraSobreposta} />
             </Suspense>
           </Contencao>
         ) : (

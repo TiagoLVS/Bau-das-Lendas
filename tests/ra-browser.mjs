@@ -234,7 +234,7 @@ try {
     assert.equal(chaves.length, 2); assert.equal(chaves[0], chaves[1], 'repetição usa a mesma chave')
     const progresso = await (await context.request.get(`${origin}/api/album/progress`)).json()
     assert.equal(progresso.obtained, 1, 'uma abertura, uma carta persistida')
-    const nome = await page.locator('#faceA .cardName').innerText()
+    const nome = await page.locator('#cardStage .carta2-titulo').textContent()
     await page.screenshot({ path: `${shots}/ra-carta.png` })
     ok(`login pela câmera volta a /ra.html; QR da conta reconhecido em ${deteccao} ms; sorteio sem código ou com código errado = 403; queda de rede + nova tentativa = 1 carta (${nome}), mesma chave`)
 

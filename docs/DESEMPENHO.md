@@ -9,6 +9,66 @@ físico e nenhum Firefox foram medidos**; "celular" abaixo é **emulação** no 
 390×844 com toque) e "CPU 4×" é a desaceleração de CPU do DevTools.
 
 
+## Etapa 15 (07/12/2026): versão publicada, jardim fixo, texturas menores e chão/teto em pedaços
+
+O vídeo do A34 (06/12, 22:54) foi gravado com a versão publicada `519cc10`, anterior à etapa 14. O `main.js`
+servido é idêntico ao do commit e ainda move o olhar pela orientação. Nesta etapa:
+- **Memória de rasterização:** medida com memory-infra do Chromium (camadas rasterizadas e imagens na GPU),
+  não só a área nominal das camadas.
+- **Chão e teto:** o chão e o teto inteiros do corredor, vistos de raspão, eram ~137 de 172 MB de camadas
+  numa parada. No celular cada pedaço vira uma camada própria: **42 MB**.
+- **Texturas leves:** geradas do desenho com metade da resolução: 1,39 MB → 227 kB e 22,6 → 5,7 MB
+  decodificados.
+- **Jardim:** câmera fixa olhando a casa e laço parado; os personagens andam por um timer leve. Com o
+  jardim parado, o processamento caiu de 617 para 306 ms/s (CPU 4×). A animação nativa (WAAPI) dos
+  personagens foi descartada, porque dobrava a memória de camadas.
+
+| CPU 4×, 390 × 844 | publicado | etapa 14 | etapa 15 |
+| --- | --- | --- | --- |
+| carta parada: tarefas / camadas / imagens GPU | 1021 ms/s / 80 MB / 201 MB | 7 ms/s / 39 MB / 80 MB | 5 ms/s / 31 MB / 45 MB |
+| jardim parado: tarefas | 822 ms/s | 617 ms/s | 306 ms/s |
+| fundo e volta: imagens GPU | 458 MB | 199 MB | 80 MB |
+| toque → carta assentada (mediana) | 3112 ms | 144 ms | 144 ms |
+
+Tabela completa, o que não melhorou (jardim +24 MB de camadas, sem causa identificada) e limites em
+`docs/CORRECOES-E-VALIDACAO-LOCAL.md`, etapa 15.
+
+## Etapa 14 (06/12/2026): casa no celular — câmera fixa, laço parado e perfil leve
+
+Motivo: no A34/Firefox (aba privativa) a casa abriu, mas **travava muito**. A etapa 12 tinha melhorado
+a montagem inicial; esta etapa ataca o **custo de manter a cena aberta e de trocar de carta**.
+
+O modo toque (`(hover: none) and (pointer: coarse)`) liga o perfil leve:
+- câmera fixa por parada e troca por corte curto;
+- laço de ~30 Hz **parado** quando a pose não muda (uma vigia de 750 ms cuida das portas e das animações
+  novas);
+- animações ambientes congeladas dentro da casa;
+- sem `#grao`, sem filtro em `#palco` (claridade nas texturas `*-leve.webp`), sem lanterna/holo/filtros
+  por quadro;
+- janela de montagem 450/1700 e cache 2;
+- miniaturas nos quadros;
+- pré-montagem oculta da 1ª parada enquanto o jardim está parado.
+
+Medida (`tests/casa-mobile-medida.mjs`, Chromium com GPU desta máquina, emulação de celular, CPU 4×, mesmas
+condições antes e depois; **não equivale ao A34**):
+
+| | antes | depois |
+| --- | --- | --- |
+| carta parada: tarefas do processo da página | 847 ms/s | 3,6 ms/s |
+| carta parada: quadros desenhados por s | 30 | 0 |
+| toque → pose assentada (mediana / p95) | 2798 / 2843 ms | 62 / 137 ms |
+| camadas compostas numa parada | 221 (128 Mpx) | 147 (80 Mpx) |
+| jardim parado: tarefas | 255 ms/s | 228 ms/s |
+| entrada até "pronta" | 382 ms | 388 ms |
+
+A tabela completa (retrato e paisagem) e os limites restantes estão em
+`docs/CORRECOES-E-VALIDACAO-LOCAL.md`, etapa 14. Os limites restantes são:
+- o jardim com o laço dos personagens;
+- as aparições;
+- o chão/teto do corredor em uma camada longa.
+
+O computador não mudou.
+
 ## Etapa 12 (06/12/2026): carregamento progressivo real, jardim estático e diagnóstico
 
 Antes desta etapa, `corredor.js::construir()` ainda criava todas as paredes, 60 quadros, portas,

@@ -21,6 +21,28 @@ Bau.texturas = (function () {
     };
   }
 
+  // Perfil leve (etapa 14): a claridade que o filtro do #palco dava à cena inteira (brilho 1,3,
+  // contraste 1,05) é aplicada UMA vez à textura, antes de virar imagem. No computador nada muda.
+  const BRILHO = 1.3, CONTRASTE = 1.05;
+  function paraImagem(c, qualidade) {
+    if (Bau.leve === true) {
+      const ctx = c.getContext('2d');
+      if ('filter' in ctx) {
+        const [c2, ctx2] = criarCanvas(c.width, c.height);
+        ctx2.filter = `brightness(${BRILHO}) contrast(${CONTRASTE})`;
+        ctx2.drawImage(c, 0, 0);
+        c = c2;
+      } else {
+        const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
+        const lut = new Uint8ClampedArray(256);
+        for (let v = 0; v < 256; v++) lut[v] = ((v * BRILHO / 255 - 0.5) * CONTRASTE + 0.5) * 255;
+        for (let k = 0; k < d.length; k += 4) { d[k] = lut[d[k]]; d[k + 1] = lut[d[k + 1]]; d[k + 2] = lut[d[k + 2]]; }
+        ctx.putImageData(img, 0, 0);
+      }
+    }
+    return c.toDataURL('image/jpeg', qualidade);
+  }
+
   function criarCanvas(w, h) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
@@ -157,7 +179,7 @@ Bau.texturas = (function () {
 
     ruido(ctx, W, H, 22, r);
     if (formato === 'canvas') return c;
-    const out = c.toDataURL('image/jpeg', 0.82);
+    const out = paraImagem(c, 0.82);
     cache.set('chao', out);
     return out;
   }
@@ -197,7 +219,7 @@ Bau.texturas = (function () {
     ctx.fillStyle = g; ctx.fillRect(0, H - 70, W, 70);
     ruido(ctx, W, H, 18, r);
     if (formato === 'canvas') return c;
-    const out = c.toDataURL('image/jpeg', 0.85);
+    const out = paraImagem(c, 0.85);
     cache.set('lambri', out);
     return out;
   }
@@ -257,7 +279,7 @@ Bau.texturas = (function () {
     }
     ruido(ctx, W, H, 16, r);
     if (formato === 'canvas') return c;
-    const out = c.toDataURL('image/jpeg', 0.85);
+    const out = paraImagem(c, 0.85);
     cache.set('papelParede', out);
     return out;
   }
@@ -468,7 +490,7 @@ Bau.texturas = (function () {
 
     envelhecerMedonho(ctx, W, H, r);
     if (formato === 'canvas') return c;
-    const out = c.toDataURL('image/jpeg', 0.84);
+    const out = paraImagem(c, 0.84);
     cache.set(chave, out);
     return out;
   }
@@ -476,11 +498,14 @@ Bau.texturas = (function () {
   const ESTAMPAS_PRONTAS = new Set(['saguao', 'brasil', 'japao', 'china', 'india', 'filipinas']);
   const recurso = c => (window.Bau && window.Bau.recurso ? window.Bau.recurso(c) : c);
 
+  // Perfil leve (etapa 14): as versões "-leve" já trazem a claridade do filtro do #palco, que sai no
+  // celular (scripts/gerar-texturas-leves.mjs). O computador usa as originais.
+  const sufixo = () => (window.Bau && window.Bau.leve === true ? '-leve' : '');
   return {
-    chao: () => recurso('/casa/img/texturas/chao.webp'),
-    lambri: () => recurso('/casa/img/texturas/lambri.webp'),
+    chao: () => recurso(`/casa/img/texturas/chao${sufixo()}.webp`),
+    lambri: () => recurso(`/casa/img/texturas/lambri${sufixo()}.webp`),
     papelParede: () => papelParede(),
-    estampa: tipo => ESTAMPAS_PRONTAS.has(tipo) ? recurso(`/casa/img/texturas/estampa-${tipo}.webp`) : estampa(tipo),
+    estampa: tipo => ESTAMPAS_PRONTAS.has(tipo) ? recurso(`/casa/img/texturas/estampa-${tipo}${sufixo()}.webp`) : estampa(tipo),
     procedural: { chao, lambri, papelParede, estampa },
     tem: chave => chave === 'chao' || chave === 'lambri' || ESTAMPAS_PRONTAS.has(String(chave).replace(/^estampa:/, '')) || cache.has(chave),
     limpar: () => cache.clear()

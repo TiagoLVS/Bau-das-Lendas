@@ -190,6 +190,17 @@ document.addEventListener('visibilitychange', sincronizarLeitura);
 window.addEventListener('pagehide', encerrar);
 window.addEventListener('bau-encerrar', encerrar);
 $('#home').addEventListener('click', () => enviar('fechar'));
+$('#fecharCarta').addEventListener('click', () => enviar('fechar'));
+// Etapa 13.1: avisa a página quando a carta revelada abre/fecha. Em paisagem baixa a página sobrepõe
+// a câmera ao cabeçalho enquanto a carta está aberta (mesma área útil da carta do Álbum).
+{
+  const painel = $('#rewardOverlay');
+  let aberta = !painel.hidden;
+  new MutationObserver(() => {
+    if (aberta === !painel.hidden) return;
+    aberta = !painel.hidden; enviar('recompensa', { aberta });
+  }).observe(painel, { attributes: true, attributeFilter: ['hidden'] });
+}
 $('#verNoAlbum').addEventListener('click', () => enviar('abrir-album', { carta: ultimaCarta?.id ?? null }));
 reiniciarButton.addEventListener('click', () => enviar('reiniciar'));
 

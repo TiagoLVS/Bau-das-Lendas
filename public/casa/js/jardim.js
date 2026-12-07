@@ -397,6 +397,8 @@ Bau.jardim = (function () {
         if (fora && !P[k].isConnected) { if (k === 'chao') cena.insertBefore(P[k], el.mundo); else cena.appendChild(P[k]); }
         else if (!fora && P[k].isConnected) P[k].remove();
       });
+      // Personagens (timer do modo toque): param junto com o jardim fora da tela.
+      if (!fora) encerrar();
       Bau.animacoes?.revisar();
     }
     const verCorredor = e.camZ > -2600;
@@ -423,21 +425,50 @@ Bau.jardim = (function () {
     const passouVaranda = e.camZ > -1230;
     ['coluna0', 'coluna1', 'telhado'].forEach(function (k) { el[k].style.visibility = passouVaranda ? 'hidden' : ''; });
 
+    // Toque (etapa 15): câmera fixa no portão → o laço da casa para e só os personagens andam, por um
+    // timer leve (atoresLeves). Medido: como animação do navegador (WAAPI) eles custavam quase nada de
+    // processamento, mas dobravam a memória de camadas (rasterizadas na maior escala do trajeto).
+    if (Bau.modoToque) { atoresLeves(e); return; }
+    moverAtores(e, agora);
+  }
+
+  function moverAtores(e, agora) {
     [[el.chapeu, 0, 180], [el.lobo, 9000, 420]].forEach(function (a) {
       const t = ((agora + CICLO - a[1]) % CICLO) / CICLO;
       const ida = Math.min(1, t / 0.62);
       const prof = -4300 + ida * (FACHADA - 60 + 4300);
       const x = caminhoX(prof) + (a[0] === el.lobo ? 60 : -40);
       const visivel = t < 0.62 && prof > e.camZ + 700;
-      a[0].style.opacity = visivel ? (prof > -1250 ? lim((FACHADA - 60 - prof) / 190, 0, 1) : 1) : 0;
-      a[0].style.transform = `translate3d(${q(x - a[2] / 2)}px,0,${q(-prof)}px)`;
+      const op = visivel ? (prof > -1250 ? lim((FACHADA - 60 - prof) / 190, 0, 1) : 1) : 0;
+      const tr = `translate3d(${q(x - a[2] / 2)}px,0,${q(-prof)}px)`;
+      // só escreve o que mudou
+      if (a[0]._op !== op) { a[0]._op = op; a[0].style.opacity = op; }
+      if (a[0]._tr !== tr) { a[0]._tr = tr; a[0].style.transform = tr; }
     });
   }
+
+  // Toque: os personagens andam a ~15 atualizações/s enquanto o jardim está na tela e a aba livre; o
+  // resto do jardim (câmera, fachada, chão, cenário) fica parado. Para sozinho fora do jardim.
+  const ATORES_MS = 66;
+  let timerAtores = 0, estadoAtores = null;
+  function atoresLeves(e) {
+    estadoAtores = e;
+    if (timerAtores) return;
+    timerAtores = setInterval(function () {
+      if (!el.fora || !estadoAtores || !document.contains(el.chapeu)) { clearInterval(timerAtores); timerAtores = 0; return; }
+      if (!Bau.livre()) { clearInterval(timerAtores); timerAtores = 0; return; }   // Bau.retomar volta
+      moverAtores(estadoAtores, performance.now());
+    }, ATORES_MS);
+    moverAtores(e, performance.now());
+  }
+  function encerrar() { if (timerAtores) { clearInterval(timerAtores); timerAtores = 0; } }
+  if (Bau.aoRetomar) Bau.aoRetomar.push(function () { if (Bau.modoToque && el.fora && estadoAtores && !timerAtores) atoresLeves(estadoAtores); });
 
   function preparar(kit) { K = kit; }
 
   return {
-    preparar, montar, montarEssencial, montarDistante, atualizar, caminhoX, INICIO, FACHADA,
+    preparar, montar, montarEssencial, montarDistante, atualizar, encerrar, caminhoX, INICIO, FACHADA,
+    get timerAtores() { return timerAtores !== 0; },
     get montado() { return essencialMontado; },
     get distanteMontado() { return distanteMontado; }
   };

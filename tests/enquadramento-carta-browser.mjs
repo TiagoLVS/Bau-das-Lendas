@@ -141,7 +141,8 @@ async function abrirMedindo({ page, frame }, rotulo, { durante = null, captura =
   await frame.locator('#rewardOverlay').waitFor({ state: 'visible', timeout: 15000 })
   const amostras = await frame.evaluate(() => { window.__amostrando = false; return window.__amostras })
   const area = await areaUtil(frame)
-  const painel = await frame.evaluate(() => { const r = document.querySelector('#cardStage').getBoundingClientRect(); return { l: r.left, r: r.right, tp: r.top, b: r.bottom, vw: innerWidth, vh: innerHeight } })
+  // Etapa 13: #cardStage virou o palco (toda a área livre); a carta HTML é o encaixe 2:3 dentro dele.
+  const painel = await frame.evaluate(() => { const r = document.querySelector('#cardTilt').getBoundingClientRect(); return { l: r.left, r: r.right, tp: r.top, b: r.bottom, vw: innerWidth, vh: innerHeight } })
   await tituloNormal(frame, `${rotulo} (carta revelada)`)
   if (captura) { await page.waitForTimeout(1000); await page.screenshot({ path: join(capturas, `${rotulo}-revelada.png`) }) }
   return { amostras, area, painel }

@@ -69,7 +69,7 @@ Criados: `public/qr-pose.js`, `public/qr-tracker.js`, bibliotecas/licenças loca
 2. Defina a URL pública estável em `VITE_PUBLIC_URL`; abra Portais e imprima os dois códigos. O endereço impresso do QR 02 deve ser o mesmo domínio efetivamente aberto no celular, sem redirecionamento para outra origem.
 3. Em Android Chrome e iPhone Safari, escaneie o QR 02 pelo leitor do sistema, faça login se necessário e inicie a câmera. O mesmo QR deve ficar impresso ou exibido em outra tela. Não há segundo alvo.
 4. Confira a posição e rotação do baú em diferentes ângulos e distâncias, com boa iluminação, sem cobrir o QR. Verifique jitter, perda/reentrada do alvo, orientação do aparelho e custo de bateria. A detecção pode falhar com QR pequeno, reflexo, dobra ou desfoque.
-5. Abra o baú, vire as três faces, use ESCANEAR NOVAMENTE e confirme que o álbum da mesma conta recebe as cartas, inclusive depois de fechar/reabrir o navegador. Teste outra conta sem compartilhar a coleção.
+5. Abra o baú, vire a carta (frente e verso, desde a etapa 13), use ESCANEAR NOVAMENTE e confirme que o álbum da mesma conta recebe as cartas, inclusive depois de fechar/reabrir o navegador. Teste outra conta sem compartilhar a coleção.
 6. No grimório, arraste para frente e para trás no papel e nos cantos; abra cartas descobertas, confira retrato/paisagem e teste permissão de câmera negada, sessão expirada e perda de rede.
 
 ## Compatibilidade e próximos ajustes possíveis

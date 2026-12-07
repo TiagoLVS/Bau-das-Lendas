@@ -1,17 +1,21 @@
 import { memo, useCallback, useEffect, useLayoutEffect, type ComponentProps, type Ref, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import HTMLFlipBook, { type BookSnapshot, type FlipBookHandle } from '@gullabs/react-flipbook'
 import { lendas, type Lenda } from './data/lendas'
 import './album.css'
 import { api, type AlbumResult, type User } from './api'
 import LegendImage from './LegendImage'
-import IllustratedCard from './IllustratedCard'
+// @ts-expect-error módulo público compartilhado com a câmera (carta de duas faces, etapa 13)
+import { criarCarta, nomeRaridade } from '../public/carta-duas-faces.js'
+import '../public/carta-duas-faces.css'
+// Controle "Ativar movimento" (public/card-tilt.js) e estilos compartilhados de carta da casa.
+import '../public/casa/css/card-view.css'
 import { recurso } from './caminhos'
 // @ts-expect-error módulo público compartilhado com as páginas estáticas e a RA
 import { anexarInclinacao } from '../public/card-tilt.js'
 // @ts-expect-error módulo público compartilhado com a carta revelada na câmera
 import { toqueParaVirar } from '../public/toque-carta.js'
 
-const RARIDADES: Record<string, string> = { comum: 'Comum', rara: 'Rara', lendaria: 'Lendária' }
 
 const POR_FOLHA = 6
 const FOLHAS = Math.ceil(lendas.length / POR_FOLHA)
@@ -127,10 +131,23 @@ export default function Album({ aoFechar, usuario, carta = null, aoEntrar, tempo
     return () => inclinacao.destruir()
   }, [idSelecionada])
 
-  // Tocar/clicar na carta vira uma face (o toque que abriu a carta, arrastar, rolar o relato,
-  // selecionar texto e links não viram: public/toque-carta.js). Teclado: botão "… para virar".
+  // Carta de duas faces (etapa 13): frente = arte inteira; verso = relato resumido. A carta é a mesma
+  // da câmera (public/carta-duas-faces.js), montada antes da pintura no encaixe da inspeção.
+  const cartaRef = useRef<{ virar(): void; destruir(): void } | null>(null)
+  useLayoutEffect(() => {
+    const alvo = inclinacaoRef.current
+    if (!selecionada || !alvo) return
+    const carta = criarCarta(selecionada, { aoVirar: (f: number) => setFace(f) })
+    alvo.replaceChildren(carta.el)
+    cartaRef.current = carta
+    setFace(0)
+    return () => { carta.destruir(); if (cartaRef.current === carta) cartaRef.current = null }
+  }, [selecionada])
+
+  // Tocar/clicar na carta vira (o toque que abriu a carta, arrastar, selecionar texto, links e as
+  // fontes não viram: public/toque-carta.js). Teclado: botão "… para virar".
   // Instalado antes da pintura (etapa 10.4): com useEffect, a carta aparecia ~13 ms antes de responder.
-  const virarCarta = useCallback(() => setFace(f => (f + 1) % 3), [])
+  const virarCarta = useCallback(() => cartaRef.current?.virar(), [])
   useLayoutEffect(() => {
     if (!idSelecionada || !inclinacaoRef.current) return
     return toqueParaVirar(inclinacaoRef.current, virarCarta)
@@ -209,13 +226,32 @@ export default function Album({ aoFechar, usuario, carta = null, aoEntrar, tempo
     return () => window.removeEventListener('keydown', aoTeclar, true)
   }, [aoFechar])
 
+  // Foco (etapa 13): ao fechar a carta, volta ao elemento que a abriu (a posição do livro).
+  const abertura = useRef<HTMLElement | null>(null)
   const abrirCarta = useMemo(
     () => (lenda: Lenda) => {
+      abertura.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
       setSelecionada(descobertas.get(lenda.id) ?? null)
-      setFace(0)
     },
     [descobertas],
   )
+  useEffect(() => {
+    if (selecionada) return
+    const el = abertura.current
+    abertura.current = null
+    if (el?.isConnected) el.focus()
+  }, [selecionada])
+  // Tab preso no diálogo da carta (a face escondida é `inert`: seus links não entram no percurso).
+  const dialogoRef = useRef<HTMLDivElement>(null)
+  const prenderFoco = useCallback((e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab' || !dialogoRef.current) return
+    const alvos = [...dialogoRef.current.querySelectorAll<HTMLElement>('button, a[href], summary, [tabindex]:not([tabindex="-1"])')]
+      .filter(el => !el.closest('[inert]') && el.getClientRects().length > 0)
+    if (!alvos.length) return
+    const [primeiro, ultimo] = [alvos[0], alvos[alvos.length - 1]]
+    if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus() }
+    else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus() }
+  }, [])
 
   // Elementos estáveis: reconstruí-los durante o giro desmontaria o livro.
   const folhas = useMemo(
@@ -267,7 +303,7 @@ export default function Album({ aoFechar, usuario, carta = null, aoEntrar, tempo
       return
     }
     const obtida = descobertas.get(lenda.id)
-    if (obtida) { setSelecionada(obtida); setFace(0); setAvisoCarta('') }
+    if (obtida) { setSelecionada(obtida); setAvisoCarta('') }
     else setAvisoCarta(`${lenda.nome} ainda não está na ${modoTemporario ? 'coleção desta apresentação' : 'sua coleção'}: a posição ${tres(lenda.numero)} continua lacrada. Abra o baú pela câmera para descobrir cartas.`)
   }, [carta, livroPronto, progresso, semSessao, descobertas, modoTemporario])
   const ultima = FOLHAS + 1
@@ -363,119 +399,47 @@ export default function Album({ aoFechar, usuario, carta = null, aoEntrar, tempo
         </a>
       </p>
 
-      {selecionada && (
+      {/* Portal no body (etapa 13): a carta cobre a tela toda desde o 1º quadro, sem depender da animação
+          de entrada do Grimório, e usa a altura real disponível. */}
+      {selecionada && createPortal(
         <div className="inspecao" onClick={() => setSelecionada(null)}>
           <div
             className="inspecao-carta"
             role="dialog"
             aria-modal="true"
             aria-label={`Carta ${selecionada.nome}`}
+            ref={dialogoRef}
+            onKeyDown={prenderFoco}
             onClick={e => e.stopPropagation()}
           >
             <div className="inspecao-topo">
               <small>
-                Registro {tres(selecionada.numero)} · Face {face + 1} de 3
+                Registro {tres(selecionada.numero)} · {face === 0 ? 'Frente' : 'Verso'}
               </small>
               <button type="button" className="inspecao-fechar" onClick={() => setSelecionada(null)} autoFocus>
                 Fechar <span aria-hidden="true">×</span>
               </button>
             </div>
 
-            <div className="inspecao-inclinacao" ref={inclinacaoRef}>
-            <div className="inspecao-face" key={`${selecionada.id}-${face}`}>
-              {face === 0 && (
-                <>
-                  <h3>{selecionada.nome}</h3>
-                  <div className="inspecao-arte">
-                    {selecionada.imagem ? (
-                      <IllustratedCard legend={selecionada} />
-                    ) : (
-                      <span aria-hidden="true">✧</span>
-                    )}
-                  </div>
-                  <p className="inspecao-origem">{selecionada.origem}</p>
-                  <dl className="inspecao-atributos">
-                    <div>
-                      <dt>Ameaça</dt>
-                      <dd>{selecionada.ameaca ?? '—'}{selecionada.ameaca !== null && <small>/100</small>}</dd>
-                    </div>
-                    <div>
-                      <dt>Encontro</dt>
-                      <dd>{selecionada.encontro ?? '—'}{selecionada.encontro !== null && <small>/10</small>}</dd>
-                    </div>
-                    {/* Raridade do jogo (texto fora da arte; vem da API, public/raridades.json). */}
-                    {RARIDADES[(selecionada as { raridade?: string }).raridade ?? ''] && (
-                      <div className="inspecao-raridade">
-                        <dt>Raridade</dt>
-                        <dd>{RARIDADES[(selecionada as { raridade?: string }).raridade ?? '']}</dd>
-                      </div>
-                    )}
-                  </dl>
-                </>
-              )}
-
-              {face === 1 && (
-                <>
-                  <h3>O relato</h3>
-                  <div className="inspecao-historia">
-                    {selecionada.historia.split(/\n\n+/).map((p, i) => (
-                      <p key={i}>{p}</p>
-                    ))}
-                    {selecionada.fontes && selecionada.fontes.length > 0 && (
-                      <div className="inspecao-fontes">
-                        <span>Fontes</span>
-                        <ul>
-                          {selecionada.fontes.map((fonte, i) => (
-                            <li key={i}>
-                              {fonte.url ? <a href={fonte.url} target="_blank" rel="noreferrer">{fonte.titulo}</a> : fonte.titulo}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-
-              {face === 2 && (
-                <div className="inspecao-verso">
-                  <span aria-hidden="true">◈</span>
-                  <h3>
-                    Baú
-                    <br />
-                    das Lendas
-                  </h3>
-                  <p>O esquecimento é a última morte.</p>
-                </div>
-              )}
-            </div>
+            {/* A carta (public/carta-duas-faces.js) é montada aqui; o encaixe também leva a inclinação. */}
+            <div className="inspecao-palco carta2-palco">
+              <div className="inspecao-inclinacao carta2-encaixe" ref={inclinacaoRef} />
             </div>
 
             <div className="inspecao-controles">
-              <div className="inspecao-pontos" role="group" aria-label="Faces da carta">
-                {[0, 1, 2].map(n => (
-                  <button
-                    type="button"
-                    key={n}
-                    className={n === face ? 'ativo' : ''}
-                    aria-label={`Face ${n + 1}`}
-                    aria-pressed={n === face}
-                    onClick={() => setFace(n)}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                className="inspecao-virar-legenda"
-                onClick={virarCarta}
-              >
+              <button type="button" className="inspecao-virar-legenda" onClick={virarCarta}>
                 <span className="legenda-toque">Toque na carta para virar</span>
                 <span className="legenda-clique">Clique na carta para virar</span>
               </button>
+              {/* Raridade do jogo em texto, fora da arte (vem da API ou de public/raridades.json). */}
+              {nomeRaridade((selecionada as { raridade?: string }).raridade) && (
+                <span className="inspecao-raridade">{nomeRaridade((selecionada as { raridade?: string }).raridade)}</span>
+              )}
             </div>
             <div className="inspecao-movimento" ref={controleInclinacaoRef} />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </section>
   )

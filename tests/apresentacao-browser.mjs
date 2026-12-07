@@ -208,7 +208,7 @@ async function abrirUmBau(frame) {
   await frame.locator('#openChest').waitFor({ state: 'visible', timeout: 15000 })
   await frame.locator('#openChest').click()
   await frame.locator('#rewardOverlay').waitFor({ state: 'visible', timeout: 15000 })
-  return frame.locator('#faceA .cardName').innerText()
+  return frame.locator('#cardStage .carta2-titulo').textContent()
 }
 // Ida e volta de mensagem câmera → página → câmera. As mensagens chegam em ordem: quando a
 // resposta volta, tudo o que a câmera enviou antes já foi tratado pela página (sem pausa fixa).
@@ -229,7 +229,8 @@ async function armazenamento(alvo) {
   }))
 }
 const VAZIO = { local: 0, sessao: 0, idb: 0, caches: 0, escritas: [], sw: 0 }
-const faceAlbum = async page => Number(/Face (\d) de 3/.exec(await page.locator('.inspecao-topo small').textContent())?.[1])
+// Carta de duas faces (etapa 13): 1 = Frente, 2 = Verso (indicador "Registro NNN · Frente/Verso").
+const faceAlbum = async page => ({ Frente: 1, Verso: 2 })[/(Frente|Verso)\s*$/.exec(await page.locator('.inspecao-topo small').textContent())?.[1]]
 const intersecta = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
 // Registra as mudanças de data-brilho na câmera (aceso/apagado) a partir de agora.
 const gravarBrilho = frame => frame.evaluate(() => {
@@ -479,7 +480,7 @@ try {
   ok('8 toques seguidos + 5 durante a carta = 1 carta (uma abertura por toque válido); a luz da revelação acende e apaga ao terminar')
 
   await diag.etapa('novo-bau', async () => {
-    nomes = [await camera.locator('#faceA .cardName').innerText()]
+    nomes = [await camera.locator('#cardStage .carta2-titulo').textContent()]
     const recursos = [await camera.evaluate(() => document.documentElement.dataset.gl)]
     for (let i = 0; i < 5; i++) {
       acao(`NOVO BAÚ ${i + 1}`)
@@ -537,25 +538,25 @@ try {
     const legenda = page.getByRole('button', { name: 'Clique na carta para virar' })
     assert.equal(await legenda.isVisible(), true)
     acao('clique na arte da carta')
-    const arte = page.locator('.inspecao-arte')
+    const arte = page.locator('.inspecao-carta .carta2-frente')
     await marcar(page, 'teste: clique na arte')
     await arte.click()
     await marcar(page, 'teste: lê a face')
-    assert.equal(await faceAlbum(page), 2, 'um clique = uma face')
-    acao('arrastar sobre a carta (seleção/rolagem)')
-    const caixa = await page.locator('.inspecao-face').boundingBox()
-    await page.mouse.move(caixa.x + 40, caixa.y + 80); await page.mouse.down()
-    await page.mouse.move(caixa.x + 160, caixa.y + 140, { steps: 6 }); await page.mouse.up()
-    assert.equal(await faceAlbum(page), 2, 'arrastar não vira')
-    acao('rolar o relato com a roda do mouse')
-    await page.locator('.inspecao-historia').hover()
+    assert.equal(await faceAlbum(page), 2, 'um clique = uma face (frente → verso)')
+    assert.equal(await page.locator('.inspecao-carta .carta2-frente').getAttribute('inert'), '', 'a face escondida fica inerte')
+    acao('arrastar sobre o relato (seleção de texto)')
+    const caixa = await page.locator('.inspecao-carta .carta2-resumo').boundingBox()
+    await page.mouse.move(caixa.x + 4, caixa.y + 6); await page.mouse.down()
+    await page.mouse.move(caixa.x + caixa.width - 8, caixa.y + caixa.height - 6, { steps: 6 }); await page.mouse.up()
+    assert.equal(await faceAlbum(page), 2, 'arrastar/selecionar não vira')
+    await page.evaluate(() => getSelection().removeAllRanges())
+    acao('roda do mouse sobre o verso')
+    await page.locator('.inspecao-carta .carta2-resumo').hover()
     await page.mouse.wheel(0, 300)
     await proximoQuadro(page)
     assert.equal(await faceAlbum(page), 2, 'rolar não vira')
-    acao('clique no relato (face 2) → face 3; clique na face 3 → face 1')
-    await page.locator('.inspecao-face h3').click()
-    assert.equal(await faceAlbum(page), 3)
-    await page.locator('.inspecao-verso').click()
+    acao('clique no título do verso → frente')
+    await page.locator('.inspecao-carta .carta2-titulo').click()
     assert.equal(await faceAlbum(page), 1)
     acao('teclado: Enter e Espaço no botão da legenda')
     // Pelo teclado de verdade: Tab a partir de "Fechar" até a legenda (foco visível só vem do teclado).
@@ -566,10 +567,8 @@ try {
     await page.keyboard.press('Enter')
     assert.equal(await faceAlbum(page), 2)
     await page.keyboard.press('Space')
-    assert.equal(await faceAlbum(page), 3)
-    acao('pontos de face (controles próprios) escolhem a face, sem virada extra')
-    await page.getByRole('button', { name: 'Face 1' }).click()
     assert.equal(await faceAlbum(page), 1)
+    assert.equal(await page.getByRole('button', { name: /^Face \d/ }).count(), 0, 'sem os antigos pontos de três faces')
     verifica('Escape fecha só a carta; o segundo Escape fecha o Álbum')
     await page.keyboard.press('Escape')
     await page.locator('.inspecao-carta').waitFor({ state: 'detached' })
@@ -577,7 +576,7 @@ try {
     await page.keyboard.press('Escape')
     await page.locator('.grimorio').waitFor({ state: 'detached' })
   })
-  ok('carta no Álbum: clicar/tocar vira uma face por vez (3 faces); arrastar e rolar não viram; o clique que abriu não vira; Enter/Espaço na legenda; foco visível; Escape fecha só a carta e depois o Álbum')
+  ok('carta no Álbum: clicar/tocar alterna frente e verso (duas faces); arrastar e rolar não viram; o clique que abriu não vira; Enter/Espaço na legenda; foco visível; Escape fecha só a carta e depois o Álbum')
 
   await diag.etapa('casa', async () => {
     acao('Início → Entrar na casa')
@@ -669,14 +668,14 @@ try {
     await page.locator('.posicao[data-posicao="11"]').click()
     await page.locator('.inspecao-carta').waitFor()
     assert.equal(await faceAlbum(page), 1, 'o clique que abriu a carta não a virou')
-    assert.equal(await page.locator('.inspecao-arte img').count() > 0, true, 'a carta 011 tem ilustração')
+    assert.equal(await page.locator('.inspecao-carta .carta2-arte').count() > 0, true, 'a carta 011 tem ilustração')
     const facesAntes = (await eventos(page, 'face')).length
-    await page.locator('.inspecao-arte img').first().click()
+    await page.locator('.inspecao-carta .carta2-arte').click()
     assert.equal(await faceAlbum(page), 2, 'clique na arte ilustrada = uma face')
     await page.waitForTimeout(900)    // janela da animação de virar (0,7 s) + margem: uma virada tardia apareceria aqui
     assert.equal(await faceAlbum(page), 2, 'sem segunda virada tardia')
     assert.equal((await eventos(page, 'face')).length - facesAntes, 1, 'exatamente uma mudança de face')
-    assert.equal(await page.locator('.inspecao-arte [role="button"], .inspecao-arte [tabindex]').count(), 0, 'a arte não é um botão próprio (teclado: a legenda vira a carta)')
+    assert.equal(await page.locator('.inspecao-carta .carta2-frente [role="button"], .inspecao-carta .carta2-frente [tabindex]').count(), 0, 'a arte não é um botão próprio (teclado: a legenda vira a carta)')
     await page.keyboard.press('Escape')
     await page.locator('.inspecao-carta').waitFor({ state: 'detached' })
     camera = await abrirCamera(page)
@@ -852,21 +851,21 @@ try {
     await abrirUmBau(cc)
     await pc.screenshot({ path: `${shots}/07-celular-carta.png` })
     acao('tocar na carta revelada na câmera')
-    assert.match(await cc.locator('#flipLabel').textContent(), /FACE 1 DE 3/)
-    await cc.locator('#cardStage').tap()
-    assert.match(await cc.locator('#flipLabel').textContent(), /FACE 2 DE 3/, 'um toque = uma face na câmera')
-    assert.equal(await cc.locator('#flipButton').isVisible(), true, 'GIRAR CARTA (controle da câmera) continua')
+    assert.equal(await cc.locator('#flipLabel').textContent(), 'Frente')
+    await cc.locator('#cardStage .carta2').tap()
+    assert.equal(await cc.locator('#flipLabel').textContent(), 'Verso', 'um toque = uma face na câmera')
+    assert.equal(await cc.getByRole('button', { name: 'Toque na carta para virar' }).isVisible(), true, 'legenda discreta de virar (o antigo GIRAR CARTA saiu)')
     acao('VER NO ÁLBUM e tocar na carta')
     await cc.locator('#verNoAlbum').click()
     await pc.locator('.inspecao-carta').waitFor()
     assert.equal(await pc.getByRole('button', { name: 'Toque na carta para virar' }).isVisible(), true, 'legenda de toque no celular')
     assert.equal(await faceAlbum(pc), 1)
-    await pc.locator('.inspecao-arte').tap()
+    await pc.locator('.inspecao-carta .carta2-frente').tap()
     assert.equal(await faceAlbum(pc), 2)
     await pc.screenshot({ path: `${shots}/08-celular-album-toque.png` })
     await diag.fechar(celular)
   })
-  ok('celular (390 × 844, toque): sem rolagem lateral; tocar na carta da câmera e na do Álbum vira uma face; legenda "Toque na carta para virar"')
+  ok('celular (390 × 844, toque): sem rolagem lateral; tocar na carta da câmera e na do Álbum alterna frente/verso; legenda "Toque na carta para virar"')
 
   await diag.etapa('sem-api', async () => {
     verifica('nenhuma chamada a /api')

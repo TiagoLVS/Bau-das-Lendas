@@ -16,6 +16,7 @@
   </script>
   <link rel="stylesheet" href="fontes/fontes-site.css" />
   <link rel="stylesheet" href="ra.css" />
+  <link rel="stylesheet" href="carta-duas-faces.css" />
 </head>
 <body>
   <div id="ar"></div>
@@ -50,21 +51,14 @@
 
   <div id="rewardOverlay" role="dialog" aria-modal="true" aria-label="Carta sorteada" hidden>
     <div class="reward-layout">
-      <div class="reward-heading"><span class="eyebrow">REGISTRO ENCONTRADO · UMA CARTA POR DIA</span><h2>Uma lenda despertou.</h2><span class="reward-caption" id="rarityLabel"></span></div>
-      <div id="cardStage">
-        <div id="cardTilt">
-          <div id="cardRotor">
-            <div class="cardFace" id="faceA"></div>
-            <div class="cardFace" id="faceB"></div>
-          </div>
-        </div>
-      </div>
+      <div class="reward-heading"><h2 class="eyebrow">Uma lenda despertou · uma carta por dia</h2><span class="reward-caption"><span id="rarityLabel"></span><span id="flipLabel">Frente</span></span></div>
+      <!-- Carta de duas faces (public/carta-duas-faces.js), montada por ra-leitor.js no #cardTilt. -->
+      <div id="cardStage" class="carta2-palco"><div id="cardTilt" class="carta2-encaixe"></div></div>
       <div class="reward-controls">
-        <span class="reward-caption" id="flipLabel">FACE 1 DE 3 · ILUSTRAÇÃO E ATRIBUTOS</span>
-        <button class="action" id="flipButton">GIRAR CARTA →</button>
+        <button type="button" class="legenda-virar" id="flipButton"><span class="legenda-toque">Toque na carta para virar</span><span class="legenda-clique">Clique na carta para virar</span></button>
         <div id="tiltControl"></div>
-        <button class="action secondary" id="rescanButton">ESCANEAR NOVAMENTE</button>
-        <span class="reward-caption" id="demoNotice">Coleção salva na sua conta. <a href="./?album=1">Abrir meu grimório</a></span>
+        <div class="reward-acoes"><button class="action secondary" id="rescanButton">ESCANEAR NOVAMENTE</button></div>
+        <span class="reward-caption reward-nota" id="demoNotice">Coleção salva na sua conta. <a href="./?album=1">Abrir meu grimório</a></span>
       </div>
     </div>
   </div>

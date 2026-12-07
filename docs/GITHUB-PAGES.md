@@ -172,10 +172,34 @@ servidor.
 - **Etapa 11 (concluída no GitHub):** a publicação inicial na `modo-teste` foi enviada e concluída no
   workflow `Pages · apresentação` (commit `b9b92fe`), colocando a demonstração no ar em
   `https://tiagolvs.github.io/Bau-das-Lendas/`.
-- **Etapa 12 (local, aguardando revisão e envio):** melhorias de carga progressiva, recursos estáticos
-  em `casa/img/jardim/` e `casa/img/texturas/`, e diagnóstico (`casa/js/diagnostico.js`) concluídos
-  localmente. Novo commit/push na `modo-teste` e confirmação física no **Galaxy A34 / Firefox
-  Android** dependem de você (roteiro em `docs/MODO-APRESENTACAO.md`).
+- **Etapa 12 (publicada):** carga progressiva, recursos estáticos em `casa/img/jardim/` e
+  `casa/img/texturas/` e diagnóstico (`casa/js/diagnostico.js`) foram enviados no commit
+  `519cc100a44a303d7ff140632980d98fc6d0e474` ("Arrumando o projeto no celular") e publicados pelo
+  workflow `Pages · apresentação`
+  ([execução 47663992964](https://github.com/TiagoLVS/Bau-das-Lendas/actions/runs/47663992964),
+  informada por você) em `https://tiagolvs.github.io/Bau-das-Lendas/`.
+- **Etapa 13 e complemento 13.1 (somente locais, não enviados nem publicados):** carta de duas faces no
+  Álbum e na câmera (`carta-duas-faces.js/.css`, `resumos-cartas.js`) e, na 13.1, a carta revelada
+  da câmera sobreposta ao cabeçalho em paisagem baixa. Estão no diretório de trabalho da `modo-teste`
+  sobre o `519cc10` (sem commit; `git status` em 06/12/2026: `modo-teste` igual a `origin/modo-teste`
+  no último `fetch` local) e foram validadas só localmente, inclusive no artefato sob
+  `/Bau-das-Lendas/`. Commit, push e publicação dependem de você.
+- **Etapa 14 (somente local, não enviada nem publicada):** casa no celular com câmera fixa por parada,
+  setas e perfil leve (`public/casa/`, texturas `*-leve.webp`, `scripts/gerar-texturas-leves.mjs`).
+  Validada localmente, inclusive sob `/Bau-das-Lendas/` (183 arquivos no artefato). Commit, push e
+  publicação dependem de você.
+- **Etapa 15 (somente local):** diagnóstico do vídeo do A34. A versão publicada era a `519cc10`, anterior à
+  etapa 14: o `main.js` servido é idêntico ao do commit e não tem o modo toque. Além disso, nesta etapa:
+  - versão do build em `versao.json`, visível na Ajuda da casa;
+  - câmera do jardim fixa na fachada e altura de referência contra a barra do navegador;
+  - texturas leves com metade da resolução, geradas do desenho;
+  - chão e teto em pedaços no celular.
 
-A validação local está registrada em `docs/CORRECOES-E-VALIDACAO-LOCAL.md` (etapas 11 e 12): builds,
+  Depois de publicar, confira a versão em **? → Diagnóstico** na casa: o commit precisa ser o publicado,
+  sem "alterações locais".
+- **Pendente em todas:** confirmação física no **Galaxy A34 / Firefox Android** (roteiro em
+  `docs/MODO-APRESENTACAO.md`). No relato mais recente a casa abriu em aba privativa, mas travava muito.
+  A etapa 14 reduz o custo no celular, mas só o aparelho confirma.
+
+A validação local está registrada em `docs/CORRECOES-E-VALIDACAO-LOCAL.md` (etapas 11 a 15): builds,
 artefato, servidor estático em subpasta e suítes no Chromium headless.

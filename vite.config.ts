@@ -2,6 +2,7 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 import { cpSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
@@ -93,6 +94,31 @@ function montarApresentacao(): Plugin {
     },
   }
 }
+// ---------------------------------------------------------------- versão do build (etapa 15)
+// Grava <saída>/versao.json: commit, se havia alterações não commitadas no momento do build, data e modo.
+// A Ajuda da casa mostra esses dados (pedido só quando a Ajuda abre), para conferir no aparelho QUAL
+// versão está sendo servida. No GitHub Actions o checkout é limpo: o commit é exatamente o publicado.
+function git(...args: string[]) {
+  try { return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() } catch { return '' }
+}
+function versaoDoBuild(modo: string): Plugin {
+  let saida = ''
+  return {
+    name: 'bau-versao-do-build',
+    apply: 'build',
+    configResolved(config) { saida = resolve(config.root, config.build.outDir) },
+    writeBundle() {
+      const commit = process.env.GITHUB_SHA || git('rev-parse', 'HEAD')
+      const versao = {
+        commit: commit ? commit.slice(0, 12) : 'desconhecido',
+        alteracoesLocais: process.env.GITHUB_SHA ? false : git('status', '--porcelain', '--untracked-files=no') !== '',
+        gerado: new Date().toISOString(),
+        modo,
+      }
+      writeFileSync(join(saida, 'versao.json'), JSON.stringify(versao, null, 2) + '\n')
+    },
+  }
+}
 function semApiNaApresentacao(): Plugin {
   return {
     name: 'bau-apresentacao-sem-api',
@@ -114,7 +140,7 @@ export default defineConfig(({ mode, command, isPreview }) => {
     throw new Error('O modo de apresentação não roda no servidor de desenvolvimento. Use: npm run apresentar')
   }
   return {
-  plugins: apresentacao ? [react(), montarApresentacao(), semApiNaApresentacao()] : [react()],
+  plugins: apresentacao ? [react(), montarApresentacao(), semApiNaApresentacao(), versaoDoBuild(mode)] : [react(), versaoDoBuild(mode)],
   ...(apresentacao ? { build: { outDir: PASTA_APRESENTACAO } } : {}),
   // Dependências de módulos carregados sob demanda (Portais, Grimório, casa 3D) entram na
   // pré-otimização inicial; sem isso o Vite as descobre tarde e pode duplicar o React no dev.

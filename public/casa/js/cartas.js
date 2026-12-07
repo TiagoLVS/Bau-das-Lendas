@@ -86,7 +86,13 @@ Bau.cartas = (function () {
     // Quadro da parede: miniatura de 320 px (≈1/6 dos pixels decodificados) em telas comuns; a
     // arte original só em telas de alta densidade. O livro e a mesa continuam com a arte original.
     const mini = /\.jpg$/.test(imagem) ? imagem.replace(/\.jpg$/, '-320.webp') : '';
-    const arte = imagem && (o.coletada || o.exposicao) ? `<img class="carta-arte-ilustrada" src="${mini || imagem}"${mini ? ` srcset="${mini} 320w, ${imagem} 768w" sizes="220px"` : ''} alt="Carta ilustrada de ${esc(l.nome)}" loading="lazy" decoding="async">` : '';
+    // Perfil leve (toque, etapa 14): só a miniatura, mesmo em telas de alta densidade (o srcset pediria a
+    // original de 768 px para todos os quadros). A arte maior é pedida só para o quadro em foco
+    // (corredor.js, arteDoQuadro), pelos atributos data-mini/data-grande.
+    const leve = Bau.leve === true && mini;          // inclui a peça de exposição (nunca fica em foco)
+    const fonte = leve ? ` src="${mini}" data-mini="${mini}" data-grande="${imagem}"`
+      : ` src="${mini || imagem}"${mini ? ` srcset="${mini} 320w, ${imagem} 768w" sizes="220px"` : ''}`;
+    const arte = imagem && (o.coletada || o.exposicao) ? `<img class="carta-arte-ilustrada"${fonte} alt="Carta ilustrada de ${esc(l.nome)}" loading="lazy" decoding="async">` : '';
     return `
       <div class="abs carta-detecta">◉ REGISTRO DETECTADO · ${esc(l.num)}</div>
       <div class="abs carta-cantos"><i></i><i></i><i></i><i></i></div>

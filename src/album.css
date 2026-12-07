@@ -371,31 +371,29 @@
   .grimorio-progresso { margin-block: 6px; }
 }
 
-/* Inspeção da carta */
+/* Inspeção da carta (etapa 13): só a carta de duas faces (public/carta-duas-faces.css), sem painel,
+   moldura ou janela em volta. Fica num portal no body e cobre a tela toda, para a carta usar a altura
+   disponível; o livro fica escurecido ao fundo. */
 .inspecao {
-  position: absolute;
-  z-index: 20;
+  position: fixed;
+  z-index: 1001;
   inset: 0;
   display: grid;
   place-items: center;
-  padding: 16px;
-  background: rgba(4, 5, 6, 0.88);
+  padding: max(12px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+  color: #cec8ba;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  background: rgba(4, 5, 6, 0.9);
   backdrop-filter: blur(3px);
   animation: grimorio-entra 0.35s ease both;
 }
 
 .inspecao-carta {
-  width: min(430px, 100%);
-  max-height: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 18px;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(116, 52, 61, 0.35), transparent 60%),
-    linear-gradient(#151b20, #08090a);
-  border: 1px solid #74343d;
-  box-shadow: 0 0 0 5px #08090a, 0 0 0 6px #4b565d, 0 30px 80px #000;
+  height: 100%;
+  width: min(100%, 560px);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 10px;
 }
 
 .inspecao-topo {
@@ -413,106 +411,37 @@
 }
 
 .inspecao-fechar { padding: 8px 12px; font-size: 11px; }
-
-.inspecao-face {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  text-align: center;
-  animation: virar-carta 0.7s cubic-bezier(0.3, 0.7, 0.2, 1) both;
-  transform-style: preserve-3d;
-}
-
-@keyframes virar-carta {
-  from { transform: perspective(900px) rotateY(-100deg); opacity: 0; }
-  to { transform: perspective(900px) rotateY(0); opacity: 1; }
-}
-
-.inspecao-face h3 {
-  margin: 4px 0 12px;
-  font: 500 clamp(26px, 6vw, 36px) / 1.05 'Cormorant Garamond', Georgia, serif;
-  color: #cec8ba;
-}
-
-.inspecao-arte {
-  height: clamp(150px, 30vh, 250px);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid #4b565d;
-  background: #08090a;
-  font-size: 80px;
-  color: #4b565d;
-}
-
-.inspecao-arte img { width: 100%; height: 100%; object-fit: cover; }
-
-.inspecao-origem {
-  margin: 12px 0;
-  font: 500 12px 'DM Sans', system-ui, sans-serif;
-  letter-spacing: 0.1em;
-  color: #8b9499;
-}
-
-.inspecao-atributos {
-  display: flex;
-  justify-content: center;
-  gap: 40px;
-  margin: 0;
-}
-
-.inspecao-atributos dt {
-  font: 500 10px 'DM Sans', system-ui, sans-serif;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: #8b9499;
-}
-
-.inspecao-atributos dd {
-  margin: 2px 0 0;
-  font: 500 34px 'Cormorant Garamond', Georgia, serif;
-  color: #cec8ba;
-}
-
-.inspecao-atributos dd small { font-size: 14px; color: #74343d; }
-
-.inspecao-historia {
-  text-align: left;
-  font: 400 17px / 1.65 'Cormorant Garamond', Georgia, serif;
-  color: #cec8ba;
-}
-
-.inspecao-historia p { margin: 0 0 0.8em; }
-
-.inspecao-verso { padding: 36px 0; color: #74343d; }
-.inspecao-verso span { font-size: 80px; text-shadow: 0 0 30px rgba(116, 52, 61, 0.9); }
-.inspecao-verso h3 { color: #cec8ba; text-transform: uppercase; letter-spacing: 0.1em; }
-.inspecao-verso p {
-  font: 500 11px 'DM Sans', system-ui, sans-serif;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  color: #8b9499;
-}
+.inspecao-palco { min-height: 0; }
 
 .inspecao-controles {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
+  justify-content: center;
+  gap: 4px 18px;
 }
 
-.inspecao-pontos { display: flex; gap: 10px; }
-
-.inspecao-pontos button {
-  width: 12px;
-  height: 12px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1px solid #4b565d;
-  background: transparent;
+.inspecao-raridade {
+  font: 600 10px 'DM Sans', system-ui, sans-serif;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #c39b7c;
 }
 
-.inspecao-pontos button.ativo { background: #74343d; border-color: #74343d; }
+/* Paisagem baixa (celular deitado): controles ao lado, a carta usa toda a altura. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .inspecao { padding-block: 8px; }
+  .inspecao-carta {
+    width: min(100%, 820px);
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 200px);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    column-gap: 18px;
+  }
+  .inspecao-palco { grid-column: 1; grid-row: 1 / -1; }
+  .inspecao-topo { grid-column: 2; grid-row: 1; flex-direction: column; align-items: flex-start; }
+  .inspecao-controles { grid-column: 2; grid-row: 2; flex-direction: column; align-items: flex-start; }
+  .inspecao-movimento { grid-column: 2; grid-row: 3; align-self: start; }
+}
 
 /* Controles do livro: setas discretas abaixo das páginas */
 [data-flipbook-controls] {
@@ -543,21 +472,17 @@
   .posicao strong, .posicao small { font-size: 9px; }
 }
 
+
+
 @media (prefers-reduced-motion: reduce) {
-  .grimorio, .inspecao, .inspecao-face { animation: none; }
+  .grimorio, .inspecao { animation: none; }
 }
-
 html[data-reduzir='true'] .grimorio,
-html[data-reduzir='true'] .inspecao,
-html[data-reduzir='true'] .inspecao-face { animation: none; }
+html[data-reduzir='true'] .inspecao { animation: none; }
 
-/* Inclinação pelo movimento do aparelho: wrapper próprio, separado da troca de faces. */
-.inspecao-carta { perspective: 900px; }
+/* Inclinação pelo movimento do aparelho: o encaixe da carta (separado do rotor que vira a carta). */
+.inspecao-palco { perspective: 1100px; }
 .inspecao-inclinacao {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
   transform-style: preserve-3d;
   transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
   will-change: auto;
@@ -600,15 +525,10 @@ html[data-reduzir='true'] .inspecao-face { animation: none; }
   .capa-corpo small, .capa-corpo p { font-size: clamp(7px, 2.9cqi, 10px); letter-spacing: clamp(0.08em, 0.9cqi, 0.3em); }
   .capa-ornamento, .capa-selo { font-size: clamp(20px, 12cqi, 44px); }
 }
-.inspecao-fontes { margin-top: 14px; padding-top: 8px; border-top: 1px solid rgba(206, 200, 186, 0.15); text-align: left; font-size: 12px; color: #9fa6a9; }
-.inspecao-fontes > span { display: block; margin-bottom: 4px; font: 600 9px 'DM Sans', system-ui, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #9b4a54; }
-.inspecao-fontes ul { margin: 0; padding-left: 16px; }
-.inspecao-fontes a { color: #d8b9ad; overflow-wrap: anywhere; }
 
 /* Virar a carta tocando nela (o antigo botão "Virar carta" saiu). A legenda é um botão discreto:
    nome acessível, foco visível e Enter/Espaço para quem usa teclado ou leitor de tela. */
 .inspecao-inclinacao { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.inspecao-historia, .inspecao-fontes { cursor: auto; }
 .inspecao-virar-legenda {
   min-height: 36px;
   padding: 6px 2px;

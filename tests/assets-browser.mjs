@@ -53,12 +53,13 @@ try {
   assert.equal(await image.evaluate(img => getComputedStyle(img).objectFit), 'contain')
   assert.match(await image.getAttribute('alt'), /Loira do Banheiro/)
   await page.getByRole('button', { name: 'Abrir carta Loira do Banheiro', exact: true }).click()
-  await page.waitForFunction(() => document.querySelector('.inspecao-arte img')?.naturalWidth > 0)
+  await page.waitForFunction(() => document.querySelector('.inspecao-carta .carta2-arte')?.naturalWidth > 0)
   await page.screenshot({ path: 'tests/artifacts/integration/loira-arte.png', animations: 'disabled' })
+  // Duas faces (etapa 13): a legenda leva ao verso (relato resumido) e de volta à frente.
   await page.getByRole('button', { name: /na carta para virar/ }).click()
-  await page.getByRole('heading', { name: 'O relato', exact: true }).waitFor()
+  await page.locator('.inspecao-carta .carta2[data-face="verso"] .carta2-resumo').waitFor()
   await page.getByRole('button', { name: /na carta para virar/ }).click()
-  await page.locator('.inspecao-verso').waitFor()
+  await page.locator('.inspecao-carta .carta2[data-face="frente"]').waitFor()
   await page.goto(origin)
   // O índice do dossiê foi removido (navegação de 30/11/2026); a mesma cobertura agora é
   // no livro: 60 posições reveladas, 8 com arte oficial, e cada arte carrega de fato.
@@ -99,8 +100,8 @@ try {
   await page.locator('#openChest:not([hidden])').waitFor()
   await page.locator('#openChest').click()
   await page.locator('#rewardOverlay:not([hidden])').waitFor()
-  await page.waitForFunction(() => document.querySelector('#faceA img')?.naturalWidth > 0)
-  assert.match(await page.locator('#faceA img').getAttribute('src'), /loira\.jpg/)
+  await page.waitForFunction(() => document.querySelector('#cardStage .carta2-arte')?.naturalWidth > 0)
+  assert.match(await page.locator('#cardStage .carta2-arte').getAttribute('src'), /loira\.jpg/)
   await page.screenshot({ path: 'tests/artifacts/integration/loira-ra.png', animations: 'disabled' })
   // Falha de transporte da imagem, mantendo a API e a coleção reais.
   // Simula arte ausente em todos os formatos servidos (JPG original e variante WebP do srcset).
@@ -114,7 +115,8 @@ try {
   await page.locator('.posicao[data-posicao="1"] [role="img"]').waitFor({ state: 'attached' })
   await page.getByRole('button', { name: 'Próxima folha', exact: true }).click()
   await page.getByRole('button', { name: 'Abrir carta Loira do Banheiro', exact: true }).click()
-  await page.locator('.inspecao-arte [role="img"]').waitFor()
+  // Imagem indisponível: a frente vira a carta sem arte, com o nome legível (sem tela quebrada).
+  await page.locator('.inspecao-carta .carta2[data-arte="falhou"] .carta2-pendente').waitFor()
   await page.screenshot({ path: 'tests/artifacts/integration/loira-fallback.png', animations: 'disabled' })
   await page.goto(`${origin}/casa/cartas.html`)
   await page.waitForFunction(() => document.getElementById('contagem')?.textContent === '60')
@@ -135,5 +137,5 @@ try {
   await loginLink.click()
   await unauthPage.getByLabel('E-mail', { exact: true }).waitFor()
   await anonymous.close()
-  console.log('APROVADO: 60 cartas únicas persistidas; artes responsivas no catálogo/Grimório/RA; recuperação idempotente da Loira; três faces; fallback em falha de imagem; link "Entrar para ler o QR" da câmera clicável. Câmera sintética.')
+  console.log('APROVADO: 60 cartas únicas persistidas; artes responsivas no catálogo/Grimório/RA; recuperação idempotente da Loira; frente e verso; fallback em falha de imagem; link "Entrar para ler o QR" da câmera clicável. Câmera sintética.')
 } finally { await browser.close() }

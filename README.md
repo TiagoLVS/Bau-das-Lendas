@@ -45,8 +45,10 @@ celular (HTTPS) e testes: [docs/MODO-APRESENTACAO.md](docs/MODO-APRESENTACAO.md)
   Álbum ou a conta descarrega a casa; ao fechar, ela volta no mesmo ponto. **Início** (ou
   recarregar a página) volta à abertura e libera a casa.
 - **Álbum:** abre direto o livro da coleção da conta (`/?album=1`, sem carregar a casa; o
-  antigo `/?lendas=1` também leva a ele). Cartas conquistadas têm frente, relato (com fontes, quando houver) e
-  verso: **toque/clique na carta para virar** (ou Enter/Espaço na legenda), além de "Ativar movimento" no celular.
+  antigo `/?lendas=1` também leva a ele). Cartas conquistadas têm **duas faces** (etapa 13): frente com
+  a arte oficial inteira e verso com o relato resumido (e "Fontes", quando houver): **toque/clique na
+  carta para virar** (ou Enter/Espaço na legenda), além de "Ativar movimento" no celular. A carta
+  revelada na câmera é a mesma (`public/carta-duas-faces.js`; resumos em `public/resumos-cartas.js`).
 - **Câmera:** `/ra.html`. **Sem conta:** INICIAR CÂMERA mostra a prévia do vídeo (após a
   permissão do navegador), sem ler QR, sem baú e sem sorteio, com **Entrar para ler o QR**
   (o login volta para a câmera). **Com conta:** leitura do **QR do baú da conta** (jsQR), baú 3D
