@@ -12,12 +12,18 @@ import {
 } from 'react'
 
 import Conta, { capturarTokenDeRedefinicao, type ModoConta } from './Conta'
-import { api, notifyAuth, type User } from './api'
+import { api, notifyAuth, type AlbumResult, type User } from './api'
 import { CAMINHO_RA } from './urls'
 import ControlesApresentacao from './apresentacao/ControlesApresentacao'
 import AvisoApresentacao from './apresentacao/AvisoApresentacao'
 import type { ColecaoTemporaria } from './apresentacao/colecao-temporaria.js'
 import { recurso } from './caminhos'
+import { EXPERIENCIA } from './experiencia'
+import { DiagnosticoVersao, ResumoDaColecao, type ResumoColecao } from './EntradaDireta'
+
+// Etapa 16: no celular (experiência 'direta', src/experiencia.ts) a casa não existe — nem o botão, nem o
+// iframe, nem seus recursos. Decidido uma vez, antes de qualquer cena.
+const SEM_CASA = EXPERIENCIA === 'direta'
 
 // Modo de apresentação: decidido NA COMPILAÇÃO (vite build --mode apresentacao → dist-apresentacao/).
 // O Vite troca import.meta.env.MODE por um texto fixo; no build normal esta constante vira `false`
@@ -220,16 +226,12 @@ const TEMPORARIA_VAZIA = { cartas: [], progresso: PROGRESSO_VAZIO }
 
 // Endereço da casa da main (public/casa/), em modo embutido: o cabeçalho é o deste app.
 // z: posição da câmera virtual a retomar (estado leve guardado ao abrir o Álbum/conta).
-// modo: escolha explícita na Ajuda da casa (etapa 15), válida só nesta aba (memória da página, nada
-// gravado no navegador). Sem escolha, a casa decide pelo ponteiro/hover.
-export type ModoCasa = 'toque' | 'computador'
-function enderecoCasa(z: number | null, modo: ModoCasa | null = null) {
+function enderecoCasa(z: number | null) {
   const query = new URLSearchParams(window.location.search)
   const destino = new URLSearchParams({ embutido: '1' })
   const brilho = query.get('brilho') // modo projetor da casa
   if (brilho) destino.set('brilho', brilho)
   if (z !== null) destino.set('z', String(z))
-  if (modo) destino.set('modo', modo)
   return recurso(`/casa/index.html?${destino}`)
 }
 
@@ -274,11 +276,10 @@ export default function App() {
   const [erroCasa, setErroCasa] = useState<ErroCasa>(null)
   const [tentativaCasa, setTentativaCasa] = useState(0)
   const zCasa = useRef<number | null>(null)
-  const modoCasa = useRef<ModoCasa | null>(null)
   const faseCasaRef = useRef('recursos')
   const diagnosticoCasaRef = useRef<unknown>(null)
   const verificaCargaRef = useRef<number | null>(null)
-  const casaMontada = casaAberta && painel === null
+  const casaMontada = !SEM_CASA && casaAberta && painel === null
 
   useEffect(() => {
     try { localStorage.removeItem(CHAVE_LEGADA_MOVIMENTO) } catch { /* armazenamento indisponível */ }
@@ -367,6 +368,7 @@ export default function App() {
   }, [])
 
   const entrarNaCasa = () => {
+    if (SEM_CASA) return            // experiência direta: a casa não é carregada em hipótese alguma
     zCasa.current = null
     setTentativaCasa(n => n + 1)
     setCasaAberta(true)
@@ -445,19 +447,6 @@ export default function App() {
         })
         setEstadoCasa('erro')
       }
-      // Ajuda da casa: troca do modo da câmera. Recria a casa uma vez, na mesma posição (sem ciclo de recarga:
-      // a casa só pede a troca quando o modo escolhido difere do ativo).
-      if (dados.tipo === 'modo-casa') {
-        const modo = (dados as { modo?: unknown }).modo
-        const novo: ModoCasa | null = modo === 'toque' || modo === 'computador' ? modo : null
-        if (novo !== modoCasa.current) {
-          modoCasa.current = novo
-          // a casa manda a posição equivalente da mesma carta no novo modo
-          if (typeof dados.camZ === 'number' && Number.isFinite(dados.camZ)) zCasa.current = dados.camZ
-          else lembrarCasa()
-          setTentativaCasa(n => n + 1)
-        }
-      }
       if (dados.tipo === 'abrir-album') abrirAlbum(typeof dados.carta === 'string' ? dados.carta : null)
       if (dados.tipo === 'abrir-conta') abrirConta('entrar')
       // Apresentação: a casa pede a coleção da aba (selos "no Grimório") e a câmera desta página.
@@ -499,6 +488,30 @@ export default function App() {
 
   const naInicio = painel === null && !casaAberta
 
+  // Resumo da coleção na entrada (etapa 16), derivado da MESMA fonte do Álbum:
+  // - apresentação: a coleção temporária da aba (progresso e a última carta pela ordem de chegada);
+  //   o reinício e cada sorteio avisam (versao) e o resumo muda junto com o contador do cabeçalho;
+  // - versão normal: GET /album da conta (posições e collected_at), pedido ao mostrar a entrada.
+  const [resumoConta, setResumoConta] = useState<ResumoColecao | null>(null)
+  const resumoApresentacao = useMemo<ResumoColecao | null>(() => {
+    if (!APRESENTACAO) return null
+    const p = colecao?.progresso() ?? PROGRESSO_VAZIO
+    return { obtidas: p.obtained, total: p.total, ultima: colecao?.ultima() ?? null }
+  }, [colecao, versao])
+  const usuarioId = sessao.user?.id ?? null
+  useEffect(() => {
+    if (APRESENTACAO || !naInicio || usuarioId === null) return
+    let vivo = true
+    api<AlbumResult>('/album').then(album => {
+      if (!vivo) return
+      const obtidas = album.positions.filter(p => p.unlocked && p.legend)
+      // a conquista mais recente pela data registrada no servidor (não o maior número do catálogo)
+      const ultima = obtidas.filter(p => p.collected_at).sort((a, b) => Date.parse(b.collected_at!) - Date.parse(a.collected_at!))[0]
+      setResumoConta({ obtidas: obtidas.length, total: album.positions.length, ultima: ultima?.legend ?? null })
+    }).catch(() => { if (vivo) setResumoConta(null) })
+    return () => { vivo = false }
+  }, [naInicio, usuarioId])
+
   const fecharAviso = useCallback(() => {
     setAvisoAberto(false)
     // Foco num ponto útil da página: "Entrar na casa" na abertura; senão, o primeiro item do menu.
@@ -526,6 +539,35 @@ export default function App() {
           <section className="limiar" aria-hidden={painel ? true : undefined}>
             <p className="rotulo">A casa das lendas · sessenta registros</p>
             <h1>Esta casa guarda histórias que não querem ser encontradas.</h1>
+            {SEM_CASA ? (
+              <>
+                {/* Experiência direta (celular): sem casa. Câmera e Álbum à mão, progresso e última carta. */}
+                <p className="limiar-texto">Aponte a câmera para o QR do baú e revele uma lenda.</p>
+                <div className="limiar-acoes">
+                  {APRESENTACAO ? (
+                    <button type="button" ref={entrarRef} className="botao-ritual botao-principal" onClick={abrirCamera} tabIndex={painel ? -1 : undefined}>
+                      Abrir câmera <span aria-hidden="true">↗</span>
+                    </button>
+                  ) : (
+                    <a className="botao-ritual botao-principal" href={CAMINHO_RA} tabIndex={painel ? -1 : undefined}>
+                      Abrir câmera <span aria-hidden="true">↗</span>
+                    </a>
+                  )}
+                  <button type="button" className="botao-ritual botao-secundario" onClick={() => abrirAlbum()} tabIndex={painel ? -1 : undefined}>
+                    Ver álbum <span aria-hidden="true">→</span>
+                  </button>
+                </div>
+                <ResumoDaColecao
+                  resumo={APRESENTACAO ? resumoApresentacao : resumoConta}
+                  semConta={!APRESENTACAO && !sessao.carregando && !sessao.user}
+                  aoEntrar={APRESENTACAO ? undefined : () => abrirConta('entrar')}
+                  aoAbrirCarta={id => abrirAlbum(id)}
+                  inerte={Boolean(painel)}
+                />
+                <DiagnosticoVersao inerte={Boolean(painel)} />
+              </>
+            ) : (
+            <>
             <p className="limiar-texto">Entre devagar. A casa se lembra de quem passa.</p>
             <button
               type="button"
@@ -545,6 +587,9 @@ export default function App() {
                 Abrir o baú pela câmera <span aria-hidden="true">↗</span>
               </a>
             )}
+            <DiagnosticoVersao inerte={Boolean(painel)} />
+            </>
+            )}
           </section>
         </>
       )}
@@ -555,7 +600,7 @@ export default function App() {
           key={tentativaCasa}
           ref={casaRef}
           className="casa-moldura"
-          src={enderecoCasa(zCasa.current, modoCasa.current)}
+          src={enderecoCasa(zCasa.current)}
           title="Casa das lendas: jardim e corredor interativos"
           onError={() => {
             setErroCasa({ codigo: 'iframe-erro', fase: 'recursos', detalhe: 'O navegador não conseguiu abrir a página da casa.' })

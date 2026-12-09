@@ -33,34 +33,8 @@ Bau.ROTAS = {
   document.querySelectorAll('a[href]').forEach(function (a) { a.target = '_top'; });
 })();
 
-/* ---------- modo toque e perfil leve (etapa 14) ----------
-   Regra única, pela forma de interação do navegador (não por User-Agent nem largura):
-   o ponteiro principal é grosso (dedo) E não há passar o mouse por cima → celular/tablet.
-   Um computador com mouse continua no modo de computador mesmo numa janela estreita; um notebook com
-   tela de toque e mouse também (o ponteiro principal dele é fino). Decidida uma vez, ao montar a casa:
-   girar o aparelho não muda o modo nem duplica ouvintes.
-   No modo toque a câmera virtual fica fixa em cada parada (setas anterior/próxima) e a casa usa o
-   perfil leve: menos efeitos de tela inteira, menos trechos montados e o laço parado quando nada mexe. */
-// Etapa 15: as consultas ficam registradas para o diagnóstico da Ajuda, e a Ajuda permite escolher o
-// modo explicitamente (?modo=toque|computador, posto pelo site só nesta aba; nada é gravado).
-Bau.consultas = (function () {
-  const mq = function (q) { try { return window.matchMedia(q).matches; } catch (e) { return null; } };
-  return {
-    'hover: none': mq('(hover: none)'), 'pointer: coarse': mq('(pointer: coarse)'),
-    'any-pointer: fine': mq('(any-pointer: fine)'), 'any-hover: hover': mq('(any-hover: hover)'),
-    maxTouchPoints: navigator.maxTouchPoints || 0
-  };
-})();
-Bau.modoOrigem = 'automático';
-Bau.modoToque = (function () {
-  const escolha = new URLSearchParams(location.search).get('modo');
-  if (Bau.embutida && (escolha === 'toque' || escolha === 'computador')) { Bau.modoOrigem = 'escolhido na Ajuda'; return escolha === 'toque'; }
-  return Bau.consultas['hover: none'] === true && Bau.consultas['pointer: coarse'] === true;
-})();
-Bau.leve = Bau.modoToque;
-if (Bau.modoToque) document.documentElement.classList.add('casa-toque', 'casa-leve');
-// Perfil leve: o ruído procedural de tela inteira (feTurbulence + mistura) nem existe na página.
-if (Bau.leve) { const grao = document.getElementById('grao'); if (grao) grao.remove(); }
+/* Etapa 16: a casa só é carregada no computador (o site decide em src/experiencia.ts; no celular ela não
+   existe). O antigo modo toque/perfil leve da casa (etapas 14–15) foi retirado. */
 
 // Pausa pedida pelo site (álbum/conta abertos por cima) ou aba em segundo plano.
 Bau.pausado = false;
@@ -81,33 +55,26 @@ Bau.movimentoReduzido = window.matchMedia('(prefers-reduced-motion: reduce)').ma
 Bau.animacoes = (function () {
   const geridas = new Map();                     // animação → { degraus, acum }
   let desdeRevisao = 0;
-  // Perfil leve: animações em degraus (steps(), ex.: velas e lâmpadas piscando) só mudam de aparência
-  // na virada de um degrau; o tempo delas é escrito no máximo a cada DEGRAU_MS (a virada atrasa até isso,
-  // imperceptível), em vez de a cada quadro. As contínuas seguem o ritmo da casa.
+  // Animações em degraus (steps(), ex.: velas e lâmpadas piscando) só mudam de aparência na virada de um
+  // degrau; o tempo delas é escrito no máximo a cada DEGRAU_MS (a virada atrasa até isso, imperceptível),
+  // em vez de a cada quadro (etapa 15 no celular; etapa 16 no computador). As contínuas seguem a casa.
   const DEGRAU_MS = 150;
   function infinita(a) { return a.effect && a.effect.getTiming().iterations === Infinity && typeof a.animationName === 'string'; }
   function emDegraus(a) {
     try { return a.effect.getKeyframes().some(function (k) { return /^step/.test(k.easing || ''); }); } catch (e) { return false; }
   }
-  // Perfil leve (etapa 15): o OVNI pairando, o feixe e a vaca animam só transform/opacity de peças
-  // inteiras; ficam com o navegador (fora do processo principal) para o laço do jardim poder parar.
-  const NATIVAS_LEVE = new Set(['j-paira', 'j-feixe', 'j-vaca']);
   function revisar() {
     desdeRevisao = 0;
     document.getAnimations().forEach(function (a) {
       if (geridas.has(a) || !infinita(a)) return;
-      if (Bau.leve === true && NATIVAS_LEVE.has(a.animationName)) return;
-      a.pause(); geridas.set(a, { degraus: Bau.leve === true && emDegraus(a), acum: 0 });
+      a.pause(); geridas.set(a, { degraus: emDegraus(a), acum: 0 });
     });
   }
   let ativas = 0;
-  // congelar = true (perfil leve, dentro da casa): só adota e pausa as animações novas; não avança o
-  // tempo de nenhuma. As ambientes ficam paradas no primeiro quadro e não pedem desenho.
-  function avancar(dt, congelar) {
+  function avancar(dt) {
     desdeRevisao += dt;
     if (desdeRevisao > 1500) revisar();          // pega elementos novos (aparições, jardim)
     ativas = 0;
-    if (congelar) return;
     geridas.forEach(function (info, a) {
       const alvo = a.effect && a.effect.target;
       if (!alvo || !alvo.isConnected || a.playState === 'idle') { geridas.delete(a); return; }

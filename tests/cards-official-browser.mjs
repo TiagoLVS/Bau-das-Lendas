@@ -84,10 +84,15 @@ try {
     await navigation.getByRole('button', { name: 'Álbum', exact: true }).click()
     await page.getByText(`${ARTES}/60`, { exact: true }).waitFor()
     await page.locator('.grimorio-fechar').click()
-    // Fechar o livro aberto da tela inicial volta a ela; a casa, ao entrar, enxerga a mesma coleção da conta.
-    await page.getByRole('button', { name: 'Entrar na casa' }).click()
-    const house = await waitHouse(page)
-    await house.waitForFunction(artes => Bau.colecao.cards.size === artes, ARTES)
+    // Fechar o livro aberto da tela inicial volta a ela; a casa (computador), ao entrar, enxerga a mesma coleção
+    // da conta. No celular (etapa 16) não há casa: a entrada direta mostra o mesmo total da conta.
+    if (mobile) {
+      await page.waitForFunction(n => new RegExp(`^\\s*${n}/60`).test(document.querySelector('.resumo-progresso')?.textContent ?? ''), ARTES)
+    } else {
+      await page.getByRole('button', { name: 'Entrar na casa' }).click()
+      const house = await waitHouse(page)
+      await house.waitForFunction(artes => Bau.colecao.cards.size === artes, ARTES)
+    }
     // ?lendas (antigo dossiê) agora abre o livro.
     await page.goto(`${origin}/?lendas=1`)
     await page.getByText(`${ARTES}/60`, { exact: true }).waitFor()
@@ -182,55 +187,60 @@ try {
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
 
-    // Casa: 60 quadros + exposição, mesma ordem do catálogo, jardim ↔ corredor, e a carta
-    // conquistada aberta da casa direto na leitura do livro (antes: dossiê próprio da casa).
-    await page.goto(origin)
-    await page.getByRole('button', { name: 'Entrar na casa' }).click()
-    let casa = await waitHouse(page)
-    await casa.waitForFunction(artes => Bau.lendas?.length === 60 && Bau.colecao.cards.size === artes, ARTES)
-    // Os quadros ficam em trechos montados sob demanda: todos registrados, só os próximos no DOM.
-    const quadros = await casa.evaluate(() => Bau.trechos.quadros())
-    assert.equal(quadros.filter(id => !id.startsWith('exposicao:')).length, 60)
-    assert.equal(new Set(quadros).size, 61)
-    assert.ok(quadros.includes('exposicao:saci-perere'))
-    assert.ok(await casa.locator('#mundo .carta[data-legend-id]').count() < 60, 'quadros distantes não ficam montados')
-    assert.ok(await casa.locator('.j-fachada').count() > 0)
-    const houseIds = await casa.evaluate(() => Bau.lendas.map(l => [l.id, l.numero]))
-    assert.deepEqual(houseIds, catalog.map(l => [l.id, l.numero]))
-    assert.equal(new Set(houseIds.map(l => l[0])).size, 60)
-    const frame = await page.locator('.casa-moldura').boundingBox()
-    await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2)
-    // Etapa 14: no celular (modo toque) a câmera é fixa por parada; a roda/arraste não caminham e a entrada
-    // é pelo botão SEGUIR AS PEGADAS. No computador, a roda continua atravessando o jardim.
-    const toque = await casa.evaluate(() => Bau.corredor.modoToque === true)
-    if (toque) {
-      const z0 = await casa.evaluate(() => Bau.corredor.estado.alvoZ)
-      await page.mouse.wheel(0, 500); await page.waitForTimeout(300)
-      assert.equal(await casa.evaluate(() => Bau.corredor.estado.alvoZ), z0, 'modo toque: a roda não caminha')
-      const b = await casa.locator('#btn-entrar').boundingBox()
-      await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
-    }
-    for (let i = 0; i < 18 && !await casa.evaluate(() => Bau.corredor.estado.dentro); i++) {
-      await page.mouse.wheel(0, 500); await page.waitForTimeout(100)
-    }
-    await casa.waitForFunction(() => Bau.corredor.estado.dentro)
-    // Usa os controles existentes, sem ajustar a câmera por script.
-    for (let i = 0; i < 12 && await casa.evaluate(() => Bau.corredor.estado.i > 0); i++) {
-      await casa.locator('#btn-ant').click(); await page.waitForTimeout(200)
-    }
-    await casa.waitForFunction(() => Bau.corredor.estado.i === 0)
-    await casa.locator('#btn-dossie').click()
-    await page.locator('.inspecao-carta[aria-label="Carta Loira do Banheiro"]').waitFor()
-    const bookCard = page.locator('.inspecao-carta .carta2-arte')
-    assert.equal(await faceInspecao(), 1)
-    await bookCard.click()
-    assert.equal(await faceInspecao(), 2, 'aberta pela casa: clique na arte mostra o verso')
-    await page.screenshot({ path: `${destination}/${mobile ? 'mobile' : 'desktop'}-corredor-livro.png`, animations: 'disabled' })
-    await page.keyboard.press('Escape')
-    await page.keyboard.press('Escape')
-    casa = await waitHouse(page) // o livro aberto pela casa, ao fechar, recria a casa no mesmo ponto
-    await casa.waitForFunction(() => Bau.pausado === false && Bau.corredor.estado.dentro && Bau.corredor.estado.i === 0)
-    if (!toque) {
+    if (mobile) {
+      // Etapa 16: no celular a casa não existe. A entrada direta mostra o contador da conta e a última carta
+      // recebida (pela data do servidor); tocar nela abre o Álbum nessa carta. Nenhum recurso do cenário.
+      const pedidos = []; context.on('request', r => pedidos.push(new URL(r.url()).pathname))
+      await page.goto(origin)
+      assert.equal(await page.getByRole('button', { name: /Entrar na casa/ }).count(), 0, 'sem "Entrar na casa" no celular')
+      await page.waitForFunction(n => new RegExp(`^\\s*${n}/60`).test(document.querySelector('.resumo-progresso')?.textContent ?? ''), ARTES)
+      const nomeUltima = await page.locator('.resumo-ultima-nome').textContent()
+      assert.ok(catalog.some(l => l.nome === nomeUltima), `última carta do catálogo: ${nomeUltima}`)
+      await page.locator('.resumo-ultima').click()
+      await page.locator('.inspecao-carta').waitFor()
+      assert.match(await page.locator('.inspecao-carta').getAttribute('aria-label'), new RegExp(nomeUltima))
+      await page.keyboard.press('Escape'); await page.keyboard.press('Escape')
+      assert.deepEqual(pedidos.filter(c => c.startsWith('/casa/') && !c.startsWith('/casa/img/cartas/')), [], 'nenhum recurso da casa')
+      assert.equal(await page.locator('iframe').count(), 0)
+    } else {
+      // Casa: 60 quadros + exposição, mesma ordem do catálogo, jardim ↔ corredor, e a carta
+      // conquistada aberta da casa direto na leitura do livro (antes: dossiê próprio da casa).
+      await page.goto(origin)
+      await page.getByRole('button', { name: 'Entrar na casa' }).click()
+      let casa = await waitHouse(page)
+      await casa.waitForFunction(artes => Bau.lendas?.length === 60 && Bau.colecao.cards.size === artes, ARTES)
+      // Os quadros ficam em trechos montados sob demanda: todos registrados, só os próximos no DOM.
+      const quadros = await casa.evaluate(() => Bau.trechos.quadros())
+      assert.equal(quadros.filter(id => !id.startsWith('exposicao:')).length, 60)
+      assert.equal(new Set(quadros).size, 61)
+      assert.ok(quadros.includes('exposicao:saci-perere'))
+      assert.ok(await casa.locator('#mundo .carta[data-legend-id]').count() < 60, 'quadros distantes não ficam montados')
+      assert.ok(await casa.locator('.j-fachada').count() > 0)
+      const houseIds = await casa.evaluate(() => Bau.lendas.map(l => [l.id, l.numero]))
+      assert.deepEqual(houseIds, catalog.map(l => [l.id, l.numero]))
+      assert.equal(new Set(houseIds.map(l => l[0])).size, 60)
+      const frame = await page.locator('.casa-moldura').boundingBox()
+      await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2)
+      for (let i = 0; i < 18 && !await casa.evaluate(() => Bau.corredor.estado.dentro); i++) {
+        await page.mouse.wheel(0, 500); await page.waitForTimeout(100)
+      }
+      await casa.waitForFunction(() => Bau.corredor.estado.dentro)
+      // Usa os controles existentes, sem ajustar a câmera por script.
+      for (let i = 0; i < 12 && await casa.evaluate(() => Bau.corredor.estado.i > 0); i++) {
+        await casa.locator('#btn-ant').click(); await page.waitForTimeout(200)
+      }
+      await casa.waitForFunction(() => Bau.corredor.estado.i === 0)
+      await casa.locator('#btn-dossie').click()
+      await page.locator('.inspecao-carta[aria-label="Carta Loira do Banheiro"]').waitFor()
+      const bookCard = page.locator('.inspecao-carta .carta2-arte')
+      assert.equal(await faceInspecao(), 1)
+      await bookCard.click()
+      assert.equal(await faceInspecao(), 2, 'aberta pela casa: clique na arte mostra o verso')
+      await page.screenshot({ path: `${destination}/${mobile ? 'mobile' : 'desktop'}-corredor-livro.png`, animations: 'disabled' })
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Escape')
+      casa = await waitHouse(page) // o livro aberto pela casa, ao fechar, recria a casa no mesmo ponto
+      await casa.waitForFunction(() => Bau.pausado === false && Bau.corredor.estado.dentro && Bau.corredor.estado.i === 0)
       for (let i = 0; i < 22 && await casa.evaluate(() => Bau.corredor.estado.camZ > -4500); i++) {
         await page.mouse.wheel(0, -500); await page.waitForTimeout(100)
       }
@@ -240,7 +250,7 @@ try {
     await page.locator('.topo nav').getByRole('link', { name: 'Álbum', exact: true }).click()
     await page.getByText(`${ARTES}/60`, { exact: true }).waitFor()
     assert.deepEqual(errors, [])
-    console.log(`${mobile ? 'Celular emulado com movimento reduzido' : 'Desktop'}: ${ARTES + 1} imagens, ${ARTES} cartas oficiais, Saci em exposição, flip/toque/teclado, persistência, livro e casa (${mobile ? "SEGUIR AS PEGADAS → corredor, roda sem efeito" : "jardim ↔ corredor"}, leitura no livro) APROVADOS.`)
+    console.log(`${mobile ? 'Celular emulado com movimento reduzido' : 'Desktop'}: ${ARTES + 1} imagens, ${ARTES} cartas oficiais, Saci em exposição, flip/toque/teclado, persistência, ${mobile ? 'entrada direta com contador e última carta (sem casa)' : 'livro e casa (jardim ↔ corredor, leitura no livro)'} APROVADOS.`)
     await context.close()
   }
 

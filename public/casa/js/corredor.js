@@ -11,40 +11,24 @@
 window.Bau = window.Bau || {};
 
 Bau.corredor = (function () {
-  // Modo toque (config.js): câmera fixa por parada + perfil leve. O computador mantém os valores atuais.
-  const TOQUE = Bau.modoToque === true;
   const W = 1440, H = 900;                // largura e altura do corredor
   const PRIMEIRO = 600, PASSO = 320;      // onde fica a 1ª carta e a distância entre elas
-  // A câmera para RECUO px antes da carta. No toque ela chega mais perto e vira para a carta da vez.
-  const RECUO = TOQUE ? 470 : 650;
+  const RECUO = 650;                      // a câmera para RECUO px antes da carta
   const ATRAS = 1000;                     // quanto o corredor continua atrás da entrada
   const FOCO = 760;                       // = perspective do #cena
   const OLHAR_X = 75, OLHAR_Y = 18;       // até quantos graus a cabeça vira com o mouse
   const VIES = 20;                        // a câmera "puxa" o olhar para a carta da vez
-  // Pose fixa do toque: mira o centro da carta em foco (afastada 170 px da parede, ver estilo.css),
-  // a W/2 − 170 px de lado e RECUO px à frente → ≈ 49,5°; o quadro fica quase de frente (gira 34°).
-  const YAW_TOQUE = Math.atan2(W / 2 - 170, RECUO) * 180 / Math.PI;
-  // O centro da carta (y 370) fica 26 px acima do olho (perspective-origin 44% = 396): ≈ 2° acima.
-  const ACIMA_TOQUE = Math.atan2(396 - 370, Math.hypot(W / 2 - 170, RECUO)) * 180 / Math.PI;
-  // Em pé: altura da ficha + rodapé embaixo (css, modo toque); em telas em pé baixas a ficha é compacta.
-  const RESERVA_FICHA = 224, RESERVA_FICHA_COMPACTA = 170;
-  const FICHA_COMPACTA = '(orientation: portrait) and (max-height: 620px)';   // mesma regra do estilo.css
   const PEDACO = 800;                     // tamanho de cada pedaço (alinhado aos trechos)
-  // Recorte por display (fundo do corredor). No toque a névoa fecha antes (abaixo).
-  const VER_ATRAS = TOQUE ? 600 : 1100, VER_FRENTE = TOQUE ? 1900 : 5600;
+  const VER_ATRAS = 1100, VER_FRENTE = 5600; // recorte por display (fundo do corredor)
   // Janela de trechos montados (px de profundidade) e cache. Ajustáveis.
-  // Toque: a parada atual, a anterior (−320) e a próxima (+320) com margem; a névoa opaca em 1700 esconde
-  // a borda da montagem (CARREGAR_FRENTE). Desmontar só bem fora da janela evita montar/desmontar o
-  // mesmo trecho a cada toque; o cache guarda 2 trechos desmontados (o computador guarda 4).
   const TRECHO = 800;
-  const CARREGAR_ATRAS = TOQUE ? 450 : 900, CARREGAR_FRENTE = TOQUE ? 1700 : 2800;
-  const DESCARREGAR_ATRAS = TOQUE ? 1000 : 1700, DESCARREGAR_FRENTE = TOQUE ? 2400 : 3600;
+  const CARREGAR_ATRAS = 900, CARREGAR_FRENTE = 2800;
+  const DESCARREGAR_ATRAS = 1700, DESCARREGAR_FRENTE = 3600;
   const ANIMAR_ATRAS = 600, ANIMAR_FRENTE = 2400;  // animações ambientes só andam nesta faixa
-  const CACHE_TRECHOS = TOQUE ? 2 : 4;
-  const NEBLINAS = TOQUE ? [[1000, 0.25], [1350, 0.5], [CARREGAR_FRENTE, 1]] : [[1800, 0.22], [2300, 0.45], [CARREGAR_FRENTE, 1]];
+  const CACHE_TRECHOS = 4;
+  const NEBLINAS = [[1800, 0.22], [2300, 0.45], [CARREGAR_FRENTE, 1]];
   const QUADRO_MS = 1000 / 30;            // ritmo econômico da casa: ~30 atualizações por segundo
   const VELOCIDADE = 0.12;                // quanto a câmera anda por quadro (0 a 1): maior = mais rápido
-  const VIGIA_MS = 700;                   // toque, câmera parada: portas, aparições novas e planta
 
   const ALAS = {
     saguao:    { nome: 'SAGUÃO',        nativo: '' },
@@ -324,39 +308,18 @@ Bau.corredor = (function () {
 
   const naJanela = (t, z) => t.b >= z - CARREGAR_ATRAS && t.a <= z + CARREGAR_FRENTE;
   const foraDaJanela = (t, z) => t.b < z - DESCARREGAR_ATRAS || t.a > z + DESCARREGAR_FRENTE;
-  // Toque: enquanto o jardim está na tela, os trechos da 1ª parada podem ficar montados (ocultos: o
-  // #mundo está invisível no jardim) para o corte da entrada não criar tudo de uma vez (prepararEntrada).
-  let entradaPreparada = false;
   function atualizarTrechos(z, forcar) {
     if (!forcar && Math.abs(z - ultimaChecagemTrechos) < 40) return;
     ultimaChecagemTrechos = z;
-    const zEntrada = entradaPreparada && z < -1000 ? alvoDe(0) : null;
     let mudou = false;
     trechos.forEach(function (t) {
       if (!t.montado && naJanela(t, z)) { montarTrecho(t); mudou = true; }
-      else if (t.montado && foraDaJanela(t, z) && (zEntrada === null || foraDaJanela(t, zEntrada))) { desmontarTrecho(t); mudou = true; }
+      else if (t.montado && foraDaJanela(t, z)) { desmontarTrecho(t); mudou = true; }
     });
     if (!fundoMontado && z >= D - VER_FRENTE - 1200) garantirFundo();
     if (mudou) { holos = null; ultimoHolo = ''; ultimaCam = ''; Bau.animacoes?.revisar(); }
   }
 
-  // Um trecho por vez, em tempo ocioso, depois que o jardim já está pronto e parado na tela.
-  let timerEntrada = 0;
-  function prepararEntrada() {
-    if (!TOQUE || entradaPreparada || timerEntrada) return;
-    const ocioso = window.requestIdleCallback ? (f => window.requestIdleCallback(f, { timeout: 1500 })) : (f => setTimeout(f, 120));
-    timerEntrada = setTimeout(function passo() {
-      timerEntrada = 0;
-      if (acControlador?.signal.aborted || e.camZ > -1000) return;
-      entradaPreparada = true;
-      let falta = null;
-      trechos.forEach(t => { if (!falta && !t.montado && naJanela(t, alvoDe(0))) falta = t; });
-      if (!falta) return;
-      montarTrecho(falta);
-      Bau.animacoes?.revisar();
-      ocioso(function () { timerEntrada = setTimeout(passo, 0); });
-    }, 1200);
-  }
 
   function quadroDe(i) {
     const id = cartas[i];
@@ -368,8 +331,8 @@ Bau.corredor = (function () {
     if (q) { q.classList.add('foco'); arteDoQuadro(q, true); }
     focoAplicado = q ? e.i : -1;
   }
-  // Perfil leve (cartas.js): os quadros da parede usam só a miniatura de 320 px; a arte maior é pedida
-  // apenas para o quadro em foco, e ele volta à miniatura quando deixa o foco.
+  // Etapa 16: os quadros da parede usam só a miniatura de 320 px (cartas.js); a arte maior é pedida apenas
+  // para o quadro em foco, e ele volta à miniatura quando deixa o foco.
   function arteDoQuadro(q, grande) {
     const img = q.querySelector('img.carta-arte-ilustrada[data-grande]');
     if (!img) return;
@@ -425,60 +388,19 @@ Bau.corredor = (function () {
     animaEm(za, zb) { return zb >= e.camZ - ANIMAR_ATRAS && za <= e.camZ + ANIMAR_FRENTE; },
     get limites() {
       return { TRECHO, CARREGAR_ATRAS, CARREGAR_FRENTE, DESCARREGAR_ATRAS, DESCARREGAR_FRENTE, CACHE_TRECHOS, ANIMAR_ATRAS, ANIMAR_FRENTE, QUADRO_MS,
-        VER_ATRAS, VER_FRENTE, NEBLINAS: NEBLINAS.map(n => n.slice()), modoToque: TOQUE, VIGIA_MS };
+        VER_ATRAS, VER_FRENTE, NEBLINAS: NEBLINAS.map(n => n.slice()) };
     },
   };
 
   /* ---------- palco escalado para cobrir a tela ---------- */
-  // Toque: onde a carta em foco deve aparecer na tela, conforme a orientação. Em pé, centrada acima da
-  // ficha; deitado, à direita (a ficha fica à esquerda), na altura do meio. Vira um ajuste fixo de
-  // ângulo (não é olhar livre: muda só ao girar/redimensionar a tela, nunca por sensor ou dedo).
-  // Jardim (etapa 15): a câmera fixa mira a casa — o ponto da fachada acima da porta (y ALVO_JARDIM_Y) —
-  // centrada em pé (o texto da entrada fica embaixo) e à direita deitada (o texto fica à esquerda).
-  const ALVO_JARDIM_Y = 250;
-  const poseToque = { dYaw: 0, pitch: 0, dYawJardim: 0, pitchJardim: 0 };
-  function ajusteDaTela(iw, ih, s, tx, ty) {
-    const X = W / 2 + (tx - iw / 2) / s, Y = H / 2 + (ty - ih / 2) / s;
-    return [-Math.atan2(X - W / 2, FOCO) * 180 / Math.PI, Math.atan2(Y - 396, FOCO) * 180 / Math.PI];
-  }
-  function calcularPoseToque(iw, ih, s) {
-    const deitado = iw > ih;
-    const reserva = window.matchMedia(FICHA_COMPACTA).matches ? RESERVA_FICHA_COMPACTA : RESERVA_FICHA;
-    const [dYaw, dPitch] = ajusteDaTela(iw, ih, s, deitado ? iw * 0.64 : iw / 2, deitado ? ih / 2 : Math.max(ih * 0.3, (ih - reserva) / 2));
-    poseToque.dYaw = dYaw; poseToque.pitch = dPitch + ACIMA_TOQUE;
-    const [dYawJ, dPitchJ] = ajusteDaTela(iw, ih, s, deitado ? iw * 0.66 : iw / 2, deitado ? ih * 0.42 : ih * 0.4);
-    poseToque.dYawJardim = dYawJ; poseToque.pitchJardim = dPitchJ;
-  }
-  // Pose do jardim para a posição atual (no toque a câmera só fica no portão: NASCE).
-  function poseJardim() {
-    const fachada = J ? J.FACHADA : -1012, dist = Math.max(500, fachada - e.camZ);
-    const yaw0 = Math.atan2(-e.camX, dist) * 180 / Math.PI;                 // a casa está em x = 720 do mundo
-    const acima = Math.atan2(396 - ALVO_JARDIM_Y, dist) * 180 / Math.PI;
-    return [yaw0 + poseToque.dYawJardim, poseToque.pitchJardim + acima];
-  }
 
-  // Toque: a barra do navegador que aparece/some muda só a altura (poucos %). Isso NÃO reenquadra: a
-  // escala e a pose usam a altura de referência desta largura/orientação. Largura, orientação ou uma
-  // mudança grande de altura (> 25%) reenquadram uma vez.
-  let telaRef = null, ultimaEscala = '';
+  let ultimaEscala = '';
   function ajustar() {
-    const w = window.innerWidth;
-    let h = window.innerHeight;
-    if (TOQUE) {
-      const deitado = w > h;
-      // Referência fixa até mudar largura/orientação ou a altura mudar mais de 25%. Se a barra some e a
-      // altura cresce um pouco, a borda que sobra é o fundo escuro do palco (sob a vinheta).
-      if (!telaRef || telaRef.w !== w || telaRef.deitado !== deitado || h > telaRef.h * 1.25 || h < telaRef.h * 0.75) telaRef = { w, deitado, h };
-      h = telaRef.h;
-    }
-    const s = Math.max(w / W, h / H);
+    const s = Math.max(window.innerWidth / W, window.innerHeight / H);
     const escala = `translate(-50%,-50%) scale(${s})`;
-    if (escala === ultimaEscala) return;
+    if (escala === ultimaEscala) return;        // só reescreve quando muda
     ultimaEscala = escala;
     cena.style.transform = escala;
-    if (TOQUE) calcularPoseToque(w, h, s);
-    // Girar a tela só reenquadra; a pose (parada) continua a mesma. Acorda o laço por um ciclo.
-    if (TOQUE) acordar();
   }
 
   /* ---------- navegação ---------- */
@@ -487,8 +409,6 @@ Bau.corredor = (function () {
   function fimZ() { return D - 900; }
 
   function andar(delta) {
-    // Toque: não há caminhada livre (sem roda nem arraste); só as paradas, por irPara.
-    if (TOQUE) return;
     e.auto = null;
     if (delta > 0 && e.alvoZ >= fimZ() - 1 && !e.kisaragi) {
       e.kisaragi = true; garantirFundo(); if (Bau.eggs) Bau.eggs.kisaragi();
@@ -500,15 +420,6 @@ Bau.corredor = (function () {
 
   function irPara(i) {
     const n = Bau.lendas.length;
-    if (TOQUE) {
-      // Uma parada por pedido, sem contornar a lista: fora do intervalo não faz nada.
-      if (!(i >= 0 && i < n)) return false;
-      i = Math.floor(i);
-      if (e.dentro && i === e.i && Math.abs(e.camZ - alvoDe(i)) < 0.5) return false;
-      cortarPara(alvoDe(i));
-      marcar(i);
-      return true;
-    }
     if (i >= n) { andar(PASSO); return; }
     i = Math.max(0, i);
     e.auto = null;
@@ -517,27 +428,6 @@ Bau.corredor = (function () {
     marcar(i);
   }
 
-  /* ---------- toque: corte curto entre enquadramentos ----------
-     A câmera vai direto ao destino (sem passeio contínuo pela cena) e um véu escuro de ~200 ms some por
-     cima do novo enquadramento. Com movimento reduzido, corte seco. Toques seguidos reiniciam o véu: o
-     índice e a interface já mostram a parada nova, sem fila de animações. */
-  let veu = null, animVeu = null;
-  function cortarPara(z) {
-    e.auto = null; e.rolouEm = 0; e.giroInicio = 0; e.giro = 0;
-    e.camZ = e.alvoZ = e.ultimoZ = lim(z, NASCE, fimZ());
-    if (!reduzido) {
-      if (!veu) {
-        veu = document.createElement('div');
-        veu.id = 'corte';
-        veu.setAttribute('aria-hidden', 'true');
-        document.body.appendChild(veu);
-      }
-      if (animVeu) animVeu.cancel();
-      animVeu = veu.animate([{ opacity: 0.85 }, { opacity: 0 }], { duration: 200, easing: 'ease-out', fill: 'none' });
-    }
-    if (Bau.som?.ligado) Bau.som.passo();
-    acordar();
-  }
 
   let fichaAvisada = -1;
   function marcar(i) {
@@ -545,17 +435,9 @@ Bau.corredor = (function () {
     if (fichaAvisada !== i) { fichaAvisada = i; aoMudar(i); }
   }
 
-  function seguir(ate, velocidade) {
-    // Toque: em vez da caminhada automática pelo jardim, corte direto para a parada de destino.
-    if (TOQUE) {
-      const i = lim(Math.round((ate + RECUO - PRIMEIRO) / PASSO), 0, cartas.length - 1);
-      cortarPara(alvoDe(i)); marcar(i); return;
-    }
-    e.auto = { ate: ate, vel: velocidade || 900 };
-  }
+  function seguir(ate, velocidade) { e.auto = { ate: ate, vel: velocidade || 900 }; }
 
   function entrar() {
-    if (TOQUE) { seguir(alvoDe(0)); return; }
     if (e.camZ < -1500) e.camZ = e.alvoZ = e.ultimoZ = -1500;
     seguir(alvoDe(0), 1200);
   }
@@ -563,7 +445,6 @@ Bau.corredor = (function () {
   function sair() {
     e.kisaragi = false; e.auto = null;
     e.camZ = e.alvoZ = e.ultimoZ = NASCE;
-    acordar();
   }
 
   function zonaEm(prof) {
@@ -571,9 +452,8 @@ Bau.corredor = (function () {
     return ZONAS[0];
   }
 
-  // Toque: o olhar e o giro da câmera não existem (nenhum sensor, arraste ou ponteiro mexe na visão).
-  function olhar(nx, ny) { if (TOQUE) return; e.mx = nx; e.my = ny; }
-  function girar() { if (TOQUE) return; e.giroInicio = performance.now(); }
+  function olhar(nx, ny) { e.mx = nx; e.my = ny; }
+  function girar() { e.giroInicio = performance.now(); }
 
   /* ---------- loop de animação ---------- */
   let antes = performance.now();
@@ -582,8 +462,7 @@ Bau.corredor = (function () {
 
   // Devolve true se a pose da câmera mudou neste quadro.
   function aplicarTransformCena(agora, vel) {
-    // Toque: sem balanço de caminhada (a câmera não anda; corta entre paradas).
-    const bob = reduzido || TOQUE ? 0 : Math.sin(agora * 0.009) * Math.min(vel / 300, 1) * 5;
+    const bob = reduzido ? 0 : Math.sin(agora * 0.009) * Math.min(vel / 300, 1) * 5;
     const cam = `translateY(${bob.toFixed(2)}px) rotateX(${e.pitch.toFixed(3)}deg) rotateY(${(e.yaw + e.giro).toFixed(3)}deg) translateZ(${(e.camZ + FOCO).toFixed(1)}px) translateX(${(-e.camX).toFixed(1)}px)`;
     let mudou = false;
     if (cam !== ultimaCam) {
@@ -593,8 +472,7 @@ Bau.corredor = (function () {
       if (J?.montado && (!palcos || !palcos.length)) palcos = Array.from(cena.querySelectorAll(':scope > .j-palco'));
       if (palcos) for (let n = 0; n < palcos.length; n++) palcos[n].style.transform = cam;
       const holo = (50 + e.yaw * 1.2).toFixed(1) + '%';
-      // Perfil leve: o reflexo holográfico (mistura de camadas) fica oculto; nada a atualizar.
-      if (!TOQUE && holo !== ultimoHolo) {
+      if (holo !== ultimoHolo) {
         ultimoHolo = holo;
         if (!holos?.length) holos = Array.from(mundo.querySelectorAll('.carta-holo'));
         for (let n = 0; n < holos.length; n++) holos[n].style.setProperty('--holo', holo);
@@ -610,27 +488,6 @@ Bau.corredor = (function () {
     return mudou;
   }
 
-  /* ---------- toque: laço parado quando a câmera está parada ----------
-     Na parada, nada da câmera muda; o laço de ~30 Hz deixa de pedir quadros. Uma vigia leve (VIGIA_MS)
-     cuida do que ainda depende do tempo: sorteio das portas, pausa de animações novas (aparições) e a
-     planta. Qualquer seta, toque em quadro, giro da tela ou retomada acorda o laço. */
-  let ocioso = false, vigia = 0;
-  function pararVigia() { if (vigia) { clearInterval(vigia); vigia = 0; } }
-  function tiqueVigia() {
-    if (acControlador?.signal.aborted) { pararVigia(); return; }
-    if (!Bau.livre()) { pararVigia(); ocioso = false; e.ocioso = false; laçoParado = true; return; }   // Bau.retomar acorda
-    Bau.animacoes?.revisar();
-    if (Bau.decor) Bau.decor.atualizar(e, performance.now());
-    Bau.planta?.tique?.();
-  }
-  function acordar() {
-    if (!TOQUE || !acControlador || acControlador.signal.aborted) return;
-    pararVigia();
-    ocioso = false; e.ocioso = false;
-    if (rafId || laçoParado) return;
-    antes = performance.now() - QUADRO_MS;
-    rafId = requestAnimationFrame(quadro);
-  }
 
   function quadro(agora) {
     rafId = 0;
@@ -644,8 +501,7 @@ Bau.corredor = (function () {
       }
       const dt = Math.min(80, Math.max(1, agora - antes));
       antes = agora;
-      // Perfil leve dentro da casa: animações ambientes congeladas (só adotadas e pausadas).
-      if (Bau.animacoes) Bau.animacoes.avancar(dt, TOQUE && e.dentro);
+      if (Bau.animacoes) Bau.animacoes.avancar(dt);
 
       if (e.auto) {
         e.alvoZ = Math.min(e.auto.ate, e.alvoZ + e.auto.vel * dt / 1000);
@@ -674,16 +530,7 @@ Bau.corredor = (function () {
       e.camX = J && e.camZ < -1000 ? J.caminhoX(e.camZ) - 720 : 0;
 
       const l = Bau.lendas[e.i];
-      if (TOQUE) {
-        // Pose fixa da parada: vira para a carta da vez (parede esquerda ou direita); no jardim, de frente.
-        e.mx = e.my = 0;
-        if (e.dentro) {
-          e.yaw = l ? (l.lado === 'E' ? -YAW_TOQUE : YAW_TOQUE) + poseToque.dYaw : 0;
-          e.pitch = poseToque.pitch;
-        } else {
-          [e.yaw, e.pitch] = poseJardim();
-        }
-      } else {
+      {
         const forca = Math.abs(e.mx);
         const perto = 1 - Math.min(1, Math.abs(e.camZ - alvoDe(e.i)) / 220);
         const vies = e.dentro && !e.kisaragi && l ? (l.lado === 'E' ? -VIES : VIES) * (1 - forca) * perto : 0;
@@ -704,7 +551,7 @@ Bau.corredor = (function () {
 
       // Atualiza jardim primeiro para garantir que palcos existam ao aplicar a câmera
       if (J) J.atualizar(e, agora);
-      const camMudou = aplicarTransformCena(agora, vel);
+      aplicarTransformCena(agora, vel);
       atualizarTrechos(e.camZ, false);
 
       const de = e.camZ - VER_ATRAS, ate = e.camZ + VER_FRENTE;
@@ -726,17 +573,6 @@ Bau.corredor = (function () {
         Bau.diagnostico?.registrarCiclo({ camZ: Math.round(e.camZ), dentro: e.dentro });
       }
 
-      if (TOQUE) {
-        Bau.planta?.tique?.();
-        if (!e.dentro && primeiroCicloFeito) prepararEntrada();
-        // Pose igual à do quadro anterior: o laço para; a vigia assume. Vale também no jardim (etapa 15):
-        // lá os personagens andam com animações do navegador (jardim.js, atoresNativos).
-        if (!camMudou && !e.auto && e.camZ === e.alvoZ && (e.dentro || J?.montado)) {
-          ocioso = true; e.ocioso = true;
-          if (!vigia) vigia = setInterval(tiqueVigia, VIGIA_MS);
-          return;
-        }
-      }
       rafId = requestAnimationFrame(quadro);
     } catch (err) {
       laçoParado = true;
@@ -766,9 +602,6 @@ Bau.corredor = (function () {
   function destruir() {
     if (acControlador && !acControlador.signal.aborted) acControlador.abort();
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-    pararVigia();
-    if (timerEntrada) { clearTimeout(timerEntrada); timerEntrada = 0; }
-    if (animVeu) { animVeu.cancel(); animVeu = null; }
     window.removeEventListener('resize', ajustar);
     mundo.removeEventListener('click', aoClicarMundo);
     trechos.forEach(t => { if (t.nos) t.nos.forEach(no => no.remove()); t.nos = null; t.montado = false; });
@@ -792,8 +625,7 @@ Bau.corredor = (function () {
     prepararEstrutura(lendas);
     gerarReceitasTrechos(lendas);
     if (opts.zInicial !== undefined && opts.zInicial !== null && opts.zInicial !== '') {
-      let zIni = lim(Number(opts.zInicial) || NASCE, NASCE, fimZ());
-      if (TOQUE && zIni > -1000) zIni = alvoDe(lim(Math.round((zIni + RECUO - PRIMEIRO) / PASSO), 0, lendas.length - 1));   // sempre numa parada
+      const zIni = lim(Number(opts.zInicial) || NASCE, NASCE, fimZ());
       e.camZ = e.alvoZ = e.ultimoZ = zIni;
     }
     if (J) J.preparar(kit);
@@ -822,26 +654,16 @@ Bau.corredor = (function () {
         if (l) card.innerHTML = Bau.cartas.html(l, { coletada: Bau.colecao?.has(l.id) });
       });
       holos = null; ultimoHolo = ''; ultimaCam = '';
-      aplicarFoco();      // quadro em foco recriado: volta a pedir a arte maior (perfil leve)
-      acordar();
+      aplicarFoco();      // quadro em foco recriado: volta a pedir a arte maior
     },
     posicionar(z) {
-      let zz = lim(Number(z) || NASCE, NASCE, fimZ());
-      // Toque: dentro da casa a câmera só existe nas paradas.
-      if (TOQUE && zz > -1000) { const i = lim(Math.round((zz + RECUO - PRIMEIRO) / PASSO), 0, cartas.length - 1); zz = alvoDe(i); }
-      e.camZ = e.alvoZ = e.ultimoZ = zz;
+      e.camZ = e.alvoZ = e.ultimoZ = lim(Number(z) || NASCE, NASCE, fimZ());
       e.auto = null; e.rolouEm = 0;
       atualizarTrechos(e.camZ, true);
-      acordar();
     },
     alvoEm(x, y) { return alvoEm(x, y, document.elementsFromPoint(x, y)[0]); },
     iniciar, destruir, garantirFundo, irPara, andar, seguir, entrar, sair, olhar, girar, ajustar, zonaEm, alvoDe,
     get estado() { return e; },
-    get modoToque() { return TOQUE; },
-    // Profundidade da câmera para a MESMA carta em outro modo (a câmera do toque para mais perto: RECUO
-    // 470 × 650). Usada ao trocar o modo pela Ajuda, para a casa recriada abrir na mesma carta.
-    zDaCartaNoModo(i, toque) { return PRIMEIRO + i * PASSO - (toque ? 470 : 650); },
-    get ocioso() { return ocioso; },
     get pose() { return { yaw: e.yaw, pitch: e.pitch, camZ: e.camZ, transform: ultimaCam }; },
     get kit() { return kit; },
     get D() { return D; },

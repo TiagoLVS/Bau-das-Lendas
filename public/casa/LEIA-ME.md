@@ -28,36 +28,18 @@ O site é feito só com HTML, CSS e JavaScript, sem instalar nada.
 - **Mouse**: olhar em volta, até ~75° para cada lado (a câmera segue o cursor e tem uma lanterna).
 - **Roda do mouse / setas**: andar uma lenda por vez.
 - **Clique no quadro** ou **VER NO ÁLBUM**: abre a carta no Álbum do site.
-- **Celular/tablet (modo toque, etapa 14)**: câmera fixa em cada parada. **Carta anterior** (seta da
-  esquerda) e **Próxima carta** (seta da direita) trocam de parada com um corte curto. Não dá a volta na
-  lista: anterior fica desativada na 1ª e próxima na 60ª. SEGUIR AS PEGADAS entra direto na 1ª parada.
-  Inclinar o aparelho, arrastar o dedo ou tocar fora dos controles **não** mexe na visão, e o sensor de
-  orientação nem é pedido. Tocar no quadro em foco abre o Álbum.
+- **Celular/tablet (etapa 16)**: a casa **não é carregada**. O site decide em `src/experiencia.ts`
+  (`(hover: none) and (pointer: coarse)` → experiência direta: entrada, Álbum e Câmera). O antigo modo
+  toque da casa (câmera fixa por parada, setas, perfil leve e a Ajuda "?" das etapas 14–15) foi retirado;
+  o histórico está em `docs/CORRECOES-E-VALIDACAO-LOCAL.md`.
 
-### Modo toque e perfil leve
-- Regra (em `js/config.js`): `(hover: none) and (pointer: coarse)`, ou seja, dedo como ponteiro principal
-  e sem passar o mouse. Não depende de User-Agent nem da largura. Um computador com mouse numa janela
-  estreita continua no modo de computador.
-- Perfil leve, automático no modo toque:
-  - sem `#grao` (ruído de tela inteira), sem filtro na cena inteira (`#palco`), sem lanterna, sem reflexo
-    holográfico e sem filtros por quadro, desfoques ou `backdrop-filter`;
-  - texturas `img/texturas/*-leve.webp` com a claridade do filtro já embutida (gere de novo com
-    `node scripts/gerar-texturas-leves.mjs` se as texturas originais mudarem);
-  - animações ambientes paradas dentro da casa;
-  - menos trechos montados (cache 2);
-  - quadros da parede só com a miniatura de 320 px;
-  - laço da casa parado quando a câmera está parada.
-- No jardim a câmera também fica fixa, olhando a casa (etapa 15). O laço da casa para, e só a Chapeuzinho e
-  o lobo andam, por um timer leve (~15/s) que para fora do jardim.
-- Chão e teto do corredor viram uma camada por pedaço (bem menos memória de rasterização, medido), e as
-  texturas leves têm metade da resolução (`node scripts/gerar-texturas-leves.mjs`, gerado do desenho
-  original).
-- **Ajuda (?)** no rodapé:
-  - **Diagnóstico** com a versão do build (`versao.json`), o modo e as consultas de ponteiro/hover;
-  - **Câmera fixa / livre**, escolha explícita que vale só na aba, sem nada gravado no navegador.
-- Mudanças só de altura (barra do navegador) não reenquadram; largura ou orientação reenquadram a mesma
-  carta.
-- O `?brilho=` do modo projetor não vale no perfil leve, porque ele não tem o filtro de cena.
+### Otimizações da casa no computador (etapa 16, medidas)
+- Quadros da parede só com a miniatura de 320 px; a arte maior só no quadro em foco.
+- Chão do corredor com metade da resolução (`img/texturas/chao-meia.webp`, gerado do desenho original por
+  `node scripts/gerar-texturas-reduzidas.mjs`), exibido no mesmo tamanho; estampas e lambri originais.
+- Chão e teto em pedaços (cada pedaço montado é uma camada 3D): menos memória de GPU, um pouco mais de
+  composição (números e decisão em `css/estilo.css` e no documento de validação).
+- Animações em degraus (velas, lâmpadas) só são atualizadas na virada do degrau.
 
 ## Arquivos
 | arquivo | o que faz |

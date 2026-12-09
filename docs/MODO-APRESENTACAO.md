@@ -288,40 +288,33 @@ Mesmas otimizações do site normal, sem nenhuma animação contínua nova:
 O catálogo da apresentação (46 kB) só é carregado quando a página precisa dele. Não foi
 adicionada nenhuma dependência ao site.
 
-**Casa no celular (etapa 14):** a regra `(hover: none) and (pointer: coarse)` liga o modo toque e o
-perfil leve (detalhes e medidas em `docs/CORRECOES-E-VALIDACAO-LOCAL.md`, etapa 14).
-- A câmera virtual fica fixa em cada parada e muda só pelas setas (**Carta anterior** / **Próxima
-  carta**), com um corte curto.
-- Sensores, arraste e roda não mexem na visão.
-- Sem `#grao`, sem filtro na cena inteira e com menos trechos montados.
-- O laço da casa para quando a câmera está parada. No jardim ele continua, porque a Chapeuzinho e o lobo
-  andam.
-- No computador nada mudou.
-- Relato físico mais recente: no A34/Firefox, em aba privativa, a casa abriu mas travava muito. Que o
-  perfil leve resolve isso **ainda precisa ser confirmado no aparelho**.
-- Etapa 15: o vídeo de 06/12 (22:54) foi gravado com a versão publicada `519cc10`, **anterior** à etapa 14.
-  Nesta etapa:
-  - **Ajuda (?):** traz a versão do build, o modo e as consultas de ponteiro/hover, e a escolha **Câmera
-    fixa / livre**, válida só na aba;
-  - **jardim:** a câmera fica fixa olhando a casa;
-  - **barra do navegador:** a barra que aparece e some não reenquadra;
-  - **memória:** texturas leves com ¼ dos pixels e chão/teto do corredor em pedaços, com menos memória de
-    camadas.
+**Celular sem casa (etapa 16):** no celular/tablet usado por toque (`(hover: none) and (pointer: coarse)`,
+decidido uma vez em `src/experiencia.ts`) a entrada é direta:
+- **Abrir câmera** e **Ver álbum** em destaque;
+- o progresso da coleção;
+- a **última carta recebida**, pela ordem de chegada na aba (ou pela data do servidor, na versão normal),
+  que abre a posição no Álbum.
+
+Antes da primeira carta aparece um estado vazio com o próximo passo. Nesse modo:
+- **Nada da casa é carregado:** nem o iframe, nem scripts, texturas, sons ou imagens do jardim. Só as
+  ilustrações das cartas (`casa/img/cartas/`), compartilhadas com o Álbum.
+- **Lanternas:** as chamas ficam acesas e paradas, e a entrada não pede nenhum quadro em repouso.
+- **Computador:** com mouse, mesmo numa janela estreita, continua com a casa, aberta só por **Entrar na
+  casa**.
+- **Histórico:** as etapas 14 e 15 (casa no celular com câmera fixa e perfil leve) foram substituídas por
+  esta decisão; o histórico e as medidas estão em `docs/CORRECOES-E-VALIDACAO-LOCAL.md`.
 
 ## Roteiro manual no celular (Galaxy A34 / Firefox Android pendente)
 
 A câmera simulada e o Chromium desktop dos testes **não** substituem o aparelho físico nem o
 Firefox Android. Depois da publicação (ou num servidor HTTPS local), conferir no **Galaxy A34**:
 
-0. **Versão (etapa 15):** na casa, toque em **?** → **Diagnóstico** e anote a linha **Versão** (deve ser o commit publicado, sem "alterações locais") e **Modo** (esperado: "câmera fixa · perfil leve (automático)"); anote também `hover: none` e `pointer: coarse`. Se o modo aparecer como "câmera livre", use **Fixa · modo leve** na mesma Ajuda e informe os valores das consultas.
-1. **Cache frio e depois quente:** abrir em aba anônima/nova, dispensar o aviso ("Entendi, continuar") e tocar em **Entrar na casa**; atualizar e repetir com cache quente. Anotar se o aviso passa de "Abrindo a casa…" / "Preparando o jardim e a entrada…" para o jardim ou se aparece o quadro de erro (anotar o código e a etapa técnica exibidos).
-2. **Retrato e paisagem:** girar o aparelho ainda no jardim e dentro do corredor, conferindo se há rolagem lateral, corte ou tela cinza.
-3. **Jardim e personagens:** no portão, a visão fica parada olhando a casa — **incline e mova o aparelho, arraste e toque no cenário**: nada deve girar. Chapeuzinho e o lobo continuam atravessando o caminho. Tocar em **SEGUIR AS PEGADAS** (entra direto na 1ª carta, com um corte curto).
-4. **Corredor, setas, portas e quadros (etapa 14):** avançar e voltar pelas setas (**Carta anterior** à esquerda, **Próxima carta** à direita). Conferir que cada toque troca uma carta, sem pausa longa, e que a anterior fica apagada na 1ª. Parado numa carta, **inclinar e mover o aparelho e arrastar o dedo na cena**: a visão não pode se mexer. Abrir uma porta pelo toque e tocar no quadro em foco (abre no Álbum). Para voltar ao início, use **Início** no cabeçalho.
-4a. **Fluidez (o relato que motivou a etapa 14):** parar numa carta por ~30 s e trocar várias vezes seguidas. Anotar se ainda trava, em que momento (entrada, troca, parado, aparição) e as versões do Android e do Firefox.
-5. **Alternar painéis e segundo plano:** ir de Casa → Álbum → Câmera (apontar para `IMPRESSAO/QR-APRESENTACAO-A4.pdf`, abrir baús) → Casa; trocar de aplicativo ou deixar a aba em segundo plano por ~30 s e voltar.
-6. **Recuperação de erro (se ocorrer ou simulando modo avião ao entrar na casa):** conferir que **Tentar novamente**, **Voltar ao início** e o cabeçalho continuam operáveis.
-7. **Dados para diagnóstico (se a tela vazia persistir):** informar versão exata do Firefox e do Android, se o Chrome no mesmo A34 abre a casa normalmente e o que aparece em **Diagnóstico: etapa / código** (ou no console remoto via `about:debugging`, executando `scripts/medir-casa-console.js`).
+1. **Versão (etapa 16):** na entrada, toque em **Versão** (discreto, abaixo do resumo da coleção) e anote o commit (deve ser o publicado, sem "alterações locais") e a experiência (esperado: "direta"). Anote também `hover: none` e `pointer: coarse`.
+2. **Entrada:** sem "Entrar na casa"; **Abrir câmera** e **Ver álbum** visíveis sem rolar (em pé); "0/60" e o estado vazio. Deixe parada ~30 s: nada deve se mexer nem esquentar o aparelho.
+3. **Câmera:** Abrir câmera → INICIAR CÂMERA → permitir → apontar para `IMPRESSAO/QR-APRESENTACAO-A4.pdf` → ABRIR BAÚ; tocar na carta para virar; VER NO ÁLBUM; voltar ao **Início**: o contador e a **última carta** mostram a carta nova. Tocar no destaque abre a carta no Álbum.
+4. **Repetir 3 vezes** (a última carta muda para a mais recente); girar o aparelho com a entrada e com a carta aberta; deixar em segundo plano ~30 s e voltar.
+5. **Reiniciar** (cabeçalho): contador e última carta voltam juntos ao vazio. Atualizar a página: aviso de novo e 0/60.
+6. **Dados se algo falhar:** versões exatas do Android e do Firefox, o que aparece em **Versão**, e em que passo travou.
 
 Roteiro geral de apresentação (câmera e QR):
 
@@ -330,7 +323,8 @@ Roteiro geral de apresentação (câmera e QR):
 3. ABRIR BAÚ → carta (frente = arte inteira); tocar na carta: verso com o relato inteiro, sem rolagem;
    tocar de novo: frente. "Ativar movimento" (iPhone pede permissão). NOVO BAÚ e repetir 5 vezes;
    girar o celular com a carta aberta (deitado, a carta fica à esquerda e os botões à direita).
-4. Álbum: 5 cartas. Início → Entrar na casa → selos "no Grimório". Câmera de novo: "5 / 60".
+4. Álbum: 5 cartas. No computador: Início → Entrar na casa → selos "no Grimório". No celular: Início mostra 5/60
+   e a última carta. Câmera de novo: "5 / 60".
 5. Trocar de aplicativo por ~30 s e voltar: as cartas continuam.
 6. Atualizar a página: 0/60.
 7. Negar a câmera nas permissões do navegador: aparece a mensagem e TENTAR NOVAMENTE; o Álbum funciona.

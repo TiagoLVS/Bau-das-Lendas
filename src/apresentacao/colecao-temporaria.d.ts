@@ -11,6 +11,7 @@ export type ColecaoTemporaria = {
   progresso(): Progresso
   tem(id: string): boolean
   cartas(): CartaTemporaria[]
+  ultima(): CartaTemporaria | null
   sortear(chave: string, rodada: number): ResultadoSorteio | null
   reiniciar(): void
   assinar(fn: (evento: 'carta' | 'reinicio') => void): () => void

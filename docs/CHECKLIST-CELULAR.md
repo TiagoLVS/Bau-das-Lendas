@@ -24,15 +24,15 @@ Preencher modelo/aparelho, sistema, navegador, data, domínio HTTPS e resultado 
 | Outra conta mantém coleção própria; sessão expirada solicita login | PENDENTE | PENDENTE |
 | Retorno à aba e saída da RA liberam/retomam câmera corretamente | PENDENTE | PENDENTE |
 | Desempenho, aquecimento, iluminação baixa, reflexo e QR pequeno aceitáveis | PENDENTE | PENDENTE |
-| Site abre na tela inicial leve (título e Entrar na casa); cabeçalho Início · Álbum · Câmera e conta legíveis em retrato e paisagem, sem rolagem lateral | PENDENTE | PENDENTE |
-| Entrar na casa: aviso de carregamento, casa abre; deslizar anda no jardim/corredor, VER NO ÁLBUM abre a carta no livro, fluidez aceitável; aquecimento e bateria anotados | PENDENTE | PENDENTE |
+| Site abre na entrada direta (etapa 16: título, **Abrir câmera**, **Ver álbum**, progresso e última carta; sem "Entrar na casa"); cabeçalho Início · Álbum · Câmera e conta legíveis em retrato e paisagem, sem rolagem lateral | PENDENTE | PENDENTE |
+| Etapa 16: a casa **não** aparece no celular (nem "Entrar na casa", nem carregamento da casa); a entrada fica parada em repouso; depois de uma carta, o destaque abre a posição no Álbum; aquecimento e bateria anotados | PENDENTE | PENDENTE |
 | Câmera sem conta: INICIAR CÂMERA mostra o vídeo após a permissão, sem ler o QR; "Entrar para ler o QR" volta à câmera logado e o QR passa a ser lido | PENDENTE | PENDENTE |
 | Câmera: negar a permissão uma vez (mensagem e TENTAR NOVAMENTE); sair da página apaga a luz da câmera | PENDENTE | PENDENTE |
-| Álbum descarrega a casa e Fechar volta ao mesmo ponto; Início volta à abertura; trocar de aba e voltar retoma a casa | PENDENTE | PENDENTE |
+| Álbum e Câmera abrem e fecham sem perder a coleção; Início volta à entrada direta; trocar de aba e voltar mantém a entrada (sem casa) | PENDENTE | PENDENTE |
 | Álbum: capa legível, folhas, leitura da carta e Fechar alcançável | PENDENTE | PENDENTE |
 | Baú GLB aparece (não o geométrico) e a tampa abre para trás | PENDENTE | PENDENTE |
 | "Ativar movimento": permissão (iPhone), inclinação suave até ~10°, desativar e fechar | PENDENTE | PENDENTE |
-| Movimento reduzido do sistema mantém a inclinação e o olhar por giroscópio da casa desligados | PENDENTE | PENDENTE |
+| Movimento reduzido do sistema mantém a inclinação da carta desligada (a casa não existe no celular desde a etapa 16) | PENDENTE | PENDENTE |
 
 Registrar evidências e falhas. Não trocar o rastreador antes de medir o problema no aparelho real. A estimativa atual usa câmera não calibrada; estabilidade e escala dependem dessa validação.
 

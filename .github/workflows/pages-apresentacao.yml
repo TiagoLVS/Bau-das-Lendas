@@ -2,7 +2,10 @@
 # Endereço: https://tiagolvs.github.io/Bau-das-Lendas/ (base /Bau-das-Lendas/).
 # - Dispara só por push na branch modo-teste (inclusive o push que adiciona este arquivo). Não há
 #   execução manual (workflow_dispatch): ela exige o arquivo no branch padrão (main), que não muda aqui.
-#   Para repetir uma publicação, use "Re-run all jobs" na execução da modo-teste.
+#   Para repetir uma publicação, use "Re-run all jobs" na execução MAIS RECENTE da modo-teste.
+# - Etapa 16: reexecutar uma execução ANTIGA publicava o commit antigo por cima do novo (em 07/12, as
+#   execuções de 519cc10 e b9b92fe, reexecutadas depois da de d71e83e, deixaram o site em b9b92fe). O
+#   deploy agora confere se o commit desta execução ainda é o topo da modo-teste e, se não for, não publica.
 # - Publica somente dist-pages/ (a apresentação: sem conta, API ou banco). Nada de backend, testes ou
 #   ambientes virtuais. Sem segredos nem token pessoal: só o GITHUB_TOKEN com as permissões abaixo.
 # - Se o build, a conferência do artefato ou um teste falhar, nada é publicado.
@@ -76,6 +79,16 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Recusar publicação de commit que não é mais o topo da modo-teste
+        run: |
+          topo="$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/modo-teste | cut -f1)"
+          if [ -z "$topo" ]; then echo "::error::Não foi possível ler o topo da modo-teste."; exit 1; fi
+          if [ "$topo" != "${{ github.sha }}" ]; then
+            echo "::error::Esta execução é do commit ${{ github.sha }}, mas a modo-teste está em $topo. Reexecute a execução do commit mais recente."
+            exit 1
+          fi
+          echo "Commit ${{ github.sha }} é o topo da modo-teste: publicando."
+
       - name: Conferir a configuração do Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 

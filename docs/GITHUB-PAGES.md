@@ -38,7 +38,13 @@ Depois de publicado, o notebook não precisa continuar servindo nada.
 
 **Execução manual:** o workflow não tem o botão "Run workflow" (`workflow_dispatch`). A documentação do
 GitHub exige o arquivo no branch padrão para esse gatilho, e a `main` não muda nesta etapa. Para repetir
-uma publicação, faça um novo push na `modo-teste` ou use **Re-run all jobs** numa execução existente.
+uma publicação, faça um novo push na `modo-teste` ou use **Re-run all jobs** na execução **mais recente**.
+
+**Não reexecute execuções antigas (etapa 16).** Reexecutar a execução de um commit antigo publica aquele
+commit por cima do mais novo. Foi o que aconteceu em 07/12: depois do deploy de `d71e83e` (03:36 UTC), as
+execuções de `519cc10` (tentativa 4) e de `b9b92fe` foram reexecutadas e o site ficou em `b9b92fe`
+(deployments do ambiente `github-pages` às 03:37, 03:38, 03:45 e 03:46 UTC). Desde esta etapa o job de
+publicação confere se o commit da execução ainda é o topo da `modo-teste`; se não for, falha sem publicar.
 
 ## O que o workflow faz
 
@@ -155,7 +161,8 @@ servidor.
 
 - **Voltar uma versão:**
   - opção 1: `git revert` do commit problemático e push na `modo-teste` (gera uma nova publicação);
-  - opção 2: em **Actions**, use **Re-run all jobs** numa execução anterior que deu certo;
+  - opção 2 (só até a etapa 15): reexecutar uma execução antiga. **Desde a etapa 16 o deploy recusa**
+    commits que não são o topo da `modo-teste`; use `git revert` (opção 1);
   - **despublicar:** Settings → Pages → *Unpublish site* (se disponível) ou desativar o Pages.
 - **Página em branco ou 404 de JS/CSS:** a base não confere com o nome do repositório. Gere com
   `BAU_PAGES_BASE=/<repositório>/` e confira com `node scripts/pages.mjs --verificar`.
@@ -197,9 +204,18 @@ servidor.
 
   Depois de publicar, confira a versão em **? → Diagnóstico** na casa: o commit precisa ser o publicado,
   sem "alterações locais".
+- **Etapas 13 a 15 (publicadas em `d71e83e`, mas sobrescritas):** o commit `d71e83e1b82e09916f5d17a3d2b390c5006c38d5`
+  ("Atualização gráfica para ficar mais leve") foi publicado pela execução 47743041534 (03:36 UTC de
+  07/12), mas reexecuções de execuções antigas publicaram `519cc10` e `b9b92fe` logo depois. Conferido em
+  08/12: `versao.json` dá 404 no site e o `config.js` servido é o de `519cc10`/anterior; os deployments do
+  ambiente `github-pages` mais recentes são de `b9b92fe`. **O site não serve o `d71e83e`.**
+- **Etapa 16 (somente local, não enviada nem publicada):** celular sem casa (entrada direta com
+  Câmera, Álbum, progresso e última carta), casa só no computador e mais leve, e a trava no workflow contra
+  reexecução de commit antigo. Depois de publicar, confira na entrada → **Versão**: o commit precisa ser
+  o publicado, sem "alterações locais".
 - **Pendente em todas:** confirmação física no **Galaxy A34 / Firefox Android** (roteiro em
-  `docs/MODO-APRESENTACAO.md`). No relato mais recente a casa abriu em aba privativa, mas travava muito.
-  A etapa 14 reduz o custo no celular, mas só o aparelho confirma.
+  `docs/MODO-APRESENTACAO.md`). Na etapa 16 o celular deixa de carregar a casa; só o aparelho confirma a
+  fluidez.
 
-A validação local está registrada em `docs/CORRECOES-E-VALIDACAO-LOCAL.md` (etapas 11 a 15): builds,
+A validação local está registrada em `docs/CORRECOES-E-VALIDACAO-LOCAL.md` (etapas 11 a 16): builds,
 artefato, servidor estático em subpasta e suítes no Chromium headless.

@@ -6,6 +6,307 @@ mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitH
 ou implantado automaticamente nesta etapa. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
 
+## Etapa 16 — celular sem casa, casa só no computador e mais leve (08/12/2026)
+
+Trabalho **local, não publicado** na `modo-teste` (HEAD = `origin/modo-teste` =
+`d71e83e1b82e09916f5d17a3d2b390c5006c38d5`, após `git fetch`; diretório de trabalho limpo no início).
+Restrições respeitadas:
+- nada staged nem commitado;
+- sem push, deploy ou mudança nas configurações do GitHub;
+- `main` e `new-implements` intocadas;
+- `backend/.env`, banco pessoal e `.venv` não lidos nem alterados (o Python do `.venv` só foi executado,
+  com `PYTHONDONTWRITEBYTECODE=1`, na API descartável);
+- sem Docker e sem dependências novas.
+
+Dois comandos meus mexeram no índice (`git mv` e `git rm --cached`) e foram desfeitos na hora com
+`git reset -- <arquivos>`: o índice terminou vazio.
+
+**Decisão de produto:** o celular deixa de ter a casa. As etapas 14–15 (casa no celular com câmera fixa,
+setas e perfil leve) ficam como histórico abaixo.
+
+### Estado real da publicação (conferido em 08/12)
+
+O site **não** serve o `d71e83e`. A execução 47743041534 publicou `d71e83e` às 03:36 UTC de 07/12, mas
+execuções **antigas** foram reexecutadas em seguida e publicaram por cima:
+- `519cc10`, na tentativa 4 da execução 47663992964, às 03:37;
+- `b9b92fe`, nos deployments do ambiente `github-pages` de 03:38, 03:45 e 03:46.
+
+Evidências:
+- `versao.json` dá 404 no site;
+- o `casa/js/config.js` servido é idêntico ao de `519cc10`, e não ao de `d71e83e`;
+- `gh api …/deployments` lista `b9b92fe` como os quatro deployments mais recentes.
+
+Qualquer teste no A34 feito desde então usou essa versão antiga.
+
+**Correção:** o job de publicação de `.github/workflows/pages-apresentacao.yml` ganhou o passo "Recusar
+publicação de commit que não é mais o topo da modo-teste":
+- `git ls-remote` do repositório público lê o topo da `modo-teste`;
+- se for diferente de `github.sha`, o job falha sem publicar;
+- o comentário do workflow e `docs/GITHUB-PAGES.md` passaram a orientar a reexecutar só a execução **mais
+  recente**.
+
+É uma mudança no arquivo do workflow, para você revisar e commitar; nada foi alterado nas configurações
+do GitHub. **Ela só vale depois de publicada:** reexecuções de execuções antigas, que não têm o passo,
+ainda podem publicar por cima até lá.
+
+### O que o celular mostra
+
+**Política única** (`src/experiencia.ts`):
+- `(hover: none) and (pointer: coarse)` → experiência **direta**; o resto → **casa**;
+- calculada uma vez, ao carregar o módulo, de forma síncrona (não há estado "desconhecido");
+- não usa User-Agent, largura nem `maxTouchPoints` isolado;
+- girar a tela, a barra do navegador ou ligar um mouse depois não trocam a experiência;
+- marca `<html data-experiencia>`;
+- sem escolha manual: não houve necessidade, e as antigas opções "câmera fixa/livre" da casa foram
+  removidas.
+
+No Chromium, o contexto só com `hasTouch` já declara ponteiro grosso. Por isso um notebook com tela de
+toque e mouse foi conferido só pelas consultas (teste Node) e no Firefox, por preferência.
+
+**Entrada direta** (`src/App.tsx` + `src/EntradaDireta.tsx` + `src/style.css`):
+- mesma composição estática da entrada aprovada: imagem do corredor e do portal, pentagrama, sangue
+  antigo e as duas lanternas;
+- título, uma frase curta e **Abrir câmera** e **Ver álbum** em destaque, com 48 px de altura;
+- o progresso;
+- a **última carta recebida**: miniatura da arte (ou o sigilo ✦ para lenda sem arte), número e nome. Ela
+  abre a posição no Álbum;
+- antes da primeira carta, um estado vazio com o próximo passo.
+
+De onde vêm os dados, sem duplicar o estado:
+- **Apresentação:** a coleção temporária da aba. `ultima()` devolve a última pela **ordem de chegada**
+  (não a de maior número). O resumo é derivado do mesmo aviso que atualiza o contador do cabeçalho, então
+  sorteio e Reiniciar mudam os dois juntos.
+- **Versão normal:** `GET /album` da conta, com a última pela `collected_at` do servidor. Sem conta, um
+  convite para entrar.
+
+Outros pontos:
+- As chamas das lanternas ficam **paradas** no celular. Medido: animadas, elas faziam a entrada recompor a
+  página inteira a 60 quadros/s em repouso.
+- Um link discreto **Versão** abre o diagnóstico: commit do `versao.json`, se havia alterações locais,
+  experiência, consultas de ponteiro/hover e tela.
+- Rolagem simples quando falta altura (paisagem baixa ou fonte grande), sem altura fixa, `overflow: hidden`
+  ou bloqueio de zoom.
+- O cabeçalho continua **Início · Álbum · Câmera**. Na apresentação ficam o aviso inicial, o progresso
+  temporário e Reiniciar.
+
+**A casa não existe no celular:**
+- `casaMontada = !SEM_CASA && …` e `entrarNaCasa` retorna logo, então o iframe não monta nem por um
+  instante;
+- nenhum preload/prefetch;
+- os avisos de carregamento e recuperação da casa e a antiga Ajuda "?" da casa não aparecem.
+
+### Recursos exclusivos da casa no celular: zero (comprovado)
+
+`tests/movel-sem-casa-browser.mjs` registra cada pedido de rede, cada iframe criado (`MutationObserver`
+desde o primeiro script) e as trilhas de câmera. Classificação: tudo em `<base>casa/` é exclusivo do
+cenário, **exceto `<base>casa/img/cartas/`** (ilustrações das cartas, compartilhadas com o Álbum e a
+recompensa).
+
+O percurso, em 390 × 844 com toque:
+1. entrada e aviso;
+2. **30 s em repouso**;
+3. Álbum → fechar → Início;
+4. três ciclos de Câmera (QR impresso, câmera simulada) → abrir baú → virar → VER NO ÁLBUM → fechar →
+   Início, conferindo o contador e a última carta. O destaque abre exatamente a carta mais recente;
+5. Reiniciar, com um `MutationObserver` conferindo que contador e destaque nunca divergiram;
+6. giro, segundo plano e recarga.
+
+Resultado: 105 pedidos, **0 recursos exclusivos da casa, 0 iframe da casa, 0 pedidos à API**. Depois de
+fechar a câmera, nenhuma trilha de vídeo continuou viva. Na rodada gravada, nenhuma das três cartas
+sorteadas tinha arte, por isso houve 0 pedidos de ilustração em `casa/img/cartas/`. O teste aceita esses
+pedidos quando aparecem.
+
+### Computador: o que mudou na casa
+
+**Retirado da casa** (código das etapas 14–15, inalcançável agora):
+- o modo toque (câmera fixa por parada, corte, véu, vigia, laço ocioso, pré-montagem da entrada, jardim
+  fixo);
+- o perfil leve;
+- a Ajuda "?" e a escolha de modo (`?modo=`, `modo-casa` no `App.tsx`);
+- as 8 texturas `*-leve.webp`.
+
+O CSS da casa voltou a ser **idêntico ao de antes da etapa 14**, mais o bloco da etapa 16.
+
+**Mantido e aplicado ao computador** (decisão por medição):
+- **Quadros da parede:** só a miniatura de 320 px; a arte maior (768 px) só no quadro em foco. Antes, em
+  telas densas, o `srcset` pedia a de 768 px para todos.
+- **Animações em degraus** (velas, lâmpadas): só atualizadas na virada do degrau (≤ 150 ms de atraso).
+  No jardim, o estilo foi de 71 para 38 ms/s.
+- **Personagens do jardim:** só escrevem `transform`/`opacity` quando mudam.
+- **Escala do palco:** só é reescrita quando muda.
+- **Chão do corredor com metade da resolução** (`chao-meia.webp`, 720 × 1024, gerado do desenho por
+  `scripts/gerar-texturas-reduzidas.mjs`), exibido no mesmo tamanho.
+- **Chão e teto em pedaços** (cada pedaço montado é uma camada 3D, 1 px atrás das marcas).
+
+**Texturas: inventário e decisão** (DPR 1; comparação visual em 1920 × 1080: `capturas/textura-*.png`):
+
+| Textura | Uso | Original | Decisão |
+| --- | --- | --- | --- |
+| `chao.webp` | chão (repetido em y, exibido a 1440 × 2048) | 1440 × 2048, 564 kB, 11,8 MB decodificados | **`chao-meia.webp` 720 × 1024, 52 kB, 2,9 MB**: em escorço fica igual ao original |
+| `estampa-*.webp` (6) | paredes (repetidas em x, exibidas a 480 × 900) | 480 × 900, 86–131 kB, 1,7 MB cada | **originais**: a 75% já perdem o grão do papel, vistas de perto |
+| `lambri.webp` | lambri (repetido em x) | 960 × 290, 51 kB, 1,1 MB | **original**: a 50%, sem `background-size` no computador, o lambri encolhia e mostrava a estampa (defeito visto na comparação) |
+| jardim (fachada, chão, árvores, mata, lua) | portão | perto do tamanho exibido; ~42 MB decodificados | sem mudança |
+
+Os originais foram preservados; as variantes são geradas do desenho procedural, sem recomprimir WebP.
+
+**Descartados com medida** (sonda na parada 6, 5 s, 1366 × 768 e 1920 × 1080):
+- `#grao` desligado: 8% menos tiles, 3% menos composição;
+- filtro do `#palco` desligado: 5% menos composição;
+- holograma ou filtros das cartas desligados: sem diferença mensurável.
+
+Todos são parte da identidade e ficaram.
+
+**Chão e teto em pedaços, custo medido (3 amostras):**
+- imagens na GPU: **−30%** (444 → 305 MB; em 1920 × 1080, 508 → 370 MB);
+- tiles: **+7%**;
+- composição: **+25–35%** (~1 ms por quadro a 30 quadros/s).
+
+Adotado pela memória, que um notebook com GPU integrada divide com o sistema; o custo fica registrado.
+
+### Medições (mesmo roteiro, mesma máquina, mesma sessão; Chromium com GPU, CPU 4×; não é o A34)
+
+Ferramentas: `tests/entrada-movel-medida.mjs` (celular) e `tests/casa-medida.mjs` (casa no computador).
+Base = `git archive d71e83e`.
+
+Celular, 390 × 844 com toque (`etapa16/{antes,depois}-movel.json`):
+
+| | antes (`d71e83e`) | depois |
+| --- | --- | --- |
+| aviso na tela / ação principal disponível | 176 / 267 ms ("Entrar na casa") | 183 / 294 ms ("Abrir câmera") |
+| bytes da entrada (11 pedidos) | 458 kB | 477 kB |
+| **entrada em repouso**: tarefas / quadros por s | 2,2 ms/s / **60** | **0,2 ms/s / 0** |
+| entrada em repouso: camadas / imagens decodificadas / JS | 3,1 / 4,3 / 4,8 MB | 3,0 / 4,2 / 5,0 MB |
+| fluxo típico daquela versão | casa → SEGUIR AS PEGADAS → 5 cartas → Álbum → Câmera → Início | Ver álbum → Câmera → Início |
+| bytes do fluxo / do cenário / pedidos do cenário | **2561 kB / 1688 kB / 78** | **244 kB / 0 / 0** |
+| entrada depois do fluxo: tarefas / quadros por s | 15,9 ms/s / 60 | 0,1 ms/s / 0 |
+| entrada depois do fluxo: imagens decodificadas / JS | 38,4 / 16,4 MB | 5,4 / 8,1 MB |
+
+A entrada já era leve antes, porque o celular só carregava a casa depois de "Entrar na casa": o tempo e
+os bytes dela praticamente não mudam. O ganho está em não montar nem baixar o cenário no fluxo, e na
+entrada parada de verdade.
+
+Casa no computador, 1366 × 768 com mouse (`etapa16/{base,depois}-computador.json`):
+
+| | antes (`d71e83e`) | depois |
+| --- | --- | --- |
+| entrada até "pronta" | 479 ms | 387 ms |
+| jardim parado: tarefas / estilo | 318 / 71 ms/s | **246 / 38 ms/s** |
+| carta parada: tarefas | 759 ms/s | 781 ms/s (igual, dentro do ruído) |
+| carta parada: tiles / imagens decodificadas / imagens na GPU | 147 / 154 / 227 MB | 141 / 148 / **190 MB** |
+| depois de 15 trocas: tiles / imagens na GPU | 303 / 525 MB | 343 / **416 MB** |
+| depois de 30 trocas: tiles / decodificadas / GPU | 269 / 131 / 482 MB | 312 / 109 / **377 MB** |
+| porta + aparição: tarefas / decodificadas / GPU | 821 ms/s / 110 / 518 MB | 799 ms/s / 78 / **372 MB** |
+| fundo do corredor e volta: tiles / decodificadas / GPU | 478 / 246 / 741 MB | 427 / 267 / **544 MB** |
+| clique → carta assentada (mediana / p95) | 2497 / 2585 ms | 2500 / 2660 ms (caminhada animada, igual) |
+| movimento do mouse → 1ª mudança (mediana / p95) | 35 / 66 ms | 34 / 64 ms |
+| ciclos (Início → casa → cartas → Álbum → Câmera → jardim): nós / intervalos / ouvintes / camadas | 705 / 2 / 160 / 67, estáveis | 689 / 2 / 154 / 67, estáveis |
+
+Leitura:
+- **Ganhos no computador:** memória de GPU 16–27% menor no corredor, imagens decodificadas até 29% menor e
+  jardim 23% menos processamento.
+- **Sem ganho:** o processamento no corredor não caiu. Ele vem do laço de ~30 Hz que mantém as animações
+  ambientes visíveis (lâmpadas, pêndulos, olhos), preservado por identidade, e a análise registrada aponta
+  para o `Layerize` como maior parcela.
+- **Piorou:** os tiles subiram depois das trocas, por causa do chão e do teto em pedaços.
+- **Fim dos ciclos:** a memória medida no fim de cada ciclo, de volta ao jardim, não mudou (o jardim não
+  foi alterado).
+- Bytes de rede, imagens decodificadas, heap JS e memória de camadas/GPU estão separados. Nenhum é número
+  do A34.
+
+### Testes
+
+| Suíte | Resultado |
+| --- | --- |
+| `tsc`; builds normal (temporário), apresentação e Pages (`versao.json` presente) | ok |
+| `npm test` (inclui o novo `tests/experiencia.test.mjs`: classificação, trava da casa no App, última carta pela chegada, casa sem sobras do modo toque, texturas, versão) | 77/77 |
+| `movel-sem-casa-browser.mjs` (nova), Chromium + Firefox 162 | 6/6 |
+| `casa-quadros` (com Firefox; celular → janela estreita com mouse) | 9/9 |
+| `casa-progressiva` | 5/5 (depois de corrigir o teste; ver abaixo) |
+| `pages-subpasta` / `apresentacao` / `enquadramento-carta` | 11/11 / 22/22 / 14/14 |
+| `cartas-duas-faces` (com Firefox; inclui a recompensa em paisagem baixa) | 15/15 |
+| site normal, API e banco descartáveis: `interface`, `navegacao` (16), `world-integration`, `cards-official`, `seguranca` (5), `inclinacao` (9), `ra-browser` (13) | aprovadas |
+
+`movel-sem-casa-browser.mjs` cobre:
+- o percurso completo acima;
+- os tamanhos 320×568, 360×640, 390×844, 412×915, 568×320 e 844×390: sem rolagem lateral, ações de 48 px
+  abaixo do cabeçalho e alcançáveis, sem sobreposição;
+- teclado: foco inicial em Abrir câmera, Enter/Escape e o diagnóstico fechando com Escape;
+- movimento reduzido;
+- computador com mouse (largo e estreito): nada do cenário antes do pedido, e a casa carrega com "Entrar
+  na casa";
+- Firefox: ponteiro grosso → direta, sem pedidos da casa; mouse → casa.
+
+**Mudanças intencionais de requisito nas suítes antigas** (a cobertura da casa no computador foi mantida):
+- **`casa-quadros` e `casa-progressiva`:** o celular com toque virou janela estreita **com mouse**. A
+  `casa-progressiva` voltou ao texto anterior à etapa 14, mais esse contexto.
+- **`navegacao`:**
+  - no laço de tamanhos, o celular confere a entrada direta e a ausência da casa;
+  - o bloco da conta, que usa a casa, foi para a janela estreita com mouse;
+  - um bloco novo no celular, com conta real, confere o convite sem conta, 0/60, e depois do sorteio 1/60
+    e a última carta pela data do servidor.
+- **`interface`:** no celular, entrada direta.
+- **`cards-official`:** no celular, a entrada direta com o total da conta e a última carta, abrindo no
+  Álbum; o computador segue com a casa.
+
+**Falhas intermediárias registradas:**
+1. A `casa-progressiva` usava `touchscreen.tap`, que exige `hasTouch`; com `hasTouch`, o contexto é
+   celular. Trocado por clique; o gesto de arrastar continua por `TouchEvent` sintético. Erro do teste.
+2. A `cards-official` tinha um segundo uso de "Entrar na casa" no percurso de celular, que eu não tinha
+   visto. Adaptado. Erro de adaptação do teste.
+3. Ao reescrever a `cards-official`, um corte de texto pegou uma ocorrência anterior e duplicou parte do
+   arquivo (erro de sintaxe). Restaurada do HEAD e refeita.
+4. Na ferramenta de medição, a espera com `pgrep -f` achava a própria linha de comando. Interrompida e
+   refeita.
+
+Nenhuma suíte foi repetida até passar sem registro.
+
+**Não testado:**
+- Galaxy A34 físico;
+- Firefox Android;
+- emulação de celular no Firefox (só as preferências de ponteiro no Firefox de computador);
+- zoom real do navegador (a fonte ampliada foi coberta pela rolagem da entrada, não medida);
+- memória de GPU de outra máquina.
+
+A câmera de QR não foi reescrita nem medida à parte nesta etapa.
+
+Evidências (ignoradas pelo Git), em `tests/artifacts/etapa16/`:
+- medições em JSON;
+- capturas de antes e depois da entrada no celular e da casa no computador;
+- capturas de todos os tamanhos e do Firefox;
+- comparação de texturas;
+- `video/percurso-celular-390x844.webm`;
+- logs das suítes.
+
+### Arquivos
+
+- **Novos:**
+  - `src/experiencia.ts`, `src/EntradaDireta.tsx`;
+  - `public/casa/img/texturas/chao-meia.webp`;
+  - `scripts/gerar-texturas-reduzidas.mjs` (substitui `gerar-texturas-leves.mjs`);
+  - `tests/movel-sem-casa-browser.mjs`, `tests/experiencia.test.mjs`, `tests/casa-medida.mjs` (substitui
+    `casa-mobile-medida.mjs`), `tests/entrada-movel-medida.mjs`.
+- **Alterados:**
+  - workflow: `.github/workflows/pages-apresentacao.yml`;
+  - site: `src/App.tsx`, `src/style.css`, `src/apresentacao/colecao-temporaria.{js,d.ts}`;
+  - casa: `public/casa/{index.html, css/estilo.css}`, `public/casa/js/{config,corredor,main,jardim,planta,easter-eggs,texturas,cartas}.js`;
+  - testes: `casa-quadros`, `casa-progressiva`, `navegacao`, `interface`, `cards-official`;
+  - documentação: `README.md`, `public/casa/LEIA-ME.md` e, em `docs/`, `GITHUB-PAGES.md`,
+    `MODO-APRESENTACAO.md`, `DESEMPENHO.md`, `CHECKLIST-CELULAR.md` e este arquivo.
+- **Removidos:**
+  - as 8 texturas `public/casa/img/texturas/*-leve.webp`;
+  - `scripts/gerar-texturas-leves.mjs`;
+  - `tests/casa-mobile-browser.mjs`, `tests/casa-mobile-medida.mjs`, `tests/casa-mobile.test.mjs`.
+
+**Blocos para levar depois à `new-implements`** (sem transferir agora):
+- `src/experiencia.ts`;
+- `src/EntradaDireta.tsx` e o CSS "Etapa 16" de `src/style.css`;
+- a trava `SEM_CASA` e o resumo da coleção em `src/App.tsx`, adaptando o `GET /album` dela;
+- `ultima()` da coleção temporária (se ela tiver apresentação);
+- o plugin `versaoDoBuild` do `vite.config.ts`;
+- a trava de commit antigo no workflow;
+- a casa (só se ela tiver a casa): `arteDoQuadro` e as miniaturas em `cartas.js`, as animações em degraus
+  em `config.js`, `chao-meia.webp` com o gerador, e o CSS do chão/teto em pedaços.
+
 ## Etapa 15 — vídeo do A34: versão publicada, câmera realmente fixa e casa mais leve (07/12/2026)
 
 Trabalho **local** na `modo-teste`, por cima das etapas 13 e 14:

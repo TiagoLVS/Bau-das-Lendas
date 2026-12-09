@@ -70,21 +70,14 @@ Bau.planta = (function () {
     el('path', { d: 'M0 0 L-18 -44 A48 48 0 0 1 18 -44 Z', fill: 'rgba(217,162,74,.18)', stroke: 'rgba(217,162,74,.55)', 'stroke-width': 1 }, voce);
     el('circle', { r: 4.5, fill: '#d9a24a', stroke: '#0b0a09', 'stroke-width': 1.5 }, voce);
 
-    // Toque (etapa 14): sem laço próprio; o corredor chama tique() quando algo muda (corte, vigia).
-    if (Bau.modoToque) tique();
-    else requestAnimationFrame(atualizar);
+    requestAnimationFrame(atualizar);
   }
 
   function marcarVisto(i) { vistos.add(i); }
 
   let ultimoVoce = '', ultimasCartas = '';
   let parada = false, encerrado = false, rafId = 0, antes = 0;
-  Bau.aoRetomar.push(function () { if (parada && !encerrado && !Bau.modoToque) { parada = false; rafId = requestAnimationFrame(atualizar); } });
-  // Uma atualização sem reagendar (modo toque). Só escreve o que mudou.
-  function tique() {
-    if (encerrado || !voce || !Bau.livre()) return;
-    desenhar();
-  }
+  Bau.aoRetomar.push(function () { if (parada && !encerrado) { parada = false; rafId = requestAnimationFrame(atualizar); } });
   function atualizar(agora) {
     rafId = 0;
     if (encerrado) return;
@@ -135,5 +128,5 @@ Bau.planta = (function () {
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   }
 
-  return { montar, marcarVisto, encerrar, tique };
+  return { montar, marcarVisto, encerrar };
 })();

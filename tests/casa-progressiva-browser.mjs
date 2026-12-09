@@ -100,7 +100,9 @@ try {
 
   // 2. Caminhada, salto ao fundo, volta, toque, recriação de trechos e ciclos repetidos sem acúmulo
   await diag.etapa('caminhada-cache-ciclos', async () => {
-    const ctx = await diag.contexto(browser, 'caminhada', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })
+    // Etapa 16: a casa só existe no computador; janela estreita com mouse (o toque sintético abaixo representa
+    // um computador com tela de toque).
+    const ctx = await diag.contexto(browser, 'caminhada', { viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
     const page = await ctx.newPage()
     const erros = []
     page.on('pageerror', e => erros.push(e.message))
@@ -112,22 +114,15 @@ try {
       await page.getByRole('button', { name: 'Entrar na casa' }).click()
       let casa = await esperarCasa(page)
 
-      // Gesto por toque no jardim. Etapa 14: no celular (modo toque) arrastar NÃO anda mais (a câmera é
-      // fixa e só as setas/SEGUIR AS PEGADAS mudam a parada); no computador com toque, arrastar ainda anda.
+      // Gesto por toque no jardim (arrastar para cima anda para frente)
       const box = await page.locator('.casa-moldura').boundingBox()
       const zAntesToque = await casa.evaluate(() => Bau.corredor.estado.alvoZ)
-      const modoToque = await casa.evaluate(() => Bau.corredor.modoToque === true)
-      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)   // etapa 16: contexto sem hasTouch (com ele, seria celular)
       await casa.evaluate(() => {
         window.dispatchEvent(new TouchEvent('touchstart', { touches: [new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: 500 })] }))
         window.dispatchEvent(new TouchEvent('touchend', { changedTouches: [new Touch({ identifier: 1, target: document.body, clientX: 200, clientY: 320 })] }))
       })
-      if (modoToque) {
-        await page.waitForTimeout(600)
-        assert.equal(await casa.evaluate(() => Bau.corredor.estado.alvoZ), zAntesToque, 'modo toque: arrastar não caminha')
-      } else {
-        await casa.waitForFunction(z0 => Bau.corredor.estado.alvoZ > z0 + 200, zAntesToque, { timeout: 5000 })
-      }
+      await casa.waitForFunction(z0 => Bau.corredor.estado.alvoZ > z0 + 200, zAntesToque, { timeout: 5000 })
 
       // Entrar no corredor, ir ao fundo (59) e voltar à carta 2
       await casa.evaluate(() => Bau.corredor.entrar())
@@ -162,14 +157,7 @@ try {
       await casa.evaluate(() => Bau.corredor.sair())
       await casa.waitForFunction(() => Bau.jardim.montado && document.querySelectorAll('.j-palco').length === 5 && document.querySelectorAll('.j-ator').length === 2, null, { timeout: 10000 })
 
-      // Nós da casa fora do corredor (#mundo fica invisível no jardim). No modo toque (etapa 14) os trechos
-      // da 1ª parada podem estar pré-montados, ocultos, para a entrada não criar tudo de uma vez: contados à
-      // parte e limitados à janela da 1ª parada.
-      medicoesCiclo.push(await casa.evaluate(() => {
-        const todos = document.querySelectorAll('*').length, corredor = document.querySelectorAll('#mundo *').length
-        const ativos = Bau.trechos.ativos()
-        return { nos: Bau.corredor.modoToque ? todos - corredor : todos, corredorOculto: Bau.corredor.modoToque ? corredor : 0, ativos }
-      }))
+      medicoesCiclo.push(await casa.evaluate(() => ({ nos: document.querySelectorAll('*').length, ativos: Bau.trechos.ativos() })))
 
       // Voltar ao início
       await page.getByRole('navigation', { name: 'Principal' }).getByRole('button', { name: 'Início' }).click()
@@ -180,10 +168,8 @@ try {
     for (const m of medicoesCiclo) {
       assert.ok(m.ativos.emCache <= m.ativos.limiteCache, `cache limitado: ${JSON.stringify(m.ativos)}`)
       assert.ok(m.nos < 950, `nós limitados ao voltar ao portão: ${m.nos}`)
-      if (m.corredorOculto) assert.ok(m.ativos.montados <= 4, `toque: só a janela da 1ª parada pré-montada no jardim: ${JSON.stringify(m.ativos)}`)
     }
     assert.ok(medicoesCiclo[2].nos <= medicoesCiclo[0].nos + 20, `sem acúmulo entre ciclos: ${JSON.stringify(medicoesCiclo)}`)
-    assert.ok(medicoesCiclo[2].corredorOculto <= medicoesCiclo[0].corredorOculto + 20 || medicoesCiclo[0].corredorOculto === 0, `sem acúmulo no corredor oculto: ${JSON.stringify(medicoesCiclo)}`)
     assert.deepEqual(erros, [])
     ok(`3 ciclos completos sem acúmulo (${medicoesCiclo.map(m => m.nos).join(' → ')} nós), toque, portas, retomada com jardim adiado e retorno ao jardim`)
     await diag.fechar(ctx)

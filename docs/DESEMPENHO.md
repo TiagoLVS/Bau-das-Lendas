@@ -9,6 +9,23 @@ físico e nenhum Firefox foram medidos**; "celular" abaixo é **emulação** no 
 390×844 com toque) e "CPU 4×" é a desaceleração de CPU do DevTools.
 
 
+## Etapa 16 (08/12/2026): celular sem casa; casa só no computador e mais leve
+
+- **Celular:** a casa não é carregada (`src/experiencia.ts`).
+  - O fluxo típico baixa 244 kB e nada do cenário, contra 2561 kB (1688 kB do cenário) quando o celular
+    ainda entrava na casa.
+  - Em repouso, a entrada pede 0 quadros/s; antes, as chamas animadas faziam 60 quadros/s.
+- **Computador (CPU 4×, 1366 × 768):**
+  - imagens na GPU 16–27% menores no corredor (chão e teto em pedaços);
+  - chão com metade da resolução, gerado do desenho (11,8 → 2,9 MB decodificados);
+  - miniaturas nos quadros da parede;
+  - no jardim, processamento −23% (animações em degraus).
+- **Não melhorou:**
+  - o processamento contínuo do corredor (laço de ~30 Hz das animações ambientes, preservado);
+  - os tiles rasterizados subiram ~13% depois de trocas, custo do chão e teto em pedaços.
+
+Tabelas completas e decisões em `docs/CORRECOES-E-VALIDACAO-LOCAL.md`, etapa 16.
+
 ## Etapa 15 (07/12/2026): versão publicada, jardim fixo, texturas menores e chão/teto em pedaços
 
 O vídeo do A34 (06/12, 22:54) foi gravado com a versão publicada `519cc10`, anterior à etapa 14. O `main.js`

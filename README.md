@@ -16,6 +16,11 @@ npm install            # só na primeira vez
 npm run apresentar     # abre http://localhost:5176
 ```
 
+**Celular (etapa 16):** no celular/tablet usado por toque a entrada é direta — **Abrir câmera**, **Ver
+álbum**, o progresso da coleção e a última carta recebida — e **a casa (jardim e corredor) não é
+carregada**. No computador, a casa continua disponível pelo botão **Entrar na casa**. Um link discreto
+**Versão** na entrada mostra o commit publicado e a experiência escolhida.
+
 Sem conta, login, API, banco ou Docker, e **sem limite diário**. Ao abrir, um aviso explica que é
 um modo de testes com progresso temporário (**Entendi, continuar**). Câmera → aponte para o QR de
 **`IMPRESSAO/QR-APRESENTACAO-A4.pdf`** (impresso em tamanho real) → **ABRIR BAÚ**, e
@@ -37,7 +42,8 @@ celular (HTTPS) e testes: [docs/MODO-APRESENTACAO.md](docs/MODO-APRESENTACAO.md)
 - **Início:** abertura leve com o corredor e o portal da entrada original (imagem
   pré-renderizada da cena 3D da `main`), com um pentagrama gasto no piso, sangue antigo nas
   paredes e duas lanternas de parede acesas (camadas estáticas; só as duas chamas oscilam), título e
-  **Entrar na casa**, sem casa,
+  **Entrar na casa** (no computador; no celular, **Abrir câmera**, **Ver álbum**, progresso e última
+  carta — etapa 16), sem casa,
   personagens, áudio nem animações contínuas. **Entrar na casa** carrega a casa da `main`
   (`public/casa/`) sob o cabeçalho, com aviso de carregamento e **Tentar novamente** se
   falhar. Clicar num quadro da parede ou em **VER NO ÁLBUM** abre aquela carta no livro

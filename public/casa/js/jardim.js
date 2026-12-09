@@ -397,8 +397,6 @@ Bau.jardim = (function () {
         if (fora && !P[k].isConnected) { if (k === 'chao') cena.insertBefore(P[k], el.mundo); else cena.appendChild(P[k]); }
         else if (!fora && P[k].isConnected) P[k].remove();
       });
-      // Personagens (timer do modo toque): param junto com o jardim fora da tela.
-      if (!fora) encerrar();
       Bau.animacoes?.revisar();
     }
     const verCorredor = e.camZ > -2600;
@@ -425,10 +423,6 @@ Bau.jardim = (function () {
     const passouVaranda = e.camZ > -1230;
     ['coluna0', 'coluna1', 'telhado'].forEach(function (k) { el[k].style.visibility = passouVaranda ? 'hidden' : ''; });
 
-    // Toque (etapa 15): câmera fixa no portão → o laço da casa para e só os personagens andam, por um
-    // timer leve (atoresLeves). Medido: como animação do navegador (WAAPI) eles custavam quase nada de
-    // processamento, mas dobravam a memória de camadas (rasterizadas na maior escala do trajeto).
-    if (Bau.modoToque) { atoresLeves(e); return; }
     moverAtores(e, agora);
   }
 
@@ -447,28 +441,10 @@ Bau.jardim = (function () {
     });
   }
 
-  // Toque: os personagens andam a ~15 atualizações/s enquanto o jardim está na tela e a aba livre; o
-  // resto do jardim (câmera, fachada, chão, cenário) fica parado. Para sozinho fora do jardim.
-  const ATORES_MS = 66;
-  let timerAtores = 0, estadoAtores = null;
-  function atoresLeves(e) {
-    estadoAtores = e;
-    if (timerAtores) return;
-    timerAtores = setInterval(function () {
-      if (!el.fora || !estadoAtores || !document.contains(el.chapeu)) { clearInterval(timerAtores); timerAtores = 0; return; }
-      if (!Bau.livre()) { clearInterval(timerAtores); timerAtores = 0; return; }   // Bau.retomar volta
-      moverAtores(estadoAtores, performance.now());
-    }, ATORES_MS);
-    moverAtores(e, performance.now());
-  }
-  function encerrar() { if (timerAtores) { clearInterval(timerAtores); timerAtores = 0; } }
-  if (Bau.aoRetomar) Bau.aoRetomar.push(function () { if (Bau.modoToque && el.fora && estadoAtores && !timerAtores) atoresLeves(estadoAtores); });
-
   function preparar(kit) { K = kit; }
 
   return {
-    preparar, montar, montarEssencial, montarDistante, atualizar, encerrar, caminhoX, INICIO, FACHADA,
-    get timerAtores() { return timerAtores !== 0; },
+    preparar, montar, montarEssencial, montarDistante, atualizar, caminhoX, INICIO, FACHADA,
     get montado() { return essencialMontado; },
     get distanteMontado() { return distanteMontado; }
   };

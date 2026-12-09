@@ -83,7 +83,6 @@
     <div class="rodape-dir">
       <span id="dica">MOVA O MOUSE PARA OLHAR · ROLE PARA CAMINHAR</span>
       <button type="button" id="btn-som" aria-pressed="false">SOM: DESLIGADO</button>
-      <button type="button" id="btn-ajuda" aria-haspopup="dialog" aria-controls="ajuda" aria-expanded="false" aria-label="Ajuda e diagnóstico da casa">?</button>
     </div>
   </footer>
 
@@ -91,22 +90,6 @@
 
   <div id="aviso" role="status" aria-live="polite"></div>
 
-  <!-- Ajuda (etapa 15): como usar, câmera fixa/livre (só nesta aba) e diagnóstico técnico recolhido. -->
-  <div id="ajuda" role="dialog" aria-modal="true" aria-labelledby="ajuda-titulo" hidden>
-    <div class="ajuda-caixa">
-      <h2 id="ajuda-titulo">Ajuda</h2>
-      <p id="ajuda-uso"></p>
-      <fieldset class="ajuda-modo">
-        <legend>Câmera da casa <small>(vale só nesta aba)</small></legend>
-        <button type="button" data-modo="toque" aria-pressed="false">Fixa · modo leve<small>setas, para celular</small></button>
-        <button type="button" data-modo="computador" aria-pressed="false">Livre<small>mouse e roda, para computador</small></button>
-      </fieldset>
-      <details class="ajuda-diagnostico">
-        <summary>Diagnóstico</summary>
-        <dl id="ajuda-dados"></dl>
-      </details>
-      <button type="button" id="ajuda-fechar">FECHAR</button>
-    </div>
   </div>
 
   <!-- ============ SÍMBOLOS SVG REUTILIZADOS ============ -->

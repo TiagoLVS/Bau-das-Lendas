@@ -73,6 +73,8 @@ export function criarColecaoTemporaria({ lendas, raridades, randbelow = randbelo
     tem: id => cartas.has(id),
     // Cartas na ordem do catálogo (posição 1 a 60).
     cartas: () => catalogo.filter(l => cartas.has(l.id)).map(l => cartas.get(l.id)),
+    // Última carta recebida de verdade (ordem de chegada do Map), não a de maior número; null sem cartas.
+    ultima: () => { let u = null; for (const c of cartas.values()) u = c; return u; },
     // Uma abertura (um toque válido). Repetir a mesma chave devolve o mesmo resultado, sem carta extra.
     // Chave de outra rodada (antes de reiniciar) → null: nada é sorteado.
     sortear(chave, rodadaDoPedido) {

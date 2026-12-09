@@ -1,18 +1,19 @@
-// Medida repetível do custo da casa no celular (etapa 14): o MESMO roteiro para qualquer build do Pages,
-// para comparar antes × depois nas mesmas condições. Não é teste de aprovação: só mede e grava.
-//  - Chromium com GPU (ANGLE/EGL desta máquina), emulação de celular (toque, isMobile) e CPU
-//    desacelerada (padrão 4×). NÃO equivale ao Galaxy A34/Firefox: é comparação relativa.
-//  - Roteiro: entrada (até "pronta") → jardim parado → SEGUIR AS PEGADAS até a 1ª carta → carta parada →
-//    N toques em "próxima" (resposta e assentamento de cada toque) → carta parada → Álbum e volta →
-//    ir ao fundo e voltar → retrato.
-//  - Em cada janela parada: trabalho de renderização (trace: quadros desenhados, pinturas, rasterizações,
-//    commits), tempo de script/estilo/layout (Performance.getMetrics), laços da casa (requestAnimationFrame
-//    e escritas do transform da câmera), nós, imagens, animações e camadas compostas (LayerTree).
-// Uso: node tests/casa-mobile-medida.mjs <pasta-do-build-pages> <rótulo> [saida.json]
-//   BAU_MEDIDA_CPU=4 (desaceleração)  BAU_MEDIDA_TOQUES=15  BAU_MEDIDA_PORTA=5297  BAU_MEDIDA_TELA=390x844
-//   BAU_MEDIDA_SORTEIOS=1  deixa as aparições, portas e easter eggs sorteados acontecerem (padrão: desligados,
-//                          para as janelas paradas serem comparáveis entre builds; o custo deles é medido à parte
-//                          com uma aparição e uma porta forçadas)
+// Medida repetível do custo da CASA NO COMPUTADOR (etapa 16; a casa não existe mais no celular). O mesmo
+// roteiro para qualquer build do Pages, para comparar antes × depois nas mesmas condições. Não é teste de
+// aprovação: só mede e grava.
+//  - Chromium com GPU (ANGLE/EGL desta máquina), janela de computador com MOUSE (sem toque), CPU opcionalmente
+//    desacelerada (padrão 4×). Comparação relativa entre builds, não promessa de FPS.
+//  - Roteiro: entrada ("Entrar na casa" até "pronta") → jardim parado → SEGUIR AS PEGADAS até a 1ª carta →
+//    carta parada → 15 cliques em "próxima" (resposta e assentamento) → parada → mais 15 → parada → olhar
+//    com o mouse (resposta) → porta + aparição forçadas → Álbum e volta → fundo do corredor e volta →
+//    ciclos Início → Entrar → cartas → Álbum → Câmera → casa.
+//  - Em cada janela: trabalho de renderização (trace), script/estilo/layout (Performance.getMetrics), quadros
+//    pedidos pela casa, nós, imagens, animações, timers e ouvintes, camadas (LayerTree) e memória por
+//    alocador (memory-infra: camadas rasterizadas, imagens decodificadas, imagens na GPU, heaps de JS/DOM).
+// Uso: node tests/casa-medida.mjs <pasta-do-build-pages> <rótulo> [saida.json]
+//   BAU_MEDIDA_CPU=4  BAU_MEDIDA_TOQUES=15  BAU_MEDIDA_PORTA=5297  BAU_MEDIDA_TELA=1366x768  BAU_MEDIDA_CICLOS=3
+//   BAU_MEDIDA_SORTEIOS=1  deixa aparições, portas e easter eggs sorteados acontecerem (padrão: desligados nas
+//                          janelas paradas; uma porta e uma aparição são medidas à parte, forçadas)
 import { chromium } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -24,13 +25,13 @@ if (!PASTA) { console.error('uso: node tests/casa-mobile-medida.mjs <pasta> <ró
 const BASE = '/Bau-das-Lendas/'
 const CPU = Number(process.env.BAU_MEDIDA_CPU || 4)
 const TOQUES = Number(process.env.BAU_MEDIDA_TOQUES || 15)
-const [LARG, ALT] = (process.env.BAU_MEDIDA_TELA || '390x844').split('x').map(Number)
+const [LARG, ALT] = (process.env.BAU_MEDIDA_TELA || '1366x768').split('x').map(Number)
 const PARADO_MS = 5000
 const gpu = ['--use-angle=gl-egl', '--ignore-gpu-blocklist']
 
 const servidor = await servirEstatico({ pasta: PASTA, porta: Number(process.env.BAU_MEDIDA_PORTA || 5297), base: BASE })
 const site = servidor.origem + BASE
-const diag = await criarDiagnostico({ suite: 'casa-mobile-medida', origem: site, build: { pasta: PASTA, rotulo: ROTULO },
+const diag = await criarDiagnostico({ suite: 'casa-medida', origem: site, build: { pasta: PASTA, rotulo: ROTULO },
   navegador: { motor: 'chromium', args: gpu, cpu: CPU, tela: `${LARG}x${ALT}` } })
 const r = { rotulo: ROTULO, pasta: PASTA, cpu: CPU, tela: `${LARG}x${ALT}`, quando: new Date().toISOString() }
 const mediana = v => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null }
@@ -39,7 +40,7 @@ const p95 = v => { const s = [...v].sort((a, b) => a - b); return s.length ? s[M
 const browser = await chromium.launch({ headless: true, args: gpu })
 let falha = null
 try {
-  const ctx = await browser.newContext({ viewport: { width: LARG, height: ALT }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, reducedMotion: 'no-preference' })
+  const ctx = await browser.newContext({ viewport: { width: LARG, height: ALT }, deviceScaleFactor: 1, reducedMotion: 'no-preference' })
   await ctx.route('**/api/**', rota => rota.abort())
   // Em todos os quadros: conta requestAnimationFrame (laços da página) e guarda o início real das tarefas longas.
   await ctx.addInitScript(() => {
@@ -191,8 +192,8 @@ try {
     console.log(nome, JSON.stringify(r[nome]))
     return r[nome]
   }
-  // Um toque real (touchscreen) em "próxima": resposta = do toque à 1ª mudança do transform da câmera;
-  // assentou = da mudança à última mudança (pose parada por 300 ms).
+  // Um clique real do mouse: resposta = do clique à 1ª mudança do transform da câmera; assentou = até a última
+  // mudança (pose parada por 300 ms).
   async function tocar(casa, seletor) {
     await casa.evaluate(() => {
       window.__toque = new Promise(ok => {
@@ -204,7 +205,7 @@ try {
           const cur = mundo.style.transform
           if (t0 !== null && cur !== ult) { ult = cur; ultMud = performance.now(); if (primeira === null) primeira = ultMud - t0 }
           const ref = ultMud ?? t0
-          if (t0 !== null && ((ultMud !== null && performance.now() - ultMud > 300) || performance.now() - t0 > 8000)) {
+          if (t0 !== null && ((ultMud !== null && performance.now() - ultMud > 300) || performance.now() - t0 > 20000)) {
             ok({ resposta: primeira === null ? null : Math.round(primeira), assentou: ultMud === null ? null : Math.round(ultMud - t0), longas: window.__longas.slice(longas0), ref })
             return
           }
@@ -214,7 +215,7 @@ try {
       })
     })
     const b = await casa.locator(seletor).boundingBox()            // já em coordenadas da página
-    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
     return casa.evaluate(() => window.__toque)
   }
 
@@ -273,6 +274,30 @@ try {
   r.navegacao2 = { toques: toques2.length, indiceFinal: await casa.evaluate(() => Bau.corredor.estado.i), assentouMediana: mediana(ass2), assentouP95: p95(ass2) }
   await parado(casa, 'paradaDepois30Trocas')
 
+  // 6a. Olhar com o mouse: do movimento à 1ª mudança da câmera e até assentar (10 movimentos de lado a lado).
+  const olhares = []
+  const moldura = await page.locator('.casa-moldura').boundingBox()
+  for (let k = 0; k < 10; k++) {
+    await casa.evaluate(() => {
+      window.__olhar = new Promise(ok => {
+        const mundo = document.getElementById('mundo'); let ult = mundo.style.transform, t0 = null, primeira = null, ultMud = null
+        window.addEventListener('pointermove', ev => { if (t0 === null) t0 = ev.timeStamp }, { capture: true })
+        const f = () => {
+          const cur = mundo.style.transform
+          if (t0 !== null && cur !== ult) { ult = cur; ultMud = performance.now(); if (primeira === null) primeira = ultMud - t0 }
+          if (t0 !== null && ((ultMud !== null && performance.now() - ultMud > 300) || performance.now() - t0 > 6000)) { ok([primeira === null ? null : Math.round(primeira), ultMud === null ? null : Math.round(ultMud - t0)]); return }
+          requestAnimationFrame(f)
+        }
+        requestAnimationFrame(f)
+      })
+    })
+    await page.mouse.move(moldura.x + (k % 2 ? 60 : moldura.width - 60), moldura.y + moldura.height / 2, { steps: 3 })
+    olhares.push(await casa.evaluate(() => window.__olhar))
+  }
+  const resp = olhares.map(o => o[0]).filter(v => v !== null), ass = olhares.map(o => o[1]).filter(v => v !== null)
+  r.olhar = { respostaMediana: mediana(resp), respostaP95: p95(resp), assentouMediana: mediana(ass), assentouP95: p95(ass) }
+  console.log('olhar', JSON.stringify(r.olhar))
+
   // 6b. Uma aparição (escrita na parede) e uma porta forçadas, paradas: o custo enquanto elas acontecem.
   await casa.evaluate(() => { Bau.aparicoes.escrita(); const p = Bau.decor.portas.find(x => Math.abs(x.cfg.prof - Bau.corredor.estado.camZ) < 1400); if (p) Bau.decor.clicarPorta(p.cfg.id) })
   await parado(casa, 'aparicaoEPorta')
@@ -301,7 +326,7 @@ try {
   //    No fim de cada ciclo, de volta ao jardim (Início + Entrar), parado: recursos devem estabilizar.
   r.ciclos = []
   const nav = page.getByRole('navigation', { name: 'Principal' })
-  for (let c = 0; c < Number(process.env.BAU_MEDIDA_CICLOS || 5); c++) {
+  for (let c = 0; c < Number(process.env.BAU_MEDIDA_CICLOS || 3); c++) {
     await nav.getByRole('button', { name: 'Início' }).click()
     await page.getByRole('button', { name: 'Entrar na casa' }).click()
     casa = await esperarCasa()

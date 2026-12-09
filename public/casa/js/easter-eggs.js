@@ -24,8 +24,7 @@ Bau.eggs = (function () {
   /* ---------- 1. Chapeuzinho… e depois o lobo ---------- */
   function atravessar(simbolo, w, h, viewBox, atraso) {
     const C = Bau.corredor;
-    // Toque (câmera fixa virada para a parede): atravessam mais perto, ao lado do quadro em foco.
-    const prof = Math.min(C.estado.camZ + (Bau.modoToque ? 700 : 1500), C.D - 300);
+    const prof = Math.min(C.estado.camZ + 1500, C.D - 300);
     const caixa = C.adicionar('div', '', `left:0;top:${900 - h}px;width:1440px;height:${h}px;transform:translateZ(-${prof}px)`);
     const anda = C.adicionar('div', '', `left:0;bottom:0;animation:atravessar 9s linear ${atraso}s both`, caixa);
     anda.innerHTML = `<svg class="balanco" width="${w}" height="${h}" viewBox="${viewBox}"><use href="#${simbolo}"/></svg>`;
