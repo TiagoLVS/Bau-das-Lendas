@@ -20,7 +20,7 @@
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { criarDiagnostico } from './diagnostico.mjs'
 
@@ -43,10 +43,15 @@ for (let i = 0; ; i++) {
 }
 
 // Câmera simulada: o PNG impresso do QR desenhado num vídeo 1280×720, com tamanho e posição ajustáveis.
+// (7F.1) O init script também roda no about:blank inicial da página (contexto não seguro, sem
+// navigator.mediaDevices): só esse documento auxiliar é pulado. Em qualquer outro documento sem a API, a
+// atribuição continua lançando (preparação incompleta não é aceita). __camera.instalado/chamadas confirmam o mock.
 function cameraSimulada(src) {
+  if (!navigator.mediaDevices && location.href === 'about:blank' && !window.isSecureContext) return
   const image = new Image(); image.src = src
-  window.__camera = { qr: { x: 390, y: 110, lado: 500 } }
+  window.__camera = { qr: { x: 390, y: 110, lado: 500 }, instalado: false, chamadas: 0 }
   navigator.mediaDevices.getUserMedia = async () => {
+    window.__camera.chamadas++
     await image.decode()
     const c = document.createElement('canvas'); c.width = 1280; c.height = 720
     const x = c.getContext('2d')
@@ -54,6 +59,7 @@ function cameraSimulada(src) {
     pintar(); setInterval(pintar, 50)
     return c.captureStream(20)
   }
+  window.__camera.instalado = true
 }
 const QR = `data:image/png;base64,${readFileSync('IMPRESSAO/QR-APRESENTACAO.png').toString('base64')}`
 
@@ -111,6 +117,7 @@ const areaUtil = frame => frame.evaluate(() => {
 
 const browser = await chromium.launch({ headless: true, args: gpu })
 let falha = null
+const mocks = []   // (7F.1) estado do mock por contexto
 async function abrirCameraEm(nome, opcoes) {
   const ctx = await diag.contexto(browser, nome, opcoes)
   await ctx.route('**/api/**', r => r.abort())
@@ -124,6 +131,10 @@ async function abrirCameraEm(nome, opcoes) {
   await frame.waitForFunction(() => Number(document.documentElement.dataset.rodada) > 0)
   await frame.locator('#start').click()
   await frame.waitForFunction(() => document.documentElement.dataset.leitura === 'ativa', null, { timeout: 20000 })
+  // (7F.1) preparação: no iframe da câmera, o mock está instalado e o fluxo simulado foi pedido
+  const mock = await frame.evaluate(() => ({ instalado: window.__camera?.instalado === true, chamadas: window.__camera?.chamadas ?? 0, url: location.pathname }))
+  assert.ok(mock.instalado && mock.chamadas >= 1, `câmera simulada não instalada/usada no iframe da câmera: ${JSON.stringify(mock)}`)
+  mocks.push({ contexto: nome, ...mock })
   return { ctx, page, frame }
 }
 // Uma abertura medida. `durante` roda no meio da subida (ex.: girar a tela).
@@ -385,6 +396,7 @@ try {
   ok('título: reiniciar, suspender e fechar/reabrir a câmera no meio da animação — título restaurado, nenhuma carta antiga reaparece, a abertura seguinte funciona')
 } catch (erro) { falha = erro }
 
+try { writeFileSync(join(diag.pasta, 'camera-simulada.json'), JSON.stringify(mocks, null, 2)) } catch { /* pasta */ }
 await diag.finalizar(falha)
 await browser.close().catch(e => console.error('aviso: fechar o navegador falhou:', e.message))
 servidor.kill()

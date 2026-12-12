@@ -5,7 +5,8 @@
 //    falharam e respostas HTTP ≥ 400;
 //  - trace do Playwright de cada contexto, iniciado ANTES das ações e gravado antes de fechar, inclusive
 //    numa exceção; na falha, também captura de tela e estado de cada página (URL, data-*, iframes).
-//    Sucesso: traces descartados (BAU_TEST_TRACE=sempre para guardar sempre);
+//    Sucesso: traces descartados (BAU_TEST_TRACE=sempre para guardar sempre). BAU_TEST_TRACE=nao (uso
+//    explícito) não inicia o trace (nem screenshots/snapshots contínuos); captura e estado na falha continuam;
 //  - fila: suítes que usam GPU esperam a outra terminar (tests/artifacts/.fila-navegador.lock), para não
 //    disputar a GPU; BAU_TEST_SEM_FILA=1 desliga a espera (fica registrado);
 //  - BAU_TEST_FALHA_CONTROLADA=<etapa>: falha proposital depois dessa etapa, para conferir esta coleta.
@@ -18,6 +19,7 @@ import { join } from 'node:path'
 
 const RAIZ = 'tests/artifacts/diagnostico'
 const FILA = 'tests/artifacts/.fila-navegador.lock'
+const SEM_TRACE = process.env.BAU_TEST_TRACE === 'nao'   // opção explícita; padrão: trace ligado
 const vivo = pid => { try { process.kill(pid, 0); return true } catch { return false } }
 const agora = () => new Date().toISOString()
 const processosDeNavegador = () => {
@@ -63,7 +65,7 @@ export async function criarDiagnostico({ suite, origem, build = null, navegador 
     suite, rodada, pid: process.pid, inicio: agora(), fim: null, resultado: 'em andamento',
     origem, porta: origem ? new URL(origem).port : null, build, navegador, node: process.version,
     cargaInicial: carga(), cargaNaFalha: null, fila: process.env.BAU_TEST_SEM_FILA === '1' ? 'desligada' : 'sequencial',
-    falhaControlada, etapas: [], ultimaAcao: null, ultimaVerificacao: null,
+    falhaControlada, trace: SEM_TRACE ? 'desligado (BAU_TEST_TRACE=nao)' : 'ligado', etapas: [], ultimaAcao: null, ultimaVerificacao: null,
     console: [], pageerrors: [], requisicoesFalhas: [], respostasHttp: [], erro: null, artefatos: [],
   }
   const contextos = new Map()                    // contexto → nome
@@ -85,7 +87,7 @@ export async function criarDiagnostico({ suite, origem, build = null, navegador 
     async contexto(browser, nome, opcoes = {}) {
       const contexto = await browser.newContext(opcoes)
       contextos.set(contexto, nome)
-      await contexto.tracing.start({ name: `${suite}-${nome}`, title: `${suite} · ${nome}`, screenshots: true, snapshots: true, sources: true })
+      if (!SEM_TRACE) await contexto.tracing.start({ name: `${suite}-${nome}`, title: `${suite} · ${nome}`, screenshots: true, snapshots: true, sources: true })
       contexto.on('page', page => observarPagina(nome, page))
       contexto.on('requestfailed', r => relatorio.requisicoesFalhas.push({ quando: agora(), contexto: nome, etapa: etapaAtual, url: r.url(), motivo: r.failure()?.errorText }))
       contexto.on('response', r => {
@@ -98,7 +100,8 @@ export async function criarDiagnostico({ suite, origem, build = null, navegador 
       const nome = contextos.get(contexto)
       contextos.delete(contexto)
       try {
-        if (process.env.BAU_TEST_TRACE === 'sempre') { const arq = join(pasta, `trace-${nome}.zip`); await contexto.tracing.stop({ path: arq }); relatorio.artefatos.push(arq) }
+        if (SEM_TRACE) { /* trace não iniciado */ }
+        else if (process.env.BAU_TEST_TRACE === 'sempre') { const arq = join(pasta, `trace-${nome}.zip`); await contexto.tracing.stop({ path: arq }); relatorio.artefatos.push(arq) }
         else await contexto.tracing.stop()
       } catch (e) { log(`aviso: trace de ${nome} não encerrado: ${e.message}`) }
       await contexto.close().catch(e => log(`aviso: fechar ${nome}: ${e.message}`))
@@ -148,6 +151,7 @@ export async function criarDiagnostico({ suite, origem, build = null, navegador 
       for (const [contexto, nome] of contextos) {
         const guardar = erro || process.env.BAU_TEST_TRACE === 'sempre'
         const arq = join(pasta, `trace-${nome}.zip`)
+        if (SEM_TRACE) continue
         try { if (guardar) { await contexto.tracing.stop({ path: arq }); relatorio.artefatos.push(arq) } else await contexto.tracing.stop() }
         catch (e) { log(`aviso: trace de ${nome} não gravado: ${e.message}`) }
       }

@@ -19,6 +19,9 @@ export const officialArtFiles = {
   // Escolhidas pela equipe em 30/11/2026 entre versões alternativas.
   'negrinho-do-pastoreio': 'negrinho-do-pastoreio.jpg',
   'barba-azul': 'barba-azul.jpg',
+  // Acrescentadas em 10/12/2026 a partir de ~/Imagens/Baú das Lendas (nome impresso na carta).
+  'el-hombre-caiman': 'el-hombre-caiman.jpg',
+  'a-ilha-das-bonecas': 'ilha-das-bonecas.jpg',
 }
 export const exhibitCards = [{ id: 'saci-perere', nome: 'Saci Pererê',
   imagem: '/casa/img/cartas/saci.jpg', extra: true }]

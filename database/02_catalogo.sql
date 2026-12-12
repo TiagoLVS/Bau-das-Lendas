@@ -3,7 +3,7 @@
 -- GERADO AUTOMATICAMENTE por scripts/sincronizar-catalogo.mjs a partir de
 -- public/lendas-ra.json (fonte oficial). Não edite histórias aqui: edite o JSON e rode
 -- "node scripts/sincronizar-catalogo.mjs" (ou npm run build).
--- Conteúdo do catálogo (sha256 do JSON normalizado): 4130cedba979cbdcfccc6e085afc449d85c5e854f24252bfaab56a6a7578ef4a
+-- Conteúdo do catálogo (sha256 do JSON normalizado): cb6119812b20d8207d052d1f0007e988ee5df7557f54dfdd321782efbecc8c8d
 --
 -- ONDE EXECUTAR: Query Tool CONECTADO AO BANCO bau_das_lendas, depois de
 -- 01_estrutura.sql. Execute o arquivo inteiro (F5).
@@ -146,7 +146,7 @@ Para isso, procura ajuda sobrenatural e consegue uma substância capaz de transf
 
 O plano parece funcionar, mas algo dá errado com o encantamento necessário para recuperar sua aparência humana.
 
-Saúl acaba preso numa forma híbrida, metade homem, metade jacaré.', '', '{"subtitulo":"O homem que não conseguiu voltar à forma humana","ameaca":null,"encontro":null,"notaEncontro":"","categoria":"","provisoria":false}'::json),
+Saúl acaba preso numa forma híbrida, metade homem, metade jacaré.', '/casa/img/cartas/el-hombre-caiman.jpg', '{"subtitulo":"O homem que não conseguiu voltar à forma humana","ameaca":null,"encontro":null,"notaEncontro":"","categoria":"","provisoria":false}'::json),
     ('a-ilha-das-bonecas', 19, 'A Ilha das Bonecas', 'Xochimilco, México · Lenda contemporânea ligada a um lugar real', 'Don Julián Santana Barrera viveu durante décadas numa área dos canais de Xochimilco.
 
 Segundo a tradição, uma menina teria morrido afogada nas proximidades. Julián passou a acreditar que o espírito dela permanecia no lugar.
@@ -155,7 +155,7 @@ Para oferecer proteção ou acalmar a presença, começou a pendurar bonecas ent
 
 Com o tempo, centenas de bonecas passaram a cobrir a ilha, criando uma paisagem extremamente inquietante.
 
-O homem e a coleção existiram', '', '{"subtitulo":"O homem que tentou apaziguar uma menina morta","ameaca":null,"encontro":null,"notaEncontro":"","categoria":"","provisoria":false}'::json),
+O homem e a coleção existiram', '/casa/img/cartas/ilha-das-bonecas.jpg', '{"subtitulo":"O homem que tentou apaziguar uma menina morta","ameaca":null,"encontro":null,"notaEncontro":"","categoria":"","provisoria":false}'::json),
     ('mary-san', 20, 'Mary-san', 'Japão · Popularizada nas décadas de 1980–1990 · Assombração doméstica', 'Uma menina cresce e decide jogar fora uma boneca chamada Mary, companheira de infância que já não deseja guardar.
 
 Naquela noite, o telefone toca. Uma voz infantil anuncia que Mary está num lugar distante.

@@ -1,14 +1,12 @@
 # Imagens das lendas
 
-17 cartas oficiais com arte e Saci Pererê em exposição (fora dos 60 registros). As artes são usadas inteiras, sem recorte ou distorção; o desenho do verso não representa desbloqueio. Artes ausentes não usam imagem de outra lenda; o caminho esperado de cada uma é public/casa/img/cartas/<arquivo>.jpg, registrado em public/card-art.js.
+19 cartas oficiais com arte e Saci Pererê em exposição (fora dos 60 registros). As artes são usadas inteiras, sem recorte ou distorção; o desenho do verso não representa desbloqueio. Artes ausentes não usam imagem de outra lenda; o caminho esperado de cada uma é public/casa/img/cartas/<arquivo>.jpg, registrado em public/card-art.js.
 
-Faltam imagens de 43 lendas oficiais. Para vincular uma arte: salve-a (2:3, sem recorte) no caminho indicado, registre o arquivo em public/card-art.js e rode python scripts/preparar-imagens.py. Versões alternativas que aguardam escolha estão em docs/CORRECOES-E-VALIDACAO-LOCAL.md.
+Faltam imagens de 41 lendas oficiais. Para vincular uma arte: salve-a (2:3, sem recorte) no caminho indicado, registre o arquivo em public/card-art.js e rode python scripts/preparar-imagens.py. Versões alternativas que aguardam escolha estão em docs/CORRECOES-E-VALIDACAO-LOCAL.md.
 
 | Número | ID | Lenda | Caminho esperado |
 | --- | --- | --- | --- |
 | 12 | `peter-stumpp` | Peter Stumpp | `public/casa/img/cartas/peter-stumpp.jpg` |
-| 18 | `el-hombre-caiman` | El Hombre Caimán | `public/casa/img/cartas/el-hombre-caiman.jpg` |
-| 19 | `a-ilha-das-bonecas` | A Ilha das Bonecas | `public/casa/img/cartas/a-ilha-das-bonecas.jpg` |
 | 20 | `mary-san` | Mary-san | `public/casa/img/cartas/mary-san.jpg` |
 | 21 | `ningen` | Ningen | `public/casa/img/cartas/ningen.jpg` |
 | 22 | `o-jogo-do-elevador` | O Jogo do Elevador | `public/casa/img/cartas/o-jogo-do-elevador.jpg` |

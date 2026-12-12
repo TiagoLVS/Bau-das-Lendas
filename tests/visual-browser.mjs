@@ -13,7 +13,10 @@ const browser = await chromium.launch({
 })
 const results = []
 try {
+  // BAU_TEST_VISUAL_CASOS=desktop,mobile (padrão: os dois) permite repetir só o caso afetado.
+  const casos = (process.env.BAU_TEST_VISUAL_CASOS || 'desktop,mobile').split(',')
   for (const mobile of [false, true]) {
+    if (!casos.includes(mobile ? 'mobile' : 'desktop')) continue
     const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1365, height: 900 },
       isMobile: mobile, hasTouch: mobile, reducedMotion: 'no-preference' })
     // Usa a mesma versão local do Three; o teste não depende do CDN.
@@ -33,7 +36,11 @@ try {
     await page.getByText('Bem-vindo, Guardião de teste.', { exact: false }).waitFor()
     // Início leva à tela inicial leve; o livro abre direto pelo botão Álbum do cabeçalho.
     await page.locator('.menu-principal').getByRole('button', { name: 'Início' }).click()
-    await page.locator('.limiar .botao-entrar').waitFor()
+    // Etapa 16 (src/experiencia.ts): no celular de toque a experiência é 'direta', sem casa; a tela inicial
+    // mostra "Abrir câmera"/"Ver álbum" (.botao-principal), e não o botão "Entrar na casa" (.botao-entrar).
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.experiencia), mobile ? 'direta' : 'casa')
+    await page.locator(mobile ? '.limiar .botao-principal' : '.limiar .botao-entrar').waitFor()
+    if (mobile) assert.equal(await page.locator('.limiar .botao-entrar').count(), 0, 'Celular sem casa: sem botão de entrar')
     await page.locator('.menu-principal').getByRole('button', { name: 'Álbum' }).click()
     await page.getByText('0/60', { exact: true }).waitFor()
     assert.equal(await page.locator('.posicao').count(), 60)

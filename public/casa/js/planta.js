@@ -70,25 +70,16 @@ Bau.planta = (function () {
     el('path', { d: 'M0 0 L-18 -44 A48 48 0 0 1 18 -44 Z', fill: 'rgba(217,162,74,.18)', stroke: 'rgba(217,162,74,.55)', 'stroke-width': 1 }, voce);
     el('circle', { r: 4.5, fill: '#d9a24a', stroke: '#0b0a09', 'stroke-width': 1.5 }, voce);
 
-    requestAnimationFrame(atualizar);
+    desenhar();      // etapa 17: sem laço próprio; o corredor chama desenhar() a cada quadro processado
   }
 
   function marcarVisto(i) { vistos.add(i); }
 
   let ultimoVoce = '', ultimasCartas = '';
-  let parada = false, encerrado = false, rafId = 0, antes = 0;
-  Bau.aoRetomar.push(function () { if (parada && !encerrado) { parada = false; rafId = requestAnimationFrame(atualizar); } });
-  function atualizar(agora) {
-    rafId = 0;
-    if (encerrado) return;
-    if (!Bau.livre()) { parada = true; return; }
-    if (agora && agora - antes < 31) { rafId = requestAnimationFrame(atualizar); return; }
-    antes = agora || performance.now();
-    desenhar();
-    rafId = requestAnimationFrame(atualizar);
-  }
+  let encerrado = false, rafId = 0;
   let ultimasPortas = '';
   function desenhar() {
+    if (encerrado || !voce) return;
     const C = Bau.corredor, e = C.estado;
     // Escreve no SVG só o que mudou desde o quadro anterior.
     const posicao = `translate(90 ${y(e.camZ).toFixed(1)}) rotate(${(e.yaw + e.giro).toFixed(1)})`;
@@ -128,5 +119,5 @@ Bau.planta = (function () {
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   }
 
-  return { montar, marcarVisto, encerrar };
+  return { montar, marcarVisto, encerrar, desenhar };
 })();

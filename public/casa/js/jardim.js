@@ -421,24 +421,39 @@ Bau.jardim = (function () {
       if (atras !== c.atras) { c.atras = atras; c.el.style.display = atras ? 'none' : ''; }
     });
     const passouVaranda = e.camZ > -1230;
-    ['coluna0', 'coluna1', 'telhado'].forEach(function (k) { el[k].style.visibility = passouVaranda ? 'hidden' : ''; });
+    if (passouVaranda !== el.passouVaranda) {
+      el.passouVaranda = passouVaranda;
+      ['coluna0', 'coluna1', 'telhado'].forEach(function (k) { el[k].style.visibility = passouVaranda ? 'hidden' : ''; });
+    }
 
-    moverAtores(e, agora);
+    return moverAtores(e, agora);
   }
 
+  // Devolve em quantos ms o jardim precisa do próximo quadro (etapa 17): ~30 Hz enquanto um personagem está
+  // visível andando; invisíveis, nenhuma escrita, e a casa acorda quando o próximo reaparecer.
+  const ATOR_MS = 1000 / 30;
   function moverAtores(e, agora) {
+    let proximo = Infinity;
     [[el.chapeu, 0, 180], [el.lobo, 9000, 420]].forEach(function (a) {
       const t = ((agora + CICLO - a[1]) % CICLO) / CICLO;
       const ida = Math.min(1, t / 0.62);
       const prof = -4300 + ida * (FACHADA - 60 + 4300);
-      const x = caminhoX(prof) + (a[0] === el.lobo ? 60 : -40);
       const visivel = t < 0.62 && prof > e.camZ + 700;
-      const op = visivel ? (prof > -1250 ? lim((FACHADA - 60 - prof) / 190, 0, 1) : 1) : 0;
+      if (!visivel) {
+        if (a[0]._op !== 0) { a[0]._op = 0; a[0].style.opacity = 0; }
+        // volta no início do próximo ciclo (t = 0), se a câmera ainda estiver atrás do ponto de partida
+        if (-4300 > e.camZ + 700) proximo = Math.min(proximo, (1 - t) * CICLO);
+        return;
+      }
+      const x = caminhoX(prof) + (a[0] === el.lobo ? 60 : -40);
+      const op = prof > -1250 ? lim((FACHADA - 60 - prof) / 190, 0, 1) : 1;
       const tr = `translate3d(${q(x - a[2] / 2)}px,0,${q(-prof)}px)`;
-      // só escreve o que mudou
-      if (a[0]._op !== op) { a[0]._op = op; a[0].style.opacity = op; }
+      // posição antes da opacidade: ao reaparecer, já está no lugar certo
       if (a[0]._tr !== tr) { a[0]._tr = tr; a[0].style.transform = tr; }
+      if (a[0]._op !== op) { a[0]._op = op; a[0].style.opacity = op; }
+      proximo = ATOR_MS;
     });
+    return proximo;
   }
 
   function preparar(kit) { K = kit; }

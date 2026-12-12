@@ -12,6 +12,12 @@
 //    alocador (memory-infra: camadas rasterizadas, imagens decodificadas, imagens na GPU, heaps de JS/DOM).
 // Uso: node tests/casa-medida.mjs <pasta-do-build-pages> <rótulo> [saida.json]
 //   BAU_MEDIDA_CPU=4  BAU_MEDIDA_TOQUES=15  BAU_MEDIDA_PORTA=5297  BAU_MEDIDA_TELA=1366x768  BAU_MEDIDA_CICLOS=3
+//   BAU_MEDIDA_CURTO=1 (BAU_MEDIDA_CURTO_MS=7000)  roteiro curto: 1ª carta parada e roda após repouso
+//     BAU_MEDIDA_CURTO_TROCAS=6  mede 6 trocas por "próxima" em vez da carta parada
+//     BAU_MEDIDA_CURTO_IDAVOLTA=3  3 avanços + 3 retornos, cada troca até a chegada geométrica ao destino
+//     BAU_MEDIDA_CURTO_EFEITOS=ofuda  porta e aparição forçadas em janelas fixas, cada uma com 3 s de repouso depois
+//     BAU_MEDIDA_CURTO_APARICAO_FIXA=0.65,0.3,0.3 BAU_MEDIDA_CURTO_MOUSE_X=341  só a aparição, igual nos dois builds
+//     BAU_MEDIDA_CURTO_CARTA=1  avança 1 carta por "próxima" (1ª da parede direita); BAU_MEDIDA_CURTO_RODA=0  sem roda
 //   BAU_MEDIDA_SORTEIOS=1  deixa aparições, portas e easter eggs sorteados acontecerem (padrão: desligados nas
 //                          janelas paradas; uma porta e uma aparição são medidas à parte, forçadas)
 import { chromium } from '@playwright/test'
@@ -27,6 +33,33 @@ const CPU = Number(process.env.BAU_MEDIDA_CPU || 4)
 const TOQUES = Number(process.env.BAU_MEDIDA_TOQUES || 15)
 const [LARG, ALT] = (process.env.BAU_MEDIDA_TELA || '1366x768').split('x').map(Number)
 const PARADO_MS = 5000
+const PARADO_LONGO_MS = Number(process.env.BAU_MEDIDA_PARADO_LONGO || 30000)   // carta parada em cada parede
+// Roteiro curto (CPU-01): entrada → SEGUIR AS PEGADAS → 1ª carta parada BAU_MEDIDA_CURTO_MS (padrão 7000) →
+// roda depois de 3 s parado (3 vezes) → fim. Sem jardim parado, trocas, Álbum, fundo nem ciclos.
+const CURTO = process.env.BAU_MEDIDA_CURTO === '1'
+const CURTO_MS = Number(process.env.BAU_MEDIDA_CURTO_MS || 7000)
+// CPU-05C: carta do roteiro curto = 1ª + N cliques em "próxima" (padrão 0, a 1ª, parede esquerda; 1 = 1ª da
+// parede direita); BAU_MEDIDA_CURTO_RODA=0 pula a medida da roda (padrão: mede).
+const CURTO_CARTA = Number(process.env.BAU_MEDIDA_CURTO_CARTA || 0)
+const CURTO_RODA = process.env.BAU_MEDIDA_CURTO_RODA !== '0'
+// CPU-05D: BAU_MEDIDA_CURTO_TROCAS=n mede n cliques em "próxima" (resposta/assentamento por troca e o trabalho
+// durante toda a sequência) NO LUGAR da carta parada; padrão 0 = carta parada.
+const CURTO_TROCAS = Number(process.env.BAU_MEDIDA_CURTO_TROCAS || 0)
+// CPU-05D.1: BAU_MEDIDA_CURTO_IDAVOLTA=n → n avanços ("próxima") e n retornos ("anterior") pelos botões reais, cada
+// troca esperando a CHEGADA (critério geométrico, ver trocarAteAlvo); padrão 0 = desligado.
+const CURTO_IDAVOLTA = Number(process.env.BAU_MEDIDA_CURTO_IDAVOLTA || 0)
+// CPU-05E: BAU_MEDIDA_CURTO_EFEITOS=<id da porta> → com a câmera em repouso na carta do roteiro curto, mede em janelas
+// FIXAS a porta (Bau.decor.clicarPorta, PORTA_JANELA_MS) e a aparição "frase se escrevendo" (Bau.aparicoes.escrita,
+// APARICAO_JANELA_MS), cada uma seguida de 3 s de repouso; padrão vazio = desligado.
+const CURTO_EFEITOS = process.env.BAU_MEDIDA_CURTO_EFEITOS || ''
+const PORTA_JANELA_MS = 9000, APARICAO_JANELA_MS = 7000, REPOUSO_POS_MS = 3000
+// CPU-05E.1: BAU_MEDIDA_CURTO_APARICAO_FIXA="0.65,0.3,0.3" → só a aparição "frase se escrevendo", com os sorteios do
+// produto controlados SÓ durante o disparo (estes valores primeiro: frase, profundidade, altura; depois um gerador
+// com semente fixa) e Math.random restaurado em finally. BAU_MEDIDA_CURTO_MOUSE_X: x do mouse na pose (padrão 683).
+const CURTO_APARICAO_FIXA = process.env.BAU_MEDIDA_CURTO_APARICAO_FIXA ? process.env.BAU_MEDIDA_CURTO_APARICAO_FIXA.split(',').map(Number) : null
+const CURTO_MOUSE_X = Number(process.env.BAU_MEDIDA_CURTO_MOUSE_X || 683)
+// Chegada: e.i = destino e |camZ − alvoDe(destino)| ≤ CHEGADA_PX em CHEGADA_QUADROS quadros observados distintos e seguidos.
+const CHEGADA_PX = 1, CHEGADA_QUADROS = 3
 const gpu = ['--use-angle=gl-egl', '--ignore-gpu-blocklist']
 
 const servidor = await servirEstatico({ pasta: PASTA, porta: Number(process.env.BAU_MEDIDA_PORTA || 5297), base: BASE })
@@ -45,6 +78,7 @@ try {
   // Em todos os quadros: conta requestAnimationFrame (laços da página) e guarda o início real das tarefas longas.
   await ctx.addInitScript(() => {
     const raf = window.requestAnimationFrame.bind(window)
+    window.__rafSonda = raf          // sondas da medida usam este (fora da contagem)
     window.__raf = 0
     window.requestAnimationFrame = cb => { window.__raf++; return raf(cb) }
     window.__longas = []
@@ -53,7 +87,8 @@ try {
     const si = window.setInterval, ci = window.clearInterval, st = window.setTimeout, ct = window.clearTimeout
     window.setInterval = (...a) => { const id = si(...a); window.__intervalos.add(id); return id }
     window.clearInterval = id => { window.__intervalos.delete(id); return ci(id) }
-    window.setTimeout = (fn, ...a) => { let id; id = st(function (...b) { window.__timeouts.delete(id); return typeof fn === 'function' ? fn.apply(this, b) : undefined }, ...a); window.__timeouts.add(id); return id }
+    window.__timeoutsCriados = 0
+    window.setTimeout = (fn, ...a) => { window.__timeoutsCriados++; let id; id = st(function (...b) { window.__timeouts.delete(id); return typeof fn === 'function' ? fn.apply(this, b) : undefined }, ...a); window.__timeouts.add(id); return id }
     window.clearTimeout = id => { window.__timeouts.delete(id); return ct(id) }
     window.__ouvintes = 0
     const add = EventTarget.prototype.addEventListener
@@ -106,6 +141,9 @@ try {
     if (process.env.BAU_MEDIDA_SORTEIOS !== '1') {
       // Mesmo controle nos dois builds (APIs da casa existentes antes e depois): sem aparições, eggs com
       // tempo e portas abrindo ao acaso durante a medida.
+      // main.js inicia eggs e aparições DEPOIS do sinal de "pronta" (após montar a planta). Até a etapa 17
+      // este desligamento rodava antes disso e não pegava os eggs/aparições: agora espera.
+      await casa.waitForFunction(() => document.getElementById('planta-svg')?.childElementCount > 0, null, { timeout: 30000 })
       await casa.evaluate(() => {
         Bau.aparicoes?.encerrar?.(); Bau.eggs?.encerrar?.()
         const orig = Bau.decor.atualizar; Bau.decor.atualizar = () => {}
@@ -157,23 +195,25 @@ try {
     return { ...dom, camadas: await lerCamadas(), memoria: await memoria() }
   }
   // Janela parada: nada é tocado; mede o trabalho contínuo da página (casa + site).
-  async function parado(casa, nome) {
+  // acao (opcional): em vez de esperar parado, executa a ação durante a janela; a duração passa a ser a real.
+  async function parado(casa, nome, duracao = PARADO_MS, acao = null) {
     await page.waitForTimeout(1200)                                // deixa terminar transições curtas
-    await casa.evaluate(() => { window.__raf0 = window.__raf; window.__escritas = 0; window.__obs?.disconnect(); window.__obs = new MutationObserver(l => { window.__escritas += l.length }); window.__obs.observe(document.getElementById('mundo'), { attributes: true, attributeFilter: ['style'] }) })
+    await casa.evaluate(() => { window.__longas0 = window.__longas.length; window.__to0 = window.__timeoutsCriados; window.__raf0 = window.__raf; window.__escritas = 0; window.__obs?.disconnect(); window.__obs = new MutationObserver(l => { window.__escritas += l.length }); window.__obs.observe(document.getElementById('mundo'), { attributes: true, attributeFilter: ['style'] }) })
     const m0 = await metricas()
-    await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline.frame', 'cc'] })
-    await page.waitForTimeout(PARADO_MS)
+    await browser.startTracing(page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline.frame', 'cc', 'viz', 'gpu'] })
+    if (acao) { const tIni = Date.now(); await acao(); duracao = Date.now() - tIni } else await page.waitForTimeout(duracao)
     const trace = JSON.parse((await browser.stopTracing()).toString())
     const m1 = await metricas()
-    const casaInfo = await casa.evaluate(() => { window.__obs.disconnect(); return { raf: window.__raf - window.__raf0, escritasCamera: window.__escritas } })
+    const casaInfo = await casa.evaluate(() => { window.__obs.disconnect(); return { raf: window.__raf - window.__raf0, escritasCamera: window.__escritas, timeouts: window.__timeoutsCriados - window.__to0, longas: window.__longas.slice(window.__longas0) } })
     const ev = trace.traceEvents || trace
     // Onde foi o tempo do processo da página (eventos de topo do timeline, por nome).
     const porNome = {}
     for (const e of ev) if (e.ph === 'X' && e.dur && /devtools\.timeline/.test(e.cat || '') && !/disabled/.test(e.cat || '')) porNome[e.name] = (porNome[e.name] || 0) + e.dur / 1000
-    const topo = Object.entries(porNome).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, ms]) => `${n} ${Math.round(ms / (PARADO_MS / 1000))}`)
+    const topo = Object.entries(porNome).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([n, ms]) => `${n} ${Math.round(ms / (duracao / 1000))}`)
+    const nome1 = n => +(((porNome[n] || 0)) / (duracao / 1000)).toFixed(1)
     const conta = nome => ev.filter(e => e.name === nome && (e.ph === 'X' || e.ph === 'B' || e.ph === 'I' || e.ph === 'i' || e.ph === 'n')).length
     const dur = nome => ev.filter(e => e.name === nome && e.ph === 'X').reduce((s, e) => s + (e.dur || 0), 0) / 1000
-    const s = PARADO_MS / 1000
+    const s = duracao / 1000
     const res = {
       quadrosDesenhadosPorS: +(conta('DrawFrame') / s).toFixed(1),
       pinturasPorS: +(conta('Paint') / s).toFixed(1),
@@ -185,7 +225,18 @@ try {
       tarefasMsPorS: +(((m1.TaskDuration - m0.TaskDuration) * 1000) / s).toFixed(1),
       rafCasaPorS: +(casaInfo.raf / s).toFixed(1),
       escritasCameraPorS: +(casaInfo.escritasCamera / s).toFixed(1),
+      timeoutsCriadosPorS: +(casaInfo.timeouts / s).toFixed(1),
+      layerizeMsPorS: nome1('Layerize'), estiloTimelineMsPorS: nome1('UpdateLayoutTree'), pinturaMsPorS: +(nome1('Paint') + nome1('PrePaint')).toFixed(1),
+      animacaoFrameMsPorS: nome1('FireAnimationFrame'),
+      composicaoMsPorS: +(ev.filter(e => e.ph === 'X' && /^(Display::DrawAndSwap|DirectRenderer::DrawFrame)$/.test(e.name)).reduce((t, e) => t + (e.dur || 0), 0) / 1000 / s).toFixed(1),
       ondeMsPorS: topo,
+      // totais da janela (não só por segundo): duração real e trabalho total
+      duracaoMs: Math.round(duracao),
+      tarefasMsTotal: Math.round((m1.TaskDuration - m0.TaskDuration) * 1000),
+      composicaoMsTotal: Math.round(ev.filter(e => e.ph === 'X' && /^(Display::DrawAndSwap|DirectRenderer::DrawFrame)$/.test(e.name)).reduce((t, e) => t + (e.dur || 0), 0) / 1000),
+      layerizeMsTotal: Math.round(porNome.Layerize || 0),
+      // tarefas longas (> 50 ms) da casa dentro da janela (CPU-05E: antes não eram gravadas por janela)
+      tarefasLongas: casaInfo.longas.length, tarefasLongasMsTotal: casaInfo.longas.reduce((a, v) => a + v, 0),
     }
     const foto = await retrato(casa)
     r[nome] = { ...res, ...foto }
@@ -200,12 +251,20 @@ try {
         const mundo = document.getElementById('mundo'); let ult = mundo.style.transform, t0 = null, primeira = null, ultMud = null
         const longas0 = window.__longas.length
         const cliqueAntes = window.__ultimoClique
-        const f = agora => {
+        // Etapa 17: o instante é o da ESCRITA do transform da câmera (MutationObserver), não o do próximo rAF
+        // desta sonda: com a casa dormindo, o quadro dela é pedido depois do rAF da sonda e a sonda só veria a
+        // mudança um quadro depois (até ~90 ms a 4× de CPU), penalizando o build que dorme.
+        const mo = new MutationObserver(() => {
           if (t0 === null && window.__ultimoClique !== cliqueAntes) t0 = window.__ultimoClique
           const cur = mundo.style.transform
           if (t0 !== null && cur !== ult) { ult = cur; ultMud = performance.now(); if (primeira === null) primeira = ultMud - t0 }
+        })
+        mo.observe(mundo, { attributes: true, attributeFilter: ['style'] })
+        const f = agora => {
+          if (t0 === null && window.__ultimoClique !== cliqueAntes) t0 = window.__ultimoClique
           const ref = ultMud ?? t0
           if (t0 !== null && ((ultMud !== null && performance.now() - ultMud > 300) || performance.now() - t0 > 20000)) {
+            mo.disconnect()
             ok({ resposta: primeira === null ? null : Math.round(primeira), assentou: ultMud === null ? null : Math.round(ultMud - t0), longas: window.__longas.slice(longas0), ref })
             return
           }
@@ -217,6 +276,103 @@ try {
     const b = await casa.locator(seletor).boundingBox()            // já em coordenadas da página
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
     return casa.evaluate(() => window.__toque)
+  }
+
+  // Espera a câmera chegar ao alvo da carta atual (mesmo critério da 5D.1) e mais `folga` ms de repouso.
+  async function esperarRepouso(casa, folga = 1500) {
+    await casa.evaluate(({ PX, N }) => new Promise((ok, erro) => {
+      const C = Bau.corredor, t0 = performance.now(); let seguidos = 0
+      const f = () => { const e = C.estado; seguidos = Math.abs(e.camZ - C.alvoDe(e.i)) <= PX ? seguidos + 1 : 0
+        if (seguidos >= N) return ok(); if (performance.now() - t0 > 20000) return erro(new Error('câmera sem chegar ao alvo')); window.__rafSonda(f) }
+      window.__rafSonda(f)
+    }), { PX: CHEGADA_PX, N: CHEGADA_QUADROS })
+    await page.waitForTimeout(folga)
+  }
+  // Um efeito real numa janela FIXA de `janelaMs` a partir do gatilho. A sonda: (1) instante do gatilho; (2) 1ª
+  // mudança visível = 1º quadro (rAF da sonda, fora da contagem) em que `mudou()` lê no estilo computado algo
+  // diferente do estado inicial — a sonda para de pedir quadros assim que vê a mudança (máx. 3 s); (3) linha do tempo
+  // por MutationObserver (classes/nós); (4) captura em `capturaEm` ms. Nada de estilo é escrito pela sonda.
+  async function efeitoJanela(casa, nome, janelaMs, capturaEm, preparar) {
+    let info = null
+    const janela = await parado(casa, nome, 0, async () => {
+      const tNode = Date.now()
+      await casa.evaluate(preparar)
+      if (capturaEm !== null) {
+        await page.waitForTimeout(Math.max(0, capturaEm - (Date.now() - tNode)))
+        await page.screenshot({ path: join(diag.pasta, 'capturas', `${ROTULO}-${nome}.png`) })
+      }
+      await page.waitForTimeout(Math.max(0, janelaMs - (Date.now() - tNode)))
+      info = await casa.evaluate(() => window.__efeito.fim())
+    })
+    r[nome + 'Efeito'] = info
+    console.log(nome, JSON.stringify(info), 'janela', janela.duracaoMs, 'ms')
+    return janela
+  }
+
+  // Uma troca por botão real até a CHEGADA ao destino (CPU-05D.1). Instantes no relógio da casa:
+  //   evento (timeStamp do clique), 1ª escrita do transform (MutationObserver), chegada = 1º de CHEGADA_QUADROS
+  //   quadros observados distintos e seguidos com e.i = destino e |camZ − alvoDe(destino)| ≤ CHEGADA_PX.
+  // Uma lacuna de observação não conta como estabilidade: conta-se quadros, não tempo; a maior lacuna é gravada.
+  async function trocarAteAlvo(casa, seletor, destino) {
+    await casa.evaluate(({ destino, PX, N }) => {
+      window.__troca = new Promise(ok => {
+        const C = Bau.corredor, mundo = document.getElementById('mundo'), antes = window.__ultimoClique
+        const longas0 = window.__longas.length, origem = C.estado.i
+        let evento = null, primeira = null, seguidos = 0, inicioSeguidos = null, ultimoQuadro = null, maiorLacuna = 0
+        // o clique é lido também aqui: a 1ª escrita pode vir antes do próximo quadro da sonda
+        const mo = new MutationObserver(() => { if (evento === null && window.__ultimoClique !== antes) evento = window.__ultimoClique; if (primeira === null && evento !== null) primeira = performance.now() })
+        mo.observe(mundo, { attributes: true, attributeFilter: ['style'] })
+        const f = t => {
+          if (evento === null && window.__ultimoClique !== antes) evento = window.__ultimoClique
+          if (evento !== null) {
+            if (ultimoQuadro !== null) maiorLacuna = Math.max(maiorLacuna, t - ultimoQuadro)
+            ultimoQuadro = t
+            const e = C.estado, perto = e.i === destino && Math.abs(e.camZ - C.alvoDe(destino)) <= PX
+            if (perto) { if (seguidos === 0) inicioSeguidos = performance.now(); seguidos++ } else seguidos = 0
+            const fim = seguidos >= N, esgotou = performance.now() - evento > 20000
+            if (fim || esgotou) {
+              mo.disconnect()
+              ok({ origem: Bau.lendas[origem].id, origemIndice: origem, destino: Bau.lendas[destino].id, destinoIndice: destino,
+                aceita: e.i === destino, chegou: fim, eventoMs: Math.round(evento), respostaMs: primeira === null ? null : Math.round(primeira - evento),
+                chegadaMs: fim ? Math.round(inicioSeguidos - evento) : null, camZ: +e.camZ.toFixed(2), alvo: C.alvoDe(destino),
+                maiorLacunaQuadroMs: Math.round(maiorLacuna), longas: window.__longas.slice(longas0) })
+              return
+            }
+          }
+          window.__rafSonda(f)
+        }
+        window.__rafSonda(f)
+      })
+    }, { destino, PX: CHEGADA_PX, N: CHEGADA_QUADROS })
+    const b = await casa.locator(seletor).boundingBox()
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2)
+    return casa.evaluate(() => window.__troca)
+  }
+
+  // Caminhar com a roda depois de 3 s parado: do evento à ESCRITA da câmera (instante do MutationObserver).
+  async function medirRoda(casa, vezes) {
+    const moldura = await page.locator('.casa-moldura').boundingBox()
+    const rodas = []
+    await page.mouse.move(moldura.x + moldura.width / 2, moldura.y + moldura.height / 2)
+    for (let k = 0; k < vezes; k++) {
+      await page.waitForTimeout(3000)
+      await casa.evaluate(() => {
+        window.__roda = new Promise(ok => {
+          const mundo = document.getElementById('mundo'); const ult = mundo.style.transform; let t0 = null
+          window.addEventListener('wheel', ev => { if (t0 === null) t0 = ev.timeStamp }, { capture: true, once: true })
+          let feito = false
+          const mo = new MutationObserver(() => { if (!feito && t0 !== null && mundo.style.transform !== ult) { feito = true; mo.disconnect(); ok(Math.round(performance.now() - t0)) } })
+          mo.observe(mundo, { attributes: true, attributeFilter: ['style'] })   // instante da escrita (ver tocar)
+          const f = () => { if (feito) return; if (t0 !== null && performance.now() - t0 > 4000) { feito = true; mo.disconnect(); ok(null); return } requestAnimationFrame(f) }
+          requestAnimationFrame(f)
+        })
+      })
+      await page.mouse.wheel(0, k % 2 ? -300 : 300)
+      rodas.push(await casa.evaluate(() => window.__roda))
+    }
+    const rv = rodas.filter(v => v !== null)
+    r.rodaAposRepouso = { respostaMediana: mediana(rv), respostaP95: p95(rv), amostras: rodas }
+    console.log('roda após repouso', JSON.stringify(r.rodaAposRepouso))
   }
 
   // 1. Entrada: do clique em "Entrar na casa" até a casa confirmar "pronta".
@@ -232,7 +388,7 @@ try {
   await page.screenshot({ path: join(diag.pasta, 'capturas', `${ROTULO}-jardim.png`) })
 
   // 2. Jardim parado.
-  await parado(casa, 'jardimParado')
+  if (!CURTO) await parado(casa, 'jardimParado')
 
   // 3. SEGUIR AS PEGADAS até a primeira carta.
   const ent = await tocar(casa, '#btn-entrar')
@@ -242,8 +398,108 @@ try {
   await page.waitForTimeout(800)
   await page.screenshot({ path: join(diag.pasta, 'capturas', `${ROTULO}-carta0.png`) })
 
-  // 4. Carta parada.
-  await parado(casa, 'cartaParada')
+  if (CURTO) {
+    r.roteiro = 'curto'
+    for (let k = 0; k < CURTO_CARTA; k++) await tocar(casa, '#btn-prox')
+    r.cartaCurta = await casa.evaluate(() => { const e = Bau.corredor.estado, l = Bau.lendas[e.i]; return { indice: e.i, id: l.id, numero: l.numero, nome: l.nome, lado: l.lado, camZ: e.camZ, alvo: Bau.corredor.alvoDe(e.i) } })
+    console.log('carta do roteiro curto', JSON.stringify(r.cartaCurta))
+    await page.mouse.move(CURTO_MOUSE_X, 384)
+    if (CURTO_APARICAO_FIXA) {
+      await esperarRepouso(casa)
+      r.efeitosPose = await casa.evaluate(() => { const e = Bau.corredor.estado; return { indice: e.i, camZ: e.camZ, yaw: +e.yaw.toFixed(3), pitch: +e.pitch.toFixed(3) } })
+      r.mouseX = CURTO_MOUSE_X
+      await efeitoJanela(casa, 'aparicaoFixa', APARICAO_JANELA_MS, null, `(() => {
+        const PREFIXO = ${JSON.stringify(CURTO_APARICAO_FIXA)}
+        const cena = document.getElementById('cena'), linha = [], t0 = performance.now(); let el = null, estilo = null
+        const mo = new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (!el && n.classList?.contains('escrevendo')) { el = n; linha.push([Math.round(performance.now() - t0), 'inserida']) } })
+        mo.observe(cena, { childList: true, subtree: true })
+        // 1ª alteração de ESTILO (não o instante dos pixels): 1º quadro da sonda em que o stroke-dashoffset do texto
+        // deixa de ser o inicial; a sonda para de pedir quadros ao ver a mudança (máx. 3 s).
+        const f = () => { const t = el?.querySelector('.escrita-texto'); if (t) { const v = getComputedStyle(t).strokeDashoffset; if (v !== '600px' && v !== '600') { estilo = Math.round(performance.now() - t0); return } } if (performance.now() - t0 < 3000) window.__rafSonda(f) }
+        const orig = Math.random; let k = 0, a = 17
+        const prng = () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+        Math.random = () => k < PREFIXO.length ? PREFIXO[k++] : (k++, prng())
+        try { Bau.aparicoes.escrita() } finally { Math.random = orig }
+        const restaurado = Math.random === orig, sorteios = k
+        const hash = txt => { let h = 0; for (const c of txt) h = (h * 31 + c.charCodeAt(0)) | 0; return h }
+        window.__rafSonda(f)
+        window.__efeito = { fim: () => { mo.disconnect(); const anims = el ? el.getAnimations({ subtree: true }) : [], r = el?.getBoundingClientRect(), p = document.getElementById('planta').getBoundingClientRect()
+          return { aparicao: 'escrita (sorteios controlados)', prefixo: PREFIXO, semente: 17, sorteios, mathRandomRestaurado: restaurado,
+            texto: el?.textContent?.trim() ?? null, estiloElemento: el?.getAttribute('style') ?? null, hashMarcacao: el ? hash(el.outerHTML) : null,
+            rect: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null,
+            cruzaPlanta: r ? !(r.right < p.left || r.left > p.right || r.bottom < p.top || r.top > p.bottom) : null,
+            dentroDaJanela: r ? r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight : null,
+            primeiraAlteracaoEstiloMs: estilo, linha, animacoes: anims.length, terminadas: anims.filter(a => a.playState === 'finished').length, naCena: Boolean(el?.isConnected) } } }
+      })()`)
+      await parado(casa, 'repousoPosAparicaoFixa', REPOUSO_POS_MS)
+      await page.screenshot({ path: join(diag.pasta, 'capturas', `${ROTULO}-frase-inteira.png`) })
+    } else if (CURTO_EFEITOS) {
+      await esperarRepouso(casa)
+      r.efeitosPose = await casa.evaluate(() => { const e = Bau.corredor.estado; return { indice: e.i, camZ: e.camZ, yaw: +e.yaw.toFixed(3), pitch: +e.pitch.toFixed(3) } })
+      // Porta: gatilho real (o mesmo do clique na porta). Ciclo do produto: abre (transição de 1,5 s), fica aberta
+      // 4,2–6,0 s (sorteio do próprio decor.js, não alterado), fecha (1,5 s) e libera o estado 0,9 s depois.
+      await efeitoJanela(casa, 'porta', PORTA_JANELA_MS, 2000, `(() => {
+        const id = ${JSON.stringify(CURTO_EFEITOS)}, el = document.querySelector('.porta3d[data-porta="' + id + '"]'), folha = el?.querySelector('.porta-folha')
+        if (!folha) throw new Error('porta ' + id + ' sem folha montada')
+        const ini = getComputedStyle(folha).transform, linha = [], t0 = performance.now(); let visivel = null
+        const mo = new MutationObserver(() => linha.push([Math.round(performance.now() - t0), el.className.includes('aberta') ? 'aberta' : 'fechada']))
+        mo.observe(el, { attributes: true, attributeFilter: ['class'] })
+        const f = () => { if (getComputedStyle(folha).transform !== ini) { visivel = Math.round(performance.now() - t0); return } if (performance.now() - t0 < 3000) window.__rafSonda(f) }
+        window.__efeito = { fim: () => { mo.disconnect(); const p = Bau.decor.portas.find(x => x.cfg.id === id)
+          return { porta: id, gatilhoParaVisivelMs: visivel, linha, estadoFinal: { aberta: Boolean(p?.aberta), classeAberta: el.className.includes('aberta'), transformFolha: getComputedStyle(folha).transform, igualAoInicio: getComputedStyle(folha).transform === ini } } } }
+        Bau.decor.clicarPorta(id)
+        window.__rafSonda(f)
+      })()`)
+      await parado(casa, 'repousoPosPorta', REPOUSO_POS_MS)
+      // Aparição "frase se escrevendo" (Bau.aparicoes.escrita): traço 3,6 s, preenchimento 3,2–4,6 s, gotas 4–6 s.
+      await efeitoJanela(casa, 'aparicao', APARICAO_JANELA_MS, 4000, `(() => {
+        const cena = document.getElementById('cena'), linha = [], t0 = performance.now(); let el = null, visivel = null, ini = null
+        const mo = new MutationObserver(l => { for (const m of l) for (const n of m.addedNodes) if (!el && n.classList?.contains('escrevendo')) { el = n; linha.push([Math.round(performance.now() - t0), 'inserida']) } })
+        mo.observe(cena, { childList: true, subtree: true })
+        const f = () => { const t = el?.querySelector('.escrita-texto'); if (t) { const v = getComputedStyle(t).strokeDashoffset; if (ini === null) ini = '600px'; if (v !== ini && v !== '600') { visivel = Math.round(performance.now() - t0); return } } if (performance.now() - t0 < 3000) window.__rafSonda(f) }
+        window.__efeito = { fim: () => { mo.disconnect(); const anims = el ? el.getAnimations({ subtree: true }) : []
+          return { aparicao: 'escrita', texto: el?.textContent?.trim().slice(0, 40) ?? null, gatilhoParaVisivelMs: visivel, linha,
+            animacoes: anims.length, terminadas: anims.filter(a => a.playState === 'finished').length, naCena: Boolean(el?.isConnected) } } }
+        Bau.aparicoes.escrita()
+        window.__rafSonda(f)
+      })()`)
+      await parado(casa, 'repousoPosAparicao', REPOUSO_POS_MS)
+    } else if (CURTO_IDAVOLTA > 0) {
+      const lista = [], i0 = r.cartaCurta.indice
+      const plano = [...Array(CURTO_IDAVOLTA)].map((_, k) => ['#btn-prox', i0 + k + 1]).concat([...Array(CURTO_IDAVOLTA)].map((_, k) => ['#btn-ant', i0 + CURTO_IDAVOLTA - k - 1]))
+      let falhaTroca = null
+      const janela = await parado(casa, 'idaVoltaJanela', 0, async () => {
+        for (const [sel, destino] of plano) {
+          const t = await trocarAteAlvo(casa, sel, destino); lista.push(t)
+          if (!t.aceita || !t.chegou) { falhaTroca = t; break }       // evidência guardada; a sequência para aqui
+        }
+      })
+      const resp = lista.map(t => t.respostaMs).filter(v => v !== null), cheg = lista.map(t => t.chegadaMs).filter(v => v !== null)
+      const movimentoMs = cheg.reduce((a, v) => a + v, 0)
+      r.idaVolta = { plano: plano.map(p => p[1]), trocas: lista, indiceFinal: await casa.evaluate(() => Bau.corredor.estado.i),
+        respostaMediana: mediana(resp), respostaP95: p95(resp), chegadaMediana: mediana(cheg), chegadaP95: p95(cheg),
+        // janela = do início do trace ao fim da última chegada (inclui as idas e voltas do Playwright entre trocas)
+        janelaMs: janela.duracaoMs, movimentoMs, esperasMs: janela.duracaoMs - movimentoMs,
+        criterio: `e.i = destino e |camZ − alvo| ≤ ${CHEGADA_PX} px em ${CHEGADA_QUADROS} quadros observados seguidos` }
+      console.log('ida e volta', JSON.stringify({ ...r.idaVolta, trocas: lista.map(t => [t.origemIndice, t.destinoIndice, t.respostaMs, t.chegadaMs, t.maiorLacunaQuadroMs, t.longas.length]) }))
+      if (falhaTroca) throw new Error('troca sem chegada ao destino: ' + JSON.stringify(falhaTroca))
+    } else if (CURTO_TROCAS > 0) {
+      const lista = []
+      await parado(casa, 'trocas', 0, async () => { for (let k = 0; k < CURTO_TROCAS; k++) lista.push(await tocar(casa, '#btn-prox')) })
+      const resp = lista.map(t => t.resposta).filter(v => v !== null), ass = lista.map(t => t.assentou).filter(v => v !== null)
+      r.trocasCurtas = { trocas: lista.length, indiceFinal: await casa.evaluate(() => Bau.corredor.estado.i),
+        respostaMediana: mediana(resp), respostaP95: p95(resp), assentouMediana: mediana(ass), assentouP95: p95(ass),
+        tarefasLongas: lista.reduce((n, t) => n + t.longas.length, 0), tarefaLongaMaiorMs: Math.max(0, ...lista.flatMap(t => t.longas)),
+        amostras: lista.map(t => [t.resposta, t.assentou]) }
+      console.log('trocas curtas', JSON.stringify(r.trocasCurtas))
+    } else await parado(casa, 'cartaParada', CURTO_MS)
+    await page.screenshot({ path: join(diag.pasta, 'capturas', `${ROTULO}-carta-curta-${r.cartaCurta.indice}.png`) })
+    if (CURTO_RODA) await medirRoda(casa, 3)
+  } else {
+  // 4. Carta parada por PARADO_LONGO_MS em cada parede: a 1ª carta (esquerda) e a 2ª (direita).
+  await parado(casa, 'cartaParada', PARADO_LONGO_MS)
+  await tocar(casa, '#btn-prox')
+  await parado(casa, 'cartaParadaDireita', PARADO_LONGO_MS)
 
   // 5. Toques em "próxima".
   const toques = []
@@ -281,11 +537,15 @@ try {
     await casa.evaluate(() => {
       window.__olhar = new Promise(ok => {
         const mundo = document.getElementById('mundo'); let ult = mundo.style.transform, t0 = null, primeira = null, ultMud = null
-        window.addEventListener('pointermove', ev => { if (t0 === null) t0 = ev.timeStamp }, { capture: true })
-        const f = () => {
+        const pm = ev => { if (t0 === null) t0 = ev.timeStamp }
+        window.addEventListener('pointermove', pm, { capture: true })
+        const mo = new MutationObserver(() => {      // instante da escrita da câmera (ver tocar)
           const cur = mundo.style.transform
           if (t0 !== null && cur !== ult) { ult = cur; ultMud = performance.now(); if (primeira === null) primeira = ultMud - t0 }
-          if (t0 !== null && ((ultMud !== null && performance.now() - ultMud > 300) || performance.now() - t0 > 6000)) { ok([primeira === null ? null : Math.round(primeira), ultMud === null ? null : Math.round(ultMud - t0)]); return }
+        })
+        mo.observe(mundo, { attributes: true, attributeFilter: ['style'] })
+        const f = () => {
+          if (t0 !== null && ((ultMud !== null && performance.now() - ultMud > 300) || performance.now() - t0 > 6000)) { mo.disconnect(); window.removeEventListener('pointermove', pm, { capture: true }); ok([primeira === null ? null : Math.round(primeira), ultMud === null ? null : Math.round(ultMud - t0)]); return }
           requestAnimationFrame(f)
         }
         requestAnimationFrame(f)
@@ -297,6 +557,9 @@ try {
   const resp = olhares.map(o => o[0]).filter(v => v !== null), ass = olhares.map(o => o[1]).filter(v => v !== null)
   r.olhar = { respostaMediana: mediana(resp), respostaP95: p95(resp), assentouMediana: mediana(ass), assentouP95: p95(ass) }
   console.log('olhar', JSON.stringify(r.olhar))
+
+  // 6b. Caminhar com a roda depois de 3 s parado (5 vezes).
+  await medirRoda(casa, 5)
 
   // 6b. Uma aparição (escrita na parede) e uma porta forçadas, paradas: o custo enquanto elas acontecem.
   await casa.evaluate(() => { Bau.aparicoes.escrita(); const p = Bau.decor.portas.find(x => Math.abs(x.cfg.prof - Bau.corredor.estado.camZ) < 1400); if (p) Bau.decor.clicarPorta(p.cfg.id) })
@@ -345,6 +608,7 @@ try {
     r.ciclos.push({ nos: foto.nos, intervalos: foto.intervalos, timeoutsPendentes: foto.timeoutsPendentes, ouvintes: foto.ouvintes, animacoes: foto.animacoes,
       camadas: foto.camadas.total, memoria: foto.memoria, quadrosNoSite: page.frames().length })
     console.log('ciclo', c + 1, JSON.stringify(r.ciclos.at(-1)))
+  }
   }
   await ctx.close()
 } catch (e) { falha = e }

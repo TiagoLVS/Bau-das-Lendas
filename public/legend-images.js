@@ -8,7 +8,7 @@ export const legendImages = [
     "src": "/casa/img/cartas/loira.jpg",
     "srcSet": "/casa/img/cartas/loira-320.webp 320w, /casa/img/cartas/loira.jpg 768w",
     "source": "public/casa/img/cartas/loira.jpg",
-    "sourceSha256": "179b9ab5e0ba03f0c05aee18101eccb7386e8a7effb6b555ae00591388c01452",
+    "sourceSha256": "f6d49f44459316fd9a860d29372ef74c88d19fa7b097d41ac3cc5e7b4c2f0c67",
     "crop": null
   },
   {
@@ -19,7 +19,7 @@ export const legendImages = [
     "src": "/casa/img/cartas/kayako.jpg",
     "srcSet": "/casa/img/cartas/kayako-320.webp 320w, /casa/img/cartas/kayako.jpg 768w",
     "source": "public/casa/img/cartas/kayako.jpg",
-    "sourceSha256": "fcbc454b0594d80e9f5a6b9d7db849cd1f6e7b040f5e4987fc933e95656f047f",
+    "sourceSha256": "b9b989672c4fd2cfce19dadef9b70e70d534422f2b50fcd70b43e6d2099a5fe3",
     "crop": null
   },
   {
@@ -30,7 +30,7 @@ export const legendImages = [
     "src": "/casa/img/cartas/kiyohime.jpg",
     "srcSet": "/casa/img/cartas/kiyohime-320.webp 320w, /casa/img/cartas/kiyohime.jpg 768w",
     "source": "public/casa/img/cartas/kiyohime.jpg",
-    "sourceSha256": "3846d36cdda208c8dbf6a0d4259a305a1de648babe529ef8feb3174b15e3a126",
+    "sourceSha256": "680e9c2003a7873c4f7ab064d64f331f2f39883c406b0ac3daa140da728f84b0",
     "crop": null
   },
   {
@@ -41,7 +41,7 @@ export const legendImages = [
     "src": "/casa/img/cartas/tamamo.jpg",
     "srcSet": "/casa/img/cartas/tamamo-320.webp 320w, /casa/img/cartas/tamamo.jpg 768w",
     "source": "public/casa/img/cartas/tamamo.jpg",
-    "sourceSha256": "b61d84c230e6e4c84d6e8f35c0d13aa0beaef90f8712da7315420d68dd4c942b",
+    "sourceSha256": "0b42c54eeaf285c241ce4e44d352fa7fb1848f9ec3b0c30c96a3a16b1fa3e827",
     "crop": null
   },
   {
@@ -52,7 +52,7 @@ export const legendImages = [
     "src": "/casa/img/cartas/kisaragi.jpg",
     "srcSet": "/casa/img/cartas/kisaragi-320.webp 320w, /casa/img/cartas/kisaragi.jpg 768w",
     "source": "public/casa/img/cartas/kisaragi.jpg",
-    "sourceSha256": "dfe6c09d8f1cc7c36ac62209367b3dcc6b007d204c706b8cfa19983826fc0956",
+    "sourceSha256": "420f15ffadc7b8738b19c3e32faf80744ee731c58a2d8df836794a7288a3e38f",
     "crop": null
   },
   {
@@ -74,7 +74,7 @@ export const legendImages = [
     "src": "/casa/img/cartas/meng-jiangnu.jpg",
     "srcSet": "/casa/img/cartas/meng-jiangnu-320.webp 320w, /casa/img/cartas/meng-jiangnu.jpg 768w",
     "source": "public/casa/img/cartas/meng-jiangnu.jpg",
-    "sourceSha256": "5508fe5ccde58c97a8fb8435291824afd4b7472f048a9704840df3ae611da152",
+    "sourceSha256": "9c9cf3a71d2d7cc394cfe5f95155a6582fe7c412a28dbb3124513f9603883fa1",
     "crop": null
   },
   {
@@ -85,7 +85,7 @@ export const legendImages = [
     "src": "/casa/img/cartas/kuldhara.jpg",
     "srcSet": "/casa/img/cartas/kuldhara-320.webp 320w, /casa/img/cartas/kuldhara.jpg 768w",
     "source": "public/casa/img/cartas/kuldhara.jpg",
-    "sourceSha256": "d629ca7d3743ad2d580739f47ac3e2911b506726d18c12f927629290d6a592d4",
+    "sourceSha256": "e841470d62b7b3745f442562eea48f177a25cc3aac1a8f9ae686b03d5db643ff",
     "crop": null
   },
   {
@@ -170,7 +170,7 @@ export const legendImages = [
     "src": "/casa/img/cartas/negrinho-do-pastoreio.jpg",
     "srcSet": "/casa/img/cartas/negrinho-do-pastoreio-320.webp 320w, /casa/img/cartas/negrinho-do-pastoreio.jpg 768w",
     "source": "public/casa/img/cartas/negrinho-do-pastoreio.jpg",
-    "sourceSha256": "10293826173bce156d51b9543a1473aef929cc49fd3374d3c8a59f37598af708",
+    "sourceSha256": "501ed70ce2c977c96914f1e6cb6b4af54f6c7c99eb62e3fdb4e58512877221ae",
     "crop": null
   },
   {
@@ -181,7 +181,7 @@ export const legendImages = [
     "src": "/casa/img/cartas/ana-jansen.jpg",
     "srcSet": "/casa/img/cartas/ana-jansen-320.webp 320w, /casa/img/cartas/ana-jansen.jpg 768w",
     "source": "public/casa/img/cartas/ana-jansen.jpg",
-    "sourceSha256": "7ae156a45779f2a7af7dc19d85754072c83908f5e703a9fab3a07367269c66a3",
+    "sourceSha256": "aa1a38eb3f99b7ae3a5ef04830146fea31a0115ba2689655d3db2d8e7698dac8",
     "crop": null
   },
   {
@@ -189,16 +189,22 @@ export const legendImages = [
     "numero": 18,
     "nome": "El Hombre Caimán",
     "alt": "Carta ilustrada de El Hombre Caimán",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/el-hombre-caiman.jpg",
+    "srcSet": "/casa/img/cartas/el-hombre-caiman-320.webp 320w, /casa/img/cartas/el-hombre-caiman.jpg 768w",
+    "source": "public/casa/img/cartas/el-hombre-caiman.jpg",
+    "sourceSha256": "5da7d5ace812f6344882e0100e6f30ded2c9c8c888855d0be477cd7f5621a8eb",
+    "crop": null
   },
   {
     "id": "a-ilha-das-bonecas",
     "numero": 19,
     "nome": "A Ilha das Bonecas",
     "alt": "Carta ilustrada de A Ilha das Bonecas",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/ilha-das-bonecas.jpg",
+    "srcSet": "/casa/img/cartas/ilha-das-bonecas-320.webp 320w, /casa/img/cartas/ilha-das-bonecas.jpg 768w",
+    "source": "public/casa/img/cartas/ilha-das-bonecas.jpg",
+    "sourceSha256": "344763a1f7911900e7200eafa6af0866fbaa2e2b4176d571adccbd95cf05686a",
+    "crop": null
   },
   {
     "id": "mary-san",

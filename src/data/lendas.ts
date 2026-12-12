@@ -288,7 +288,7 @@ export const lendas: Lenda[] = [
     "encontro": null,
     "notaEncontro": "",
     "categoria": "",
-    "imagem": "",
+    "imagem": "/casa/img/cartas/el-hombre-caiman.jpg",
     "provisoria": false
   },
   {
@@ -302,7 +302,7 @@ export const lendas: Lenda[] = [
     "encontro": null,
     "notaEncontro": "",
     "categoria": "",
-    "imagem": "",
+    "imagem": "/casa/img/cartas/ilha-das-bonecas.jpg",
     "provisoria": false
   },
   {

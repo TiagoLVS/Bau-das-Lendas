@@ -6,6 +6,126 @@ mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitH
 ou implantado automaticamente nesta etapa. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
 
+## Etapa 17 — CPU da casa no computador (10–12/12/2026)
+
+**Estado: concluída localmente, nas condições documentadas abaixo, sem commit e sem publicação.**
+
+- **Base:** HEAD `a5868638a37e` mais alterações locais não commitadas. Branch `modo-teste`; nada staged, enviado ou
+  publicado.
+- **Builds servidos preservados:** `dist/`, `dist-apresentacao/` e `dist-pages/` não foram substituídos.
+- **Registro tarefa por tarefa:** [CPU-CASA-TAREFAS.md](CPU-CASA-TAREFAS.md).
+- **Números de desempenho:** [DESEMPENHO.md](DESEMPENHO.md), etapa 17.
+- **Rastreabilidade dos builds e do vídeo:** `tests/artifacts/cpu-casa/tarefa7n/` (`MANIFESTO.md`, `VIDEO.md`).
+
+### O que mudou, para quem não acompanhou
+
+Só a casa do **computador**; o celular continua sem casa (etapa 16). Arquivos alterados:
+`public/casa/js/{corredor,config,jardim,planta,main}.js` e `public/casa/css/estilo.css`.
+
+- **A câmera termina na pose exata.** Antes, a interpolação continuava escrevendo variações invisíveis (~0,2 px do
+  alvo) por muito tempo; agora encaixa no alvo (0,5 px / 0,02°) e para.
+- **Uma agenda única.** Os laços separados de casa, planta e efeitos, que pediam quadro ~30 vezes por segundo mesmo
+  parados, viraram uma agenda só: um `requestAnimationFrame` **ou** um timer. A casa dorme quando nada visível muda e
+  acorda:
+  - por entrada (mouse que mudou, roda, tecla, clique, botões, redimensionar);
+  - por mudança no DOM da cena;
+  - pela retomada;
+  - pelo **prazo** da próxima animação visível.
+- **Animações visíveis mantêm a cadência:**
+  - ciclos curtos (balanço da Chapeuzinho e do lobo, pulsos) a ~30 escritas/s;
+  - flutuar, scanner, pêndulos e similares a cada 100 ms;
+  - velas, lâmpadas e REC só na virada do degrau.
+
+  A fase e a duração não mudam.
+- **As distantes param de receber escritas.** Fora da janela de trechos montados, nenhuma animação é avançada.
+- **Jardim e planta sem laços redundantes:**
+  - Chapeuzinho e lobo a ~30 Hz só enquanto visíveis;
+  - a varanda é escrita só quando muda;
+  - a planta é desenhada pelo quadro da casa.
+- **Pausa e aba oculta:** com a casa pausada pelo site (Álbum, Câmera, conta) ou a aba oculta, nada fica pendente.
+- **Scanner do quadro:** usa `transform`, no lugar de `top`.
+- **Chão e teto:** continuam em **pedaços de 800 px**. 1600 px foi medido e descartado, por usar mais memória.
+
+**Resultado de desempenho:** pares controlados, uma passagem cada, Chromium desta máquina.
+
+- **Carta parada, parede esquerda:** −43% do trabalho do thread principal com CPU 4× e −65% a 1×.
+- **Parede direita:** −20%.
+- **Trocas entre cartas:** −14% do trabalho total, com chegada praticamente igual.
+- **Aparição com o mesmo cenário:** −20%, com pintura +25%.
+
+Sem ganho de memória. ms/s **não** é ocupação de um núcleo. Detalhes e custos que subiram em
+[DESEMPENHO.md](DESEMPENHO.md#etapa-17-1012122026-cpu-da-casa-no-computador--agenda-única-e-escritas-por-necessidade).
+
+### Validação (resultados válidos desta etapa)
+
+| Suíte / verificação | Resultado | Navegador / configuração | Tarefa / evidência | Ressalva |
+| --- | --- | --- | --- | --- |
+| `tests/casa-agenda-browser.mjs` (nova, 9 casos) | **9/9** | Chromium | tarefa 4 | — |
+| idem | **9/9** | Firefox de computador, sem trace contínuo (`BAU_TEST_TRACE=nao`) | 7A.2 | Com trace ligado, a 7A falhou no 2º caso (Firefox headless lento, 2–3,5 callbacks/s). A causa com trace segue em aberto |
+| `tests/casa-ciclos-pausa-browser.mjs` (nova: travessia, rachaduras, pausa pelo site) | **3/3** em cada navegador | Chromium e Firefox | 7B.6 | 7B–7B.5 corrigiram só o teste |
+| `tests/casa-quadros-browser.mjs` | **8/8** | Chromium, apresentação | 7C | — |
+| idem, ramo Firefox | **aprovado** (36 vistas) | Firefox | 7C.1 | O ramo Firefox cobre só alvos e foco |
+| `tests/casa-progressiva-browser.mjs` | **5/5** | Chromium, Pages | 7D | — |
+| `tests/pages-subpasta-browser.mjs` e `tests/apresentacao-browser.mjs` | **11/11** e **22/22** | Chromium | 7E | 2 abortos de rede no Pages, sem causa atribuída |
+| `tests/cartas-duas-faces-browser.mjs` | **15/15** | 13 Chromium + 2 Firefox | 7F | Câmera sintética |
+| `tests/enquadramento-carta-browser.mjs` | **14/14** | Chromium | 7F.1 (mock corrigido) | Câmera sintética |
+| `tests/movel-sem-casa-browser.mjs` | **6/6** | 4 Chromium + 2 Firefox (emulação) | 7G | Não valida A34 nem celular físico. Aborto de `bau.glb` em aberto |
+| `tests/interface-browser.mjs` e `tests/navegacao-browser.mjs` | **6 telas** e **16/16** | Chromium, API e PostgreSQL descartáveis | 7H | — |
+| `tests/cards-official-browser.mjs` e `tests/assets-browser.mjs` | **aprovadas** | Chromium, API descartável | 7I | `BAU_PYTHON` absoluto (execução 1 falhou pelo caminho relativo) |
+| `tests/visual-browser.mjs` | **aprovada** (desktop e celular emulado) | Chromium, API descartável | 7J | Teste ajustado à etapa 16; celular aprovado na repetição |
+| `tests/integration-browser.mjs` | **aprovada** (desktop e celular emulado) | Chromium, API descartável | 7J | Câmera sintética |
+| `tests/world-integration-browser.mjs` | **3/3** | Chromium, site normal, API descartável | 7K | — |
+| `npm run test:diagnostico` | **verificador saída 0**; a suíte falhou de propósito (saída 1) na etapa planejada | Chromium, trace padrão | 7K | Confere a coleta de evidências; **não é nova passagem da apresentação** |
+| `npm test` com `BAU_EXIGIR_PAGES=1` | **77/77**, 0 ignorados | Node 24.18.0 | 7L | Usou os builds da 7L |
+| `npm run build`, `build:apresentacao`, `build:pages` (`tsc` + pré-builds) | **ok** (Pages: 184 referências) | cópia isolada do estado atual | 7L | `versao.json` com `commit: "desconhecido"` (sem `.git`); ver manifesto |
+| `pytest`, PostgreSQL descartável | **144 aprovados, 13 ignorados** | Python 3.14.4, PostgreSQL 18.7 | 7M | Os 13 ignorados são variantes SQLite de concorrência e `FOR UPDATE`. Os 8 testes de instalação SQL (catálogo com as 2 artes) rodaram |
+| `pytest`, SQLite | **71 aprovados, 86 ignorados** | idem | 7M | Os 86 ignorados exigem PostgreSQL |
+| Vídeo `fechamento-casa.webm` | **gravado** (59,6 s) | Chromium, mouse, Pages da 7L | 7N | Demonstração, não medição |
+
+**Fora do impacto desta etapa, sem nova execução (não é aprovação):** `inclinacao`, `escape-paineis`,
+`apresentacao-normal`, `ra-browser`, `seguranca`, `contas`, `test:proxy`, `test:qr-apresentacao` e as suítes da cena
+antiga. A justificativa está na 7J.
+
+**Limitações mantidas:**
+
+- câmera sintética;
+- Firefox parcial e só de computador;
+- sem medição no A34 ou em câmera física;
+- abortos de `bau.glb` e do Pages sem causa atribuída;
+- causa da falha da 7A com trace em aberto;
+- pares de desempenho com uma passagem e janelas curtas;
+- os números de `tests/artifacts/etapa17/` são só contexto.
+
+### Antes do commit (feito por você)
+
+1. **Inclua os não rastreados:**
+   - `public/casa/img/cartas/{el-hombre-caiman,ilha-das-bonecas}{,-320}.*`. Sem eles, o pré-build do workflow
+     interrompe com "Imagem ausente";
+   - `tests/casa-agenda-browser.mjs` e `tests/casa-ciclos-pausa-browser.mjs`;
+   - `docs/CPU-CASA-TAREFAS.md`.
+2. **Revise por grupo:**
+   - casa: `public/casa/js/*`, `estilo.css`;
+   - artes e catálogo: imagens, `card-art.js`, `legend-images.js`, `lendas/manifest.json`, `lendas-ra.json`,
+     `src/data/lendas.ts`, `database/02_catalogo.sql`, `docs/IMAGENS.md`;
+   - testes: os quatro modificados e os dois novos;
+   - documentação: este arquivo, `DESEMPENHO.md` e `CPU-CASA-TAREFAS.md`.
+
+   Fica de fora: `tests/artifacts/`, ignorado.
+3. **No push:** o workflow `pages-apresentacao.yml` refaz os três builds no checkout do commit, roda `npm test` e
+   publica só o `dist-pages/`. O `versao.json` recebe o `GITHUB_SHA` real.
+
+### Roteiro manual curto, depois do push e da publicação
+
+1. Abra `https://tiagolvs.github.io/Bau-das-Lendas/` no computador. No botão **Versão** da tela inicial, confira o
+   commit: os 12 primeiros caracteres do enviado, sem "+ alterações locais".
+2. **Jardim:** a Chapeuzinho e o lobo atravessam. **SEGUIR AS PEGADAS** leva à 1ª carta, e a câmera para sem tremor.
+3. **Navegação:** próxima e anterior pelas duas paredes. Deixe parado alguns segundos: velas e lâmpadas continuam
+   piscando.
+4. **Álbum:** clique no quadro em foco, o Álbum abre o registro; Fechar volta ao mesmo ponto.
+5. **Firefox de computador:** o mesmo percurso. Anote se fica lento; a lentidão do headless não está resolvida.
+6. **Celular (A34):** entrada direta, sem casa, com Abrir câmera e Ver álbum. Se possível, leia o QR impresso com a
+   câmera física.
+
 ## Etapa 16 — celular sem casa, casa só no computador e mais leve (08/12/2026)
 
 Trabalho **local, não publicado** na `modo-teste` (HEAD = `origin/modo-teste` =
@@ -2345,7 +2465,8 @@ npm test                                          # Node
 npm start                                         # build + site em localhost:5175 (outro terminal)
 npx playwright install chromium                   # uma vez
 export BAU_TEST_DATABASE_URL=postgresql+psycopg://...bau_das_lendas_test
-export BAU_PYTHON=backend/.venv/bin/python
+export BAU_PYTHON="$PWD/backend/.venv/bin/python"   # ABSOLUTO: o helper conta_teste.py roda com cwd backend
+export DATABASE_URL=postgresql+psycopg://...banco_sentinela_vazio   # distinto do de teste: sem ele, conta_teste.py lê backend/.env
 node tests/navegacao-browser.mjs
 node tests/inclinacao-browser.mjs
 node tests/ra-browser.mjs                         # BAU_FAKE_CAMERA_Y4M=qr02.y4m para a câmera falsa

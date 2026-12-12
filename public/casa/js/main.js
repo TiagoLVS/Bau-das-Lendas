@@ -114,6 +114,7 @@ try {
       const pausar = Boolean(ev.data.valor);
       if (pausar === Bau.pausado) return;
       Bau.pausado = pausar;
+      if (pausar) Bau.suspenderCasa?.();
       if (pausar) { somAntesDaPausa = Bau.som.ligado; if (somAntesDaPausa) alternarSom(false); }
       else { if (somAntesDaPausa) alternarSom(true); Bau.retomar(); }
     }

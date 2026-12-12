@@ -19,6 +19,10 @@ Bau.corredor = (function () {
   const OLHAR_X = 75, OLHAR_Y = 18;       // até quantos graus a cabeça vira com o mouse
   const VIES = 20;                        // a câmera "puxa" o olhar para a carta da vez
   const PEDACO = 800;                     // tamanho de cada pedaço (alinhado aos trechos)
+  // Etapa 17: comprimento de cada pedaço de chão/teto (cada um é uma camada 3D). Medido 800 × 1600 px:
+  // com 1600, mais memória (tiles +20%, imagens na GPU +19%, decodificadas +78% na carta parada) e a mesma
+  // CPU. Fica 800 (alinhado aos trechos). Números em docs/CORRECOES-E-VALIDACAO-LOCAL.md, etapa 17.
+  const PEDACO_PISO = 800;
   const VER_ATRAS = 1100, VER_FRENTE = 5600; // recorte por display (fundo do corredor)
   // Janela de trechos montados (px de profundidade) e cache. Ajustáveis.
   const TRECHO = 800;
@@ -202,9 +206,9 @@ Bau.corredor = (function () {
       }
     });
 
-    // Chão e teto em pedaços
-    for (let a = -ATRAS; a < D; a += PEDACO) {
-      const b = Math.min(D, a + PEDACO);
+    // Chão e teto em pedaços (cada um uma camada 3D desde a etapa 16; tamanho em PEDACO_PISO)
+    for (let a = -ATRAS; a < D; a += PEDACO_PISO) {
+      const b = Math.min(D, a + PEDACO_PISO);
       addReceita('chao', a, b, function (pai) {
         const tex = Bau.texturas.chao();
         return criar('div', 'chao-pedaco pedaco', `top:${D - b}px;height:${b - a}px;background-image:url(${tex});background-position:0 ${-(D - b)}px`, pai);
@@ -401,6 +405,7 @@ Bau.corredor = (function () {
     if (escala === ultimaEscala) return;        // só reescreve quando muda
     ultimaEscala = escala;
     cena.style.transform = escala;
+    acordar();
   }
 
   /* ---------- navegação ---------- */
@@ -416,6 +421,7 @@ Bau.corredor = (function () {
     if (delta < 0 && e.kisaragi && e.alvoZ < fimZ() - 400) e.kisaragi = false;
     e.alvoZ = lim(e.alvoZ + delta, NASCE, fimZ());
     e.rolouEm = performance.now();
+    acordar();
   }
 
   function irPara(i) {
@@ -426,6 +432,7 @@ Bau.corredor = (function () {
     e.rolouEm = 0;
     e.alvoZ = alvoDe(i);
     marcar(i);
+    acordar();
   }
 
 
@@ -435,7 +442,7 @@ Bau.corredor = (function () {
     if (fichaAvisada !== i) { fichaAvisada = i; aoMudar(i); }
   }
 
-  function seguir(ate, velocidade) { e.auto = { ate: ate, vel: velocidade || 900 }; }
+  function seguir(ate, velocidade) { e.auto = { ate: ate, vel: velocidade || 900 }; acordar(); }
 
   function entrar() {
     if (e.camZ < -1500) e.camZ = e.alvoZ = e.ultimoZ = -1500;
@@ -445,6 +452,7 @@ Bau.corredor = (function () {
   function sair() {
     e.kisaragi = false; e.auto = null;
     e.camZ = e.alvoZ = e.ultimoZ = NASCE;
+    acordar();
   }
 
   function zonaEm(prof) {
@@ -452,8 +460,8 @@ Bau.corredor = (function () {
     return ZONAS[0];
   }
 
-  function olhar(nx, ny) { e.mx = nx; e.my = ny; }
-  function girar() { e.giroInicio = performance.now(); }
+  function olhar(nx, ny) { if (nx === e.mx && ny === e.my) return; e.mx = nx; e.my = ny; acordar(); }
+  function girar() { e.giroInicio = performance.now(); acordar(); }
 
   /* ---------- loop de animação ---------- */
   let antes = performance.now();
@@ -489,19 +497,66 @@ Bau.corredor = (function () {
   }
 
 
-  function quadro(agora) {
+  /* ---------- agendador (etapa 17) ----------
+     Antes: um requestAnimationFrame a cada atualização da tela, sempre, processando a casa a ~30 Hz mesmo
+     com a câmera parada. Agora um agendador único (um rAF OU um timer pendente, nunca os dois):
+       - câmera em movimento (olhar, caminhar, encaixe, passeio, giro): quadros a ~30 Hz até estabilizar;
+       - câmera parada: dorme até o instante em que alguma animação VISÍVEL precisa mudar (Bau.animacoes),
+         um personagem do jardim reaparecer ou a próxima checagem das portas (700 ms) — e acorda por rAF;
+       - mouse, roda, teclado, cliques, redimensionar, mudanças no DOM da cena (aparições, portas, foco) e
+         retomada acordam na hora (acordar()).
+     Pausa/aba oculta: nada fica agendado (laçoParado); Bau.retomar recomeça. */
+  let timerAgenda = 0, quandoAgenda = Infinity, dormiu = true;
+  function cancelarTimer() { if (timerAgenda) { clearTimeout(timerAgenda); timerAgenda = 0; quandoAgenda = Infinity; } }
+  function agendar(ms) {
+    if (!acControlador || acControlador.signal.aborted || laçoParado || rafId) return;
+    if (!(ms > 1)) { cancelarTimer(); rafId = requestAnimationFrame(quadro); return; }
+    if (ms === Infinity) return;
+    const quando = performance.now() + ms;
+    if (timerAgenda && quandoAgenda <= quando) return;
+    cancelarTimer();
+    quandoAgenda = quando;
+    timerAgenda = setTimeout(function () {
+      timerAgenda = 0; quandoAgenda = Infinity;
+      if (!Bau.livre()) { suspender(); return; }
+      if (!rafId && !laçoParado && !acControlador.signal.aborted) rafId = requestAnimationFrame(quadro);
+    }, Math.max(0, ms - 2));
+  }
+  function acordar() { agendar(0); }
+  // Aba oculta ou casa pausada pelo site: nada pendente (nem timer nem quadro); Bau.retomar recomeça.
+  function suspender() {
+    cancelarTimer();
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    laçoParado = true;
+  }
+  Bau.suspenderCasa = function () { if (!Bau.livre()) suspender(); };
+
+  // Pose final: tolerâncias abaixo do que se vê (0,5 px de profundidade, 0,02°) encerram a interpolação.
+  const EPS_Z = 0.5, EPS_ANG = 0.02;
+  function cameraEmMovimento(alvoYaw, alvoPitch) {
+    return Boolean(e.auto) || Boolean(e.rolouEm) || Boolean(e.giroInicio) ||
+      e.camZ !== e.alvoZ || e.yaw !== alvoYaw || e.pitch !== alvoPitch;
+  }
+
+  function quadro(carimbo) {
+    // O carimbo do rAF é o início do quadro de vídeo e pode ser até ~16 ms ANTERIOR ao timer que pediu este
+    // quadro; o relógio real evita achar que o próximo tique ainda não chegou (e acordar de novo à toa).
+    const agora = Math.max(carimbo || 0, performance.now());
     rafId = 0;
     if (acControlador?.signal.aborted) { laçoParado = true; return; }
     try {
-      if (!Bau.livre()) { laçoParado = true; return; }
+      if (!Bau.livre()) { laçoParado = true; cancelarTimer(); return; }
       const primeiro = !primeiroCicloFeito;
-      if (!primeiro && agora - antes < QUADRO_MS - 2) {
+      // Em movimento, o ritmo da casa continua ~30 Hz (a tela pode ir a 60): pula o quadro intermediário.
+      if (!primeiro && !dormiu && agora - antes < QUADRO_MS - 2) {
         rafId = requestAnimationFrame(quadro);
         return;
       }
-      const dt = Math.min(80, Math.max(1, agora - antes));
+      // Depois de dormir, a interpolação da câmera usa um passo normal (sem salto no 1º quadro).
+      const dt = dormiu ? QUADRO_MS : Math.min(80, Math.max(1, agora - antes));
+      dormiu = false;
       antes = agora;
-      if (Bau.animacoes) Bau.animacoes.avancar(dt);
+      const proxAnim = Bau.animacoes ? Bau.animacoes.avancar(agora) : Infinity;
 
       if (e.auto) {
         e.alvoZ = Math.min(e.auto.ate, e.alvoZ + e.auto.vel * dt / 1000);
@@ -511,9 +566,12 @@ Bau.corredor = (function () {
         e.rolouEm = 0;
         e.alvoZ = alvoDe(lim(Math.round((e.alvoZ + RECUO - PRIMEIRO) / PASSO), 0, cartas.length - 1));
       }
+      // Fora da faixa do encaixe (jardim, fundo), a marca da roda expira: senão a casa nunca dormiria.
+      if (e.rolouEm && agora - e.rolouEm > 380) e.rolouEm = 0;
 
       const k = reduzido ? 1 : 1 - Math.pow(1 - VELOCIDADE, dt / 16.7);
       e.camZ += (e.alvoZ - e.camZ) * k;
+      if (Math.abs(e.alvoZ - e.camZ) < EPS_Z) e.camZ = e.alvoZ;
       const vel = Math.abs(e.alvoZ - e.camZ);
 
       e.andado += Math.abs(e.camZ - e.ultimoZ);
@@ -530,15 +588,18 @@ Bau.corredor = (function () {
       e.camX = J && e.camZ < -1000 ? J.caminhoX(e.camZ) - 720 : 0;
 
       const l = Bau.lendas[e.i];
+      let alvoYaw, alvoPitch;
       {
         const forca = Math.abs(e.mx);
         const perto = 1 - Math.min(1, Math.abs(e.camZ - alvoDe(e.i)) / 220);
         const vies = e.dentro && !e.kisaragi && l ? (l.lado === 'E' ? -VIES : VIES) * (1 - forca) * perto : 0;
-        const alvoYaw = Math.sign(e.mx) * Math.pow(forca, 1.35) * OLHAR_X + vies;
-        const alvoPitch = -e.my * OLHAR_Y + (J && !e.dentro ? 5 : 0);
+        alvoYaw = Math.sign(e.mx) * Math.pow(forca, 1.35) * OLHAR_X + vies;
+        alvoPitch = -e.my * OLHAR_Y + (J && !e.dentro ? 5 : 0);
         const kc = reduzido ? 1 : 1 - Math.pow(0.93, dt / 16.7);
         e.yaw += (alvoYaw - e.yaw) * kc;
         e.pitch += (alvoPitch - e.pitch) * kc;
+        if (Math.abs(alvoYaw - e.yaw) < EPS_ANG) e.yaw = alvoYaw;
+        if (Math.abs(alvoPitch - e.pitch) < EPS_ANG) e.pitch = alvoPitch;
       }
 
       let giro = 0;
@@ -550,8 +611,8 @@ Bau.corredor = (function () {
       e.giro = giro;
 
       // Atualiza jardim primeiro para garantir que palcos existam ao aplicar a câmera
-      if (J) J.atualizar(e, agora);
-      aplicarTransformCena(agora, vel);
+      const proxJardim = J ? (J.atualizar(e, agora) ?? Infinity) : Infinity;
+      const camMudou = aplicarTransformCena(agora, vel);
       atualizarTrechos(e.camZ, false);
 
       const de = e.camZ - VER_ATRAS, ate = e.camZ + VER_FRENTE;
@@ -561,6 +622,7 @@ Bau.corredor = (function () {
       }
 
       if (Bau.decor) Bau.decor.atualizar(e, agora);
+      Bau.planta?.desenhar?.();          // a planta segue a câmera e as portas (sem laço próprio)
 
       if (primeiro) {
         primeiroCicloFeito = true;
@@ -573,7 +635,14 @@ Bau.corredor = (function () {
         Bau.diagnostico?.registrarCiclo({ camZ: Math.round(e.camZ), dentro: e.dentro });
       }
 
-      rafId = requestAnimationFrame(quadro);
+      if (cameraEmMovimento(alvoYaw, alvoPitch) || camMudou) {
+        rafId = requestAnimationFrame(quadro);           // movimento: continua a ~30 Hz até estabilizar
+      } else {
+        // Parado: o próximo instante necessário (animação visível, personagem, encaixe/portas) e dorme.
+        const proxPortas = e.dentro && Bau.decor ? 700 : Infinity;
+        dormiu = true;
+        agendar(Math.min(proxAnim, proxJardim, proxPortas));
+      }
     } catch (err) {
       laçoParado = true;
       Bau.diagnostico?.falhar('primeiro-ciclo', err, 'erro-ciclo');
@@ -584,8 +653,21 @@ Bau.corredor = (function () {
     if (!laçoParado || acControlador?.signal.aborted) return;
     laçoParado = false;
     antes = performance.now();
-    if (!rafId) rafId = requestAnimationFrame(quadro);
+    dormiu = true;
+    acordar();
   });
+
+  // Mudanças no DOM da cena (aparições, portas, foco, eggs, trechos) acordam a casa e marcam a lista de
+  // animações para revisão — sem varrer o documento periodicamente.
+  let observador = null;
+  function observarCena() {
+    if (observador) return;
+    observador = new MutationObserver(function () { Bau.animacoes?.marcarSuja?.(); acordar(); });
+    observador.observe(cena, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    const eggs = document.getElementById('camada-eggs');
+    if (eggs) observador.observe(eggs, { childList: true, subtree: true });
+    observador.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
 
   function ceder(signal) {
     return new Promise(function (resolve, reject) {
@@ -602,6 +684,8 @@ Bau.corredor = (function () {
   function destruir() {
     if (acControlador && !acControlador.signal.aborted) acControlador.abort();
     if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    cancelarTimer();
+    if (observador) { observador.disconnect(); observador = null; }
     window.removeEventListener('resize', ajustar);
     mundo.removeEventListener('click', aoClicarMundo);
     trechos.forEach(t => { if (t.nos) t.nos.forEach(no => no.remove()); t.nos = null; t.montado = false; });
@@ -643,7 +727,9 @@ Bau.corredor = (function () {
     ajustar();
     atualizarTrechos(e.camZ, true);
     window.addEventListener('resize', ajustar, { signal });
+    observarCena();
     antes = performance.now();
+    dormiu = true;
     if (!rafId) rafId = requestAnimationFrame(quadro);
   }
 
@@ -655,15 +741,20 @@ Bau.corredor = (function () {
       });
       holos = null; ultimoHolo = ''; ultimaCam = '';
       aplicarFoco();      // quadro em foco recriado: volta a pedir a arte maior
+      acordar();
     },
     posicionar(z) {
       e.camZ = e.alvoZ = e.ultimoZ = lim(Number(z) || NASCE, NASCE, fimZ());
       e.auto = null; e.rolouEm = 0;
       atualizarTrechos(e.camZ, true);
+      acordar();
     },
     alvoEm(x, y) { return alvoEm(x, y, document.elementsFromPoint(x, y)[0]); },
     iniciar, destruir, garantirFundo, irPara, andar, seguir, entrar, sair, olhar, girar, ajustar, zonaEm, alvoDe,
     get estado() { return e; },
+    // Diagnóstico/testes: o que o agendador está esperando.
+    get agenda() { return { quadroPedido: Boolean(rafId), timer: Boolean(timerAgenda), emMs: timerAgenda ? Math.max(0, Math.round(quandoAgenda - performance.now())) : null, dormindo: dormiu && !rafId, parado: laçoParado }; },
+    acordar,
     get pose() { return { yaw: e.yaw, pitch: e.pitch, camZ: e.camZ, transform: ultimaCam }; },
     get kit() { return kit; },
     get D() { return D; },

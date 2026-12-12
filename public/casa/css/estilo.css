@@ -362,7 +362,9 @@ body.hora-morta #rodape-cam::after { content: ' · SINAL INSTÁVEL'; color: var(
 .carta.foco .carta-scan { animation: scanner 2.6s ease-in-out .8s infinite; }
 .carta.foco .carta-holo { opacity: .9; }
 @keyframes flutua { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-@keyframes scanner { 0% { top: -40px; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { top: 100%; opacity: 0; } }
+/* Etapa 17: mesmo trajeto (−40 px → 360 px, a altura do quadro) por transform em vez de top: sem layout nem
+   repintura do quadro a cada passo (a faixa tem 40 px: −100% = −40 px; 900% = 360 px). */
+@keyframes scanner { 0% { transform: translateY(-100%); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(900%); opacity: 0; } }
 
 /* carta grande no dossiê */
 .carta.grande { position: relative; width: min(100%, 360px); height: auto; aspect-ratio: 240 / 360; top: 0; filter: none; cursor: default; margin-top: 30px; }

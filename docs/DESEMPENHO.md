@@ -1,5 +1,7 @@
 # Desempenho, consumo de GPU/memória, aparelhos antigos e baú 3D
 
+> **Atual (12/12/2026):** a seção "Etapa 17" abaixo descreve a casa no computador como está agora. As seções seguintes são histórico.
+
 Atualizado em 30/11/2026 (noite, etapas 3 e 4): **tela inicial leve** com a entrada e as velas, casa aberta só por **Entrar na
 casa** e corredor **carregado por trechos** perto da câmera. Medições feitas no **build
 servido** (`vite preview` do `dist/`, o mesmo de `npm start`), nesta máquina: Linux,
@@ -8,6 +10,82 @@ Playwright em modo headless **com a GPU real** (`--use-angle=gl-egl`). **Nenhum 
 físico e nenhum Firefox foram medidos**; "celular" abaixo é **emulação** no desktop (tela
 390×844 com toque) e "CPU 4×" é a desaceleração de CPU do DevTools.
 
+
+## Etapa 17 (10–12/12/2026): CPU da casa no computador — agenda única e escritas por necessidade
+
+Trabalho **local, não commitado nem publicado**: HEAD `a586863` mais as alterações locais. O celular continua **sem
+casa** (etapa 16). Registro completo, tarefa por tarefa, em `docs/CPU-CASA-TAREFAS.md`; rastreabilidade dos builds
+em `tests/artifacts/cpu-casa/tarefa7n/MANIFESTO.md`.
+
+### O que mudou (só `public/casa/`)
+
+| Onde | Antes (HEAD) | Agora |
+| --- | --- | --- |
+| Agenda (`corredor.js`) | Laços separados (casa, planta, efeitos) pedindo quadro continuamente, ~30 Hz mesmo com a câmera parada | **Uma** agenda: um `requestAnimationFrame` **ou** um timer. A casa dorme quando nada visível muda e acorda por entrada (mouse que mudou, roda, tecla, clique, `irPara`, redimensionar), por mudança no DOM da cena (MutationObserver), pela retomada ou pelo prazo da próxima animação |
+| Câmera (`corredor.js`) | Interpolação assintótica: continuava escrevendo variações invisíveis (~0,2 px do alvo) | Encaixa na **pose exata** (tolerâncias 0,5 px / 0,02°) e para de escrever |
+| Animações ambientes (`config.js`, `Bau.animacoes`) | Avançadas a cada quadro do laço | Relógio comum de **100 ms** (33 ms para ciclos ≤ 1,2 s, como o balanço da Chapeuzinho e do lobo). As em degraus (velas, lâmpadas, REC) só são escritas na virada do degrau. As **distantes** (fora da janela de trechos) não recebem escrita. A fase e a duração narrativa não mudam |
+| Jardim (`jardim.js`) | Personagens e varanda escritos a cada quadro | Chapeuzinho e lobo a ~30 Hz **só quando visíveis**; invisíveis, sem escrita, e a casa acorda quando reaparecem. Varanda escrita só quando muda |
+| Planta (`planta.js`) | Laço próprio | Sem laço: desenhada pelo quadro processado da casa |
+| Pausa e aba oculta (`main.js`, `config.js`) | — | `Bau.suspenderCasa()`: nada pendente com a casa pausada pelo site ou a aba oculta |
+| Scanner do quadro (`estilo.css`) | Animava `top` (layout e repintura) | Mesmo trajeto por `transform` |
+| Chão e teto | Pedaços de 800 px (etapa 16) | **Mantidos em 800 px.** 1600 px foi medido e descartado (mais memória) |
+
+### Medidas válidas (pares controlados)
+
+**Condições:** pares base × otimizado na mesma sessão, Chromium headless do Playwright com a GPU real desta máquina
+(Ryzen 7 5825U, Radeon integrada), 1366 × 768, mouse, sorteios espontâneos desligados, **uma passagem de cada** e
+janelas curtas (7 s parado; 7–9 s por efeito). A base é o build com a casa de HEAD (`build-base/`).
+
+**Como ler:**
+
+- "tarefas" é o `TaskDuration` do processo da página **por segundo de janela**. Com CPU 4× ele soma o tempo
+  desacelerado e pode passar de 1000 ms/s, então **não é porcentagem de ocupação de um núcleo**.
+- As parcelas (script, estilo, Layerize, pintura) se sobrepõem e não devem ser somadas.
+- A composição roda no processo de GPU.
+
+| Cenário | Tarefa | Base | Otimizado | Variação | Outros |
+| --- | --- | ---: | ---: | ---: | --- |
+| Carta parada, parede esquerda, CPU 4× | 5A | 1175,5 ms/s | 668,1 ms/s | −43% | composição −30%; rAF da casa 44,9 → 13,6/s; roda após repouso, mediana 171 → 65 ms (3 amostras) |
+| Carta parada, parede esquerda, CPU 1× | 5B | 725,8 ms/s | 256,9 ms/s | −65% | composição 378 → 195 ms/s (−49%); quadros desenhados 31 → 12/s; roda **sem ganho** (18 → 26 ms de mediana, 3 amostras) |
+| Carta parada, parede direita (ala Japão), CPU 4× | 5C | 1221,6 ms/s | 974,1 ms/s | **−20%** (ganho menor) | Layerize −17%, pintura −8%: as decorações visíveis seguem invalidando camadas a cada tique de 100 ms |
+| 6 trocas ida e volta, CPU 4× | 5D.1 | 18 040 ms (total) | 15 444 ms | −14% | chegada (critério de 3 quadros a ≤ 1 px), mediana 1186,5 → 1173 ms (**−1%, praticamente igual**); resposta 132,5 → 118,5 ms; Layerize, pintura e composição iguais em movimento |
+| Aparição com o mesmo cenário (frase, posição e sorteios iguais), CPU 4× | 5E.1 | 8 530 ms em 7 s | 6 853 ms | −20% | Layerize −26%, composição −14%, tarefas longas 135 → 48; **pintura +25% e quadros desenhados +12%** |
+
+- **Observações sem par controlado:**
+  - **Porta (5E):** −32% na janela de 9 s, mas o tempo aberta foi sorteado pelo produto (4,3 × 5,4 s). Os ciclos não
+    foram idênticos, então fica como observação.
+  - **`etapa17/`:** roteiro longo de 09–10/12 com builds perdidos e artes antigas. Serve de contexto, não de par.
+- **Números retirados:** os da 5D (preliminar) e a aparição da 5E (exploratória). O "assentamento" da 5D media a
+  cauda invisível da base, e não uma chegada.
+
+### O que não melhorou ou subiu
+
+- **Memória:** **nenhum ganho**. Tiles, imagens decodificadas e imagens na GPU ficaram iguais ou 2–6% acima (um despejo
+  por lado). Só JS + DOM caiu (−4 a −13%). A otimização é de processamento.
+- **Timer:** o agendador cria ~12–13 timeouts/s em repouso, contra 0 na base, porque dorme por timer em vez de pedir
+  quadro.
+- **Aparição:** a pintura e os quadros desenhados subiram (+25% / +12%). A leitura provável, não verificada, é que
+  com o thread principal mais livre o navegador desenha mais quadros do traço do SVG.
+- **Resposta a 1×:** a roda após repouso não ganhou nada (a casa acorda do repouso para pedir o quadro).
+- **Firefox headless:** fica **lento** nesta máquina, com 2 a 3,5 callbacks da casa por segundo e intervalos de até
+  ~1 s. Os ganhos acima são de Chromium, e a lentidão do Firefox **não** está resolvida nem medida em comparação.
+- **Abrangência:** nada foi medido em outros computadores, no A34 ou em navegador interativo.
+
+### Antes × depois: o que esta etapa substitui
+
+A linha "Laço da casa … ~30 atualizações/s" e a das animações "avançadas pelo laço (~30 Hz)", na seção
+"O que mudou" da etapa 4, e a ressalva da etapa 16 ("processamento contínuo do corredor … preservado") descrevem
+o estado **anterior**. Com o código da etapa 17, a casa só pede quadros quando algo visível muda ou uma animação
+visível vence o prazo.
+
+### Validação funcional
+
+Tabela completa em `docs/CPU-CASA-TAREFAS.md` (tarefa 7N) e na etapa 17 de `docs/CORRECOES-E-VALIDACAO-LOCAL.md`:
+
+- `npm test`: **77/77**, com Pages obrigatório;
+- três builds completos;
+- pytest: **PostgreSQL 144 aprovados, 13 ignorados**; **SQLite 71 aprovados, 86 ignorados**;
+- suítes de navegador da casa e do site em Chromium, com parte em Firefox de computador.
 
 ## Etapa 16 (08/12/2026): celular sem casa; casa só no computador e mais leve
 
