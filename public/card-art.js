@@ -19,8 +19,54 @@ export const officialArtFiles = {
   // Escolhidas pela equipe em 30/11/2026 entre versões alternativas.
   'negrinho-do-pastoreio': 'negrinho-do-pastoreio.jpg',
   'barba-azul': 'barba-azul.jpg',
+  // Acrescentadas em 10/12/2026 a partir de ~/Imagens/Baú das Lendas (nome impresso na carta).
+  'el-hombre-caiman': 'el-hombre-caiman.jpg',
+  'a-ilha-das-bonecas': 'ilha-das-bonecas.jpg',
+  // Acrescentadas em 15/12/2026 a partir de ~/Imagens/Baú das Lendas (nome impresso na carta conferido).
+  'mary-san': 'mary-san.jpg',
+  ningen: 'ningen.jpg',
+  'o-jogo-do-elevador': 'jogo-do-elevador.jpg',
+  'the-crying-boy': 'the-crying-boy.jpg',
+  'black-volga': 'black-volga.jpg',
+  'this-man': 'this-man.jpg',
+  'bush-baby': 'bush-baby.jpg',
+  mamlambo: 'mamlambo.jpg',
+  'a-boneca-da-xuxa': 'boneca-da-xuxa.jpg',
+  'a-faca-do-fofao': 'faca-do-fofao.jpg',
+  'a-gangue-dos-palhacos': 'gangue-dos-palhacos.jpg',
+  'o-et-de-varginha': 'et-de-varginha.jpg',
+  'a-bruxa-de-guadalupe': 'bruxa-de-guadalupe.jpg',
+  'a-freira-do-hospital-de-torreon': 'freira-de-torreon.jpg',
+  'maria-de-avila': 'maria-de-avila.jpg',
+  'slender-man': 'slender-man.jpg',
+  polybius: 'polybius.jpg',
+  'the-hands-resist-him': 'the-hands-resist-him.jpg',
+  romaozinho: 'romaozinho.jpg',
+  'a-procissao-das-almas': 'procissao-das-almas.jpg',
+  'barbara-dos-prazeres': 'barbara-dos-prazeres.jpg',
+  almamula: 'almamula.jpg',
+  'morgan-s-corner': 'morgans-corner.jpg',
+  alyoshenka: 'alyoshenka.jpg',
+  'o-passaro-negro-de-chernobyl': 'passaro-negro-de-chernobyl.jpg',
+  silverpilen: 'silverpilen.jpg',
+  sereias: 'sereia-de-zennor.jpg',
+  'homem-do-saco': 'homem-do-saco.jpg',
+  leprechaun: 'leprechaun.jpg',
+  selkie: 'selkie.jpg',
+  'as-sereias-de-odisseu': 'sereias-de-odisseu.jpg',
+  'baba-yaga': 'baba-yaga.jpg',
+  annabelle: 'annabelle.jpg',
+  umibozu: 'umibozu.jpg',
+  'peter-stumpp': 'peter-stumpp.jpg',
+  'o-fusca-amarelo-da-rodovia-karak': 'fusca-amarelo-da-rodovia-karak.jpg',
+  'a-mulher-do-tunel-de-mount-victoria': 'mulher-do-tunel-de-mount-victoria.jpg',
+  'as-escadas-no-meio-da-floresta': 'escadas-no-meio-da-floresta.jpg',
+  kappa: 'kappa.jpg',
+  'la-ursa': 'la-ursa.jpg',
+  // Era carta de exposição até 15/12/2026; agora é a lenda nº 02, conquistada como as outras.
+  'saci-perere': 'saci.jpg',
 }
-export const exhibitCards = [{ id: 'saci-perere', nome: 'Saci Pererê',
-  imagem: '/casa/img/cartas/saci.jpg', extra: true }]
+// Cartas públicas fora da coleção (mecanismo genérico; vazio desde que o Saci entrou no catálogo).
+export const exhibitCards = []
 export const canonicalCardId = id => id === 'kayako-saeki' ? 'a-maldicao-de-kayako-saeki' : id
 export const cardBack = id => ['kuldhara', 'meng-jiangnu', 'kisaragi-station', 'loira-do-banheiro'].includes(id) ? 'vitral' : 'boitata'

@@ -31,6 +31,26 @@ async function register(request, name = 'Teste RA') {
 }
 const estado = page => page.evaluate(() => ({ ...document.documentElement.dataset }))
 // Recursos pesados que um visitante nunca deve baixar.
+// Linha do tempo do #status (diagnóstico da etapa 10.4): cada escrita, com instante, texto, quem
+// escreveu (pilha curta) e quantas leituras do QR de teste já houve; e as respostas de cota/progresso.
+function linhaDoStatus() {
+  const t0 = performance.now(), L = window.__status = []
+  const d = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent')
+  Object.defineProperty(Node.prototype, 'textContent', { configurable: true, get: d.get, set(v) {
+    if (this.id === 'status') {
+      const pilha = (new Error().stack || '').split('\n').slice(2, 5).map(l => l.trim().replace(/^at /, '').replace(/\(?https?:\/\/[^/]+/, '').replace(/\)$/, ''))
+      L.push({ t: Math.round(performance.now() - t0), texto: String(v).slice(0, 70), qrTeste: Number(document.documentElement.dataset.qrTeste) || 0, pilha })
+    }
+    return d.set.call(this, v)
+  } })
+  const f = window.fetch
+  window.fetch = function (url, ...r) {
+    const u = String(url?.url || url)
+    const p = f.call(this, url, ...r)
+    if (/draws\/status|album\/progress/.test(u)) p.then(() => L.push({ t: Math.round(performance.now() - t0), resposta: u.replace(/^.*\/api/, '/api') })).catch(() => {})
+    return p
+  }
+}
 const PESADOS = /\/(vendor\/jsQR\.js|vendor\/three\.module\.min\.js|ra-leitor\.js|qr-tracker\.js|modelos\/bau\.glb)$/
 
 // Câmera injetada: canvas com um dos QRs (troca com __camera.mostrarQr(i) / trocarQr(i, dataUrl))
@@ -99,7 +119,8 @@ try {
     await page.waitForFunction(() => document.documentElement.dataset.sessao === 'visitante')
     assert.doesNotMatch(await page.locator('#progress').innerText(), /CARREGANDO 60/i, 'sem carregamento permanente')
     const entrar = page.getByRole('link', { name: 'Entrar para ler o QR' })
-    assert.equal(await entrar.getAttribute('href'), '/?conta=1&retorno=ritual')
+    // Etapa 11: o link é relativo à página (funciona na raiz e numa subpasta); confere-se o destino.
+    assert.equal(new URL(await entrar.getAttribute('href'), page.url()).href, `${origin}/?conta=1&retorno=ritual`)
     assert.match(await page.locator('#convite').innerText(), /Entre na sua conta para ler o QR e colecionar cartas/)
     await page.locator('#start').click()
     await page.waitForFunction(() => document.documentElement.dataset.camera === 'ativa')
@@ -157,6 +178,7 @@ try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
     // Começa mostrando o QR de teste (índice 1); depois o QR da conta (índice 0).
     await context.addInitScript(cameraInjetada, { qrs: [qrConta, qrTeste], atual: 1 })
+    await context.addInitScript(linhaDoStatus)
     const page = await context.newPage()
     const errors = [], chaves = []
     page.on('pageerror', error => errors.push(error.message))
@@ -174,7 +196,12 @@ try {
     // QR de teste: leitura confirmada, baú nunca aparece.
     await page.waitForFunction(() => Number(document.documentElement.dataset.qrTeste) >= 3, null, { timeout: 15000 })
     const leituraTeste = await page.locator('#status').innerText()
-    assert.match(leituraTeste, /QR de teste lido ✓ — primeira leitura \d+ ms após ligar a leitura/)
+    const linhaStatus = await page.evaluate(() => window.__status)
+    if (process.env.BAU_TEST_LINHA_STATUS) console.log('linha do #status:', JSON.stringify(linhaStatus))
+    assert.match(leituraTeste, /QR de teste lido ✓ — primeira leitura \d+ ms após ligar a leitura/, `linha do #status: ${JSON.stringify(linhaStatus)}`)
+    // Etapa 10.4: a confirmação aparece já na 1ª leitura (antes, leituras nos primeiros 400 ms da página
+    // eram descartadas sem mensagem pelo limitador que começava em 0).
+    assert.equal(linhaStatus.find(e => /QR de teste lido/.test(e.texto || ''))?.qrTeste, 1, `1ª leitura sem mensagem: ${JSON.stringify(linhaStatus)}`)
     assert.ok(await page.locator('#openChest').isHidden(), 'QR de teste nunca abre o baú')
     assert.equal(chaves.length, 0)
     ok(`QR de teste: "${leituraTeste.split(';')[0]}", sem baú nem sorteio`)
@@ -190,14 +217,24 @@ try {
     // Primeira tentativa perde a conexão; a segunda recupera a MESMA abertura.
     let derrubar = true
     await context.route('**/api/draws', route => { if (derrubar) { derrubar = false; return route.abort() } return route.continue() })
+    // Etapa 10.2 (título): visível ao aguardar e depois de um erro no pedido; recolhido durante a
+    // revelação (celular em pé: a carta termina sobre ele); restaurado com a carta revelada.
+    const titulo = () => page.evaluate(() => ({ op: getComputedStyle(document.querySelector('#hud h1')).opacity, attr: document.querySelector('#hud').dataset.titulo ?? null }))
+    assert.deepEqual(await titulo(), { op: '1', attr: null }, 'título visível com a câmera aguardando a abertura')
     await page.locator('#openChest').click()
     await page.locator('#openChest:not([hidden])').waitFor()
+    assert.deepEqual(await titulo(), { op: '1', attr: null }, 'título visível depois do erro no pedido')
     await page.locator('#openChest').click()
+    await page.waitForFunction(() => document.querySelector('#hud').dataset.titulo === 'recolhido' && getComputedStyle(document.querySelector('#hud h1')).opacity === '0', null, { timeout: 15000 })
+    await page.waitForFunction(() => document.querySelector('#ar canvas')?.__bauCena?.carta.visible, null, { timeout: 5000 })
+    await page.screenshot({ path: `${shots}/ra-revelacao-titulo-recolhido.png` })
     await page.locator('#rewardOverlay:not([hidden])').waitFor({ timeout: 15000 })
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('#hud h1')).opacity === '1', null, { timeout: 3000 })
+    assert.equal((await titulo()).attr, null, 'título restaurado com a carta revelada')
     assert.equal(chaves.length, 2); assert.equal(chaves[0], chaves[1], 'repetição usa a mesma chave')
     const progresso = await (await context.request.get(`${origin}/api/album/progress`)).json()
     assert.equal(progresso.obtained, 1, 'uma abertura, uma carta persistida')
-    const nome = await page.locator('#faceA .cardName').innerText()
+    const nome = await page.locator('#cardStage .carta2-titulo').textContent()
     await page.screenshot({ path: `${shots}/ra-carta.png` })
     ok(`login pela câmera volta a /ra.html; QR da conta reconhecido em ${deteccao} ms; sorteio sem código ou com código errado = 403; queda de rede + nova tentativa = 1 carta (${nome}), mesma chave`)
 
@@ -326,7 +363,8 @@ try {
     assert.equal(await page.locator('#status a[href="/?album=1"]').count(), 1)
     await page.locator('#start').click()
     await page.waitForFunction(() => document.documentElement.dataset.camera === 'ativa')
-    assert.equal(await page.locator('#help a[href="/?qr=1"]').count(), 1, 'ajuda aponta para o QR da conta e o QR de teste')
+    // Etapa 11: links do ra.html relativos à página; confere-se o destino resolvido.
+    assert.equal(await page.locator('#help a').evaluateAll(as => as.filter(a => a.href === `${location.origin}/?qr=1`).length), 1, 'ajuda aponta para o QR da conta e o QR de teste')
     ok('WebGL indisponível: aviso e link para o Álbum; a prévia da câmera continua funcionando')
     await context.close()
   }

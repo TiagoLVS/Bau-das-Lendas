@@ -308,4 +308,6 @@ recusa ficar "saudável" (`/api/health` = 503 com a instrução) enquanto o banc
 - Limites em memória de um processo (mesma limitação da etapa 7).
 - Fora desta etapa (registradas, não implementadas): deploy/HTTPS, Redis ou outro armazenamento
   compartilhado de limites, separação da role de migração e da role da aplicação, modo de
-  sorteios ilimitados para testes (ADIADO).
+  sorteios ilimitados para testes (ADIADO; *atualização de 05/12/2026:* feito como
+  [modo de apresentação](MODO-APRESENTACAO.md), sem conta e sem dados pessoais, num build
+  separado; as contas e a cota diária do servidor não mudaram).

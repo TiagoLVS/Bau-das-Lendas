@@ -15,7 +15,7 @@ async function trackerFixture({ secure = true, denied = false } = {}) {
   const context = { drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(4) }) }
   const document = { hidden: false, addEventListener() {}, removeEventListener() {},
     createElement: type => type === 'video' ? video : { getContext: () => context } }
-  const sandbox = vm.createContext({ THREE: { ...Three, WebGLRenderer: Renderer }, estimateQrPose, lerQrDoBau,
+  const sandbox = vm.createContext({ THREE: { ...Three, WebGLRenderer: Renderer }, estimateQrPose, lerQrDoBau, BASE: '/',
     document, devicePixelRatio: 1, requestAnimationFrame() { return 1 }, cancelAnimationFrame() {},
     window: { isSecureContext: secure, location: { origin: 'http://localhost:5175' }, addEventListener() {}, removeEventListener() {} },
     navigator: { mediaDevices: { async getUserMedia() {
@@ -80,4 +80,41 @@ test('rastreador só aceita o QR da própria conta; teste e outra conta são avi
   assert.equal(found, 2)
   f.document.hidden = true; f.tracker.onVisibility()
   assert.equal(lost, 2)
+})
+
+test('QR de apresentação: no site normal só avisa; no modo de apresentação é o único alvo do baú', async () => {
+  const { QR_APRESENTACAO } = await import('../public/qr-apresentacao.js')
+  // Site normal (com conta): o QR da apresentação e QRs desconhecidos são avisados, nunca posicionam o baú.
+  const normal = await trackerFixture()
+  normal.tracker.codigo = 'MeuCodigoDaConta123456'
+  let found = 0, apresentacao = 0, desconhecidos = 0, outras = 0
+  normal.tracker.anchor.onTargetFound = () => found++
+  normal.tracker.onApresentacao = () => apresentacao++
+  normal.tracker.onDesconhecido = () => desconhecidos++
+  normal.tracker.onOutraConta = () => outras++
+  for (const valor of [QR_APRESENTACAO, 'https://example.com/qualquer', 'texto qualquer']) {
+    normal.qr(valor); normal.tracker.scanFrame(100); normal.tracker.scanFrame(200); normal.tracker.scanFrame(300)
+  }
+  assert.equal(found, 0, 'QR de apresentação não abre o baú no site normal')
+  assert.deepEqual([apresentacao, desconhecidos, outras], [3, 6, 0])
+  normal.tracker.dispose()
+
+  // Modo de apresentação: o QR da apresentação é o alvo; o QR pessoal de uma conta e o de teste, não.
+  const demo = await trackerFixture()
+  demo.tracker.alvoApresentacao = true
+  let alvo = 0, testes = 0, contas = 0, avisosApresentacao = 0
+  demo.tracker.anchor.onTargetFound = () => alvo++
+  demo.tracker.onTeste = () => testes++
+  demo.tracker.onOutraConta = () => contas++
+  demo.tracker.onApresentacao = () => avisosApresentacao++
+  for (const valor of ['http://localhost:5175/ra.html#bau=MeuCodigoDaConta123456', 'http://localhost:5175/ra.html#teste-leitura']) {
+    demo.qr(valor); demo.tracker.scanFrame(100); demo.tracker.scanFrame(200)
+  }
+  assert.equal(alvo, 0)
+  assert.deepEqual([contas, testes], [2, 2])
+  demo.qr(QR_APRESENTACAO); demo.tracker.scanFrame(300); demo.tracker.scanFrame(400)
+  assert.equal(alvo, 1)
+  assert.equal(avisosApresentacao, 0)
+  assert.equal(demo.tracker.anchor.group.visible, true)
+  demo.tracker.dispose()
 })

@@ -81,12 +81,18 @@ Bau.cartas = (function () {
     const nativo = NATIVO[p] || p;
     const intensidade = Math.max(0, Math.min(5, Math.round(Number(l.intensidade) || 0)));
     const dots = '●'.repeat(intensidade) + '○'.repeat(5 - intensidade);
-    const imagem = caminho(l.imagem);
+    const imagem = (Bau.recurso || (c => c))(caminho(l.imagem));   // dentro da base do site (etapa 11)
     const coletada = o.coletada ? '<div class="abs carta-coletada">NO GRIMÓRIO</div>' : '';
     // Quadro da parede: miniatura de 320 px (≈1/6 dos pixels decodificados) em telas comuns; a
     // arte original só em telas de alta densidade. O livro e a mesa continuam com a arte original.
     const mini = /\.jpg$/.test(imagem) ? imagem.replace(/\.jpg$/, '-320.webp') : '';
-    const arte = imagem && (o.coletada || o.exposicao) ? `<img class="carta-arte-ilustrada" src="${mini || imagem}"${mini ? ` srcset="${mini} 320w, ${imagem} 768w" sizes="220px"` : ''} alt="Carta ilustrada de ${esc(l.nome)}" loading="lazy" decoding="async">` : '';
+    // Etapa 16: os quadros da parede usam só a miniatura (320 px), mesmo em telas de alta densidade (o
+    // srcset pedia a original de 768 px para todos os quadros). A arte maior é pedida só para o quadro em
+    // foco (corredor.js, arteDoQuadro), pelos atributos data-mini/data-grande; a exposição usa a miniatura.
+    const leve = Boolean(mini);
+    const fonte = leve ? ` src="${mini}" data-mini="${mini}" data-grande="${imagem}"`
+      : ` src="${mini || imagem}"${mini ? ` srcset="${mini} 320w, ${imagem} 768w" sizes="220px"` : ''}`;
+    const arte = imagem && (o.coletada || o.exposicao) ? `<img class="carta-arte-ilustrada"${fonte} alt="Carta ilustrada de ${esc(l.nome)}" loading="lazy" decoding="async">` : '';
     return `
       <div class="abs carta-detecta">◉ REGISTRO DETECTADO · ${esc(l.num)}</div>
       <div class="abs carta-cantos"><i></i><i></i><i></i><i></i></div>

@@ -10,6 +10,9 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# Build do modo de apresentação (npm run apresentar / npm run build:apresentacao).
+dist-apresentacao
+dist-pages
 *.local
 .env
 .env.*

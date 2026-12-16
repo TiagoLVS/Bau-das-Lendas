@@ -6,14 +6,17 @@
 //  - "esqueci minha senha" → caixa de saída LOCAL → link com o token no fragmento, removido do
 //    endereço na hora → nova senha;
 //  - baixar meus dados (arquivo JSON sem segredos) e excluir a conta.
-// Requer a API ligada a um banco de TESTES com EMAIL_BACKEND=local e EMAIL_OUTBOX_DIR=BAU_TEST_CAIXA.
-//   BAU_TEST_CAIXA=/caminho/da/caixa BAU_PYTHON=... node tests/contas-browser.mjs
+// Requer a API ligada a um banco de TESTES com EMAIL_BACKEND=local e EMAIL_OUTBOX_DIR=BAU_TEST_CAIXA,
+// e o site de teste em BAU_TEST_ORIGIN (padrão http://localhost:5175). A API de teste precisa de
+// PUBLIC_ORIGIN = BAU_TEST_ORIGIN e dessa origem em ALLOWED_ORIGINS (o link de redefinição usa PUBLIC_ORIGIN).
+//   BAU_TEST_ORIGIN=http://localhost:5185 BAU_TEST_CAIXA=/caminho/da/caixa BAU_PYTHON=... node tests/contas-browser.mjs
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { linkDeRedefinicao } from './link-redefinicao.mjs'
 
 const origin = process.env.BAU_TEST_ORIGIN || 'http://localhost:5175'
 const caixa = process.env.BAU_TEST_CAIXA
@@ -180,8 +183,8 @@ try {
     assert.equal(quantosEmails(), antes + 1, 'só a conta existente recebe e-mail')
     const mensagem = ultimoEmail()
     assert.ok(mensagem.startsWith(email + '\n'))
-    const link = /^(http:\/\/localhost:5175\/\?redefinir#token=[A-Za-z0-9_-]{43})$/m.exec(mensagem)?.[1]
-    assert.ok(link, 'link com a origem configurada')
+    // Origem do link = origem do site de teste (BAU_TEST_ORIGIN), que deve ser a PUBLIC_ORIGIN da API de teste.
+    const { link } = linkDeRedefinicao(mensagem, origin)
 
     const pedidos = []
     p1.on('request', r => pedidos.push(r.url() + ' ' + (r.headers().referer || '')))

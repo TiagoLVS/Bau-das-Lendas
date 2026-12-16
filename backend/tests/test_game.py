@@ -133,10 +133,10 @@ def test_first_second_weighted_choice_and_idempotency(client, monkeypatch, relog
     first = draw(client).json()
     relogio.avancar(days=1)
     second = draw(client, 'second').json()
-    # 99 de 100 cai em "lendaria"; dentro dela, a última das 6 (Boitatá, nº 55), depois a nº 54.
+    # 99 de 100 cai em "lendaria"; dentro dela, a última das 6 (Tamamo-no-Mae, nº 51), depois a nº 50.
     assert counts == [100, 6, 100, 5]
-    assert (first['legend']['numero'], first['rarity']) == (55, 'lendaria')
-    assert (second['legend']['numero'], second['legend']['raridade']) == (54, 'lendaria')
+    assert (first['legend']['numero'], first['rarity']) == (51, 'lendaria')
+    assert (second['legend']['numero'], second['legend']['raridade']) == (50, 'lendaria')
     assert first['remaining'] == 59
     assert second['progress']['obtained'] == 2
     assert draw(client).json() == first

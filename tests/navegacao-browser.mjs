@@ -38,13 +38,15 @@ async function enterHouse(page) {
 }
 // Tela inicial leve: entrada com velas, sem iframe, áudio, vídeo nem canvas; as únicas
 // animações contínuas permitidas são as duas chamas das velas (e nenhuma com movimento reduzido).
+// Etapa 16: no computador a ação principal é "Entrar na casa"; no celular (experiência direta) é "Abrir câmera".
+const ACAO = '.limiar .botao-entrar, .limiar .botao-principal'
 async function lightHome(page, label) {
-  await page.locator('.limiar .botao-entrar').waitFor()
+  await page.locator(ACAO).first().waitFor()
   const state = await page.evaluate(() => {
     const infinitas = document.getAnimations().filter(a => a.effect?.getTiming().iterations === Infinity && a.playState === 'running')
     return {
       pesados: document.querySelectorAll('iframe, audio, video, canvas').length,
-      velas: document.querySelectorAll('.entrada-cena .castical .vela-chama').length,
+      velas: document.querySelectorAll('.entrada-cena .lanterna .vela-chama').length,
       outrasAnimacoes: infinitas.filter(a => !a.effect.target?.classList?.contains('vela-chama')).length,
       reduzido: matchMedia('(prefers-reduced-motion: reduce)').matches, chamasAnimadas: infinitas.length,
     }
@@ -53,7 +55,7 @@ async function lightHome(page, label) {
   if (state.reduzido) assert.equal(state.chamasAnimadas, 0, `${label}: com movimento reduzido as chamas ficam paradas`)
   else assert.ok(state.chamasAnimadas <= 2, `${label}: no máximo as duas chamas animadas`)
   // As velas ficam dentro da tela (laterais), sem cobrir o título nem o botão.
-  const [velas, entrar, vw, vh] = await page.evaluate(() => [[...document.querySelectorAll('.castical')].map(el => el.getBoundingClientRect().toJSON()), document.querySelector('.limiar .botao-entrar').getBoundingClientRect().toJSON(), innerWidth, innerHeight])
+  const [velas, entrar, vw, vh] = await page.evaluate(sel => [[...document.querySelectorAll('.lanterna')].map(el => el.getBoundingClientRect().toJSON()), document.querySelector(sel).getBoundingClientRect().toJSON(), innerWidth, innerHeight], ACAO)
   for (const v of velas) {
     assert.ok(v.left >= -2 && v.right <= vw + 2 && v.top >= 0 && v.bottom <= vh, `${label}: vela fora da tela ${JSON.stringify(v)}`)
     assert.ok(!intersects(v, entrar), `${label}: vela cobre "Entrar na casa"`)
@@ -131,8 +133,11 @@ try {
     await page.goto(origin)
     await page.locator('.menu-inscrever').waitFor()
     await lightHome(page, label)
-    const entrar = await page.locator('.limiar .botao-entrar').boundingBox()
-    assert.ok(entrar.y >= 0 && entrar.y + entrar.height <= height && entrar.height >= 32, `${label}: "Entrar na casa" visível e tocável`)
+    const celular = width < 760                       // contexto com toque: experiência direta, sem casa
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.experiencia), celular ? 'direta' : 'casa')
+    const entrar = await page.locator(ACAO).first().boundingBox()
+    assert.ok(entrar.y >= 0 && entrar.y + entrar.height <= height && entrar.height >= 32, `${label}: ação principal visível e tocável`)
+    if (celular) assert.equal(await page.getByRole('button', { name: /Entrar na casa/ }).count(), 0, `${label}: sem "Entrar na casa" no celular`)
     await layout(page, width, height, label)
     await page.screenshot({ path: `${destination}/inicio-${label}.png` })
     await nav(page).getByRole('button', { name: 'Álbum' }).click()
@@ -153,6 +158,15 @@ try {
     await nav(page).getByRole('button', { name: 'Início' }).click()
     await page.locator('.grimorio').waitFor({ state: 'detached' })
     await lightHome(page, `${label} depois do Álbum`)
+    if (celular) {
+      // Celular: nada de casa. Ver álbum e Abrir câmera à mão, e nenhum iframe criado.
+      assert.ok(await page.getByRole('button', { name: /Ver álbum/ }).isVisible())
+      assert.equal(await page.getByRole('link', { name: /Abrir câmera/ }).getAttribute('href'), '/ra.html')
+      assert.equal(await page.locator('iframe').count(), 0)
+      assert.deepEqual(errors, [], `${label}: erros de página`)
+      await context.close()
+      continue
+    }
     // Entrar na casa: o iframe só existe a partir daqui.
     const house = await enterHouse(page)
     assert.equal(await house.locator('#limiar').isVisible(), true, `${label}: apresentação da casa`)
@@ -166,7 +180,7 @@ try {
     await context.close()
   }
   ok(`menu Início · Álbum · Câmera com Álbum centralizado, sem botão de ondas, sem sobreposição nem rolagem lateral em ${sizes.map(s => s.join('x')).join(', ')}`)
-  ok(`tela inicial leve (sem iframe, áudio, canvas nem laços) em todas as telas; "Entrar na casa" abre a casa; Álbum abre o livro sem carregar a casa; Início descarrega a casa`)
+  ok(`tela inicial leve (sem iframe, áudio, canvas nem laços) em todas as telas; no computador "Entrar na casa" abre a casa e Início a descarrega; no celular (toque) a entrada é direta — Abrir câmera e Ver álbum, sem "Entrar na casa" nem iframe; Álbum abre o livro sem carregar a casa`)
   ok(`capa do livro sem cortes (${covers.join('; ')})`)
 
   // 2. Zoom de texto: fonte raiz 150% no livro em 320×568.
@@ -206,8 +220,9 @@ try {
   }
 
   // 4. Conta: inscrição, sessão, coleção real, leitura da carta no livro, retorno à câmera, sair.
+  //    Etapa 16: janela estreita COM MOUSE (a casa só existe no computador); o celular é o bloco 4b.
   {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
     const page = await context.newPage()
     const email = `nav-${Date.now()}@example.com`
     await page.goto(origin)
@@ -240,9 +255,9 @@ try {
     await house.evaluate(id => Bau.abrirDossie(Bau.lendas.findIndex(l => l.id === id)), draw.legend.id)
     await page.locator('.inspecao-carta').waitFor()
     assert.match(await page.locator('.inspecao-carta').getAttribute('aria-label'), new RegExp(draw.legend.nome))
-    await page.getByRole('button', { name: /Virar carta/ }).click()
-    await page.getByRole('heading', { name: 'O relato', exact: true }).waitFor()
-    assert.ok((await page.locator('.inspecao-historia').innerText()).length > 80, 'história legível na carta')
+    await page.getByRole('button', { name: /na carta para virar/ }).click()
+    await page.locator('.inspecao-carta .carta2[data-face="verso"]').waitFor()
+    assert.ok((await page.locator('.inspecao-carta .carta2-resumo').innerText()).length > 80, 'relato resumido legível no verso')
     ok(`carta conquistada (${draw.legend.nome}) aberta da casa direto na leitura do livro; relato legível`)
     await page.keyboard.press('Escape')
     await page.locator('.inspecao').waitFor({ state: 'detached' })
@@ -269,6 +284,36 @@ try {
     await page.locator('.grimorio').waitFor({ state: 'detached' })
     await page.waitForFunction(() => document.activeElement?.textContent?.trim() === 'Álbum', null, { timeout: 2000 })
     ok('teclado: Enter abre o Álbum, Escape fecha e devolve o foco ao botão')
+    await context.close()
+  }
+
+  // 4b. Celular com conta (etapa 16): entrada direta; sem conta, convite para entrar; com conta, o resumo vem do
+  //     GET /album (contador e última carta pela data registrada no servidor), sem casa.
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+    const pedidos = []; context.on('request', r => pedidos.push(new URL(r.url()).pathname))
+    const page = await context.newPage()
+    await page.goto(origin)
+    await page.locator('.resumo-vazio', { hasText: 'Entre na sua conta' }).waitFor()
+    const email = `movel-${Date.now()}@example.com`
+    await context.request.post(`${origin}/api/auth/register`, { headers, data: { username: 'Leitora Móvel', email, password: 'senha-de-teste-123' } })
+    await page.reload()
+    await page.locator('.menu-usuario').waitFor()
+    await page.waitForFunction(() => /^\s*0\/60/.test(document.querySelector('.resumo-progresso')?.textContent ?? ''))
+    assert.ok(await page.locator('.resumo-vazio').isVisible(), 'conta sem cartas: estado vazio')
+    const qrHeader = { 'X-Bau-Qr': (await (await context.request.get(`${origin}/api/qr`)).json()).token }
+    const draw = await (await context.request.post(`${origin}/api/draws`, { headers: { ...headers, ...qrHeader, 'Idempotency-Key': `movel-${Date.now()}` } })).json()
+    await nav(page).getByRole('button', { name: 'Álbum' }).click()
+    await page.locator('.grimorio').waitFor()
+    await nav(page).getByRole('button', { name: 'Início' }).click()
+    await page.waitForFunction(() => /^\s*1\/60/.test(document.querySelector('.resumo-progresso')?.textContent ?? ''))
+    assert.equal(await page.locator('.resumo-ultima-nome').textContent(), draw.legend.nome)
+    await page.locator('.resumo-ultima').click()
+    await page.locator('.inspecao-carta').waitFor()
+    assert.match(await page.locator('.inspecao-carta').getAttribute('aria-label'), new RegExp(draw.legend.nome))
+    assert.deepEqual(pedidos.filter(p => p.startsWith('/casa/') && !p.startsWith('/casa/img/cartas/')), [], 'nenhum recurso da casa no celular')
+    assert.equal(await page.locator('iframe').count(), 0)
+    ok(`celular com conta: sem conta, convite para entrar; com conta, 0/60 e estado vazio; depois do sorteio, 1/60 e última carta "${draw.legend.nome}" (aberta no Álbum pelo destaque); nenhum recurso da casa`)
     await context.close()
   }
 
@@ -341,10 +386,14 @@ try {
     assert.ok(Math.abs(await house.evaluate(() => Bau.corredor.estado.camZ) - z) < 40, 'volta no mesmo ponto do corredor')
     ok(`trechos limitados no corredor (${trechos.montados}/${trechos.total} montados, ${trechos.emCache} em cache); Álbum descarrega a casa e Fechar volta à carta 25`)
     // Aba oculta: animações pausadas e laços parados; ao voltar, retomam.
-    const tempo = () => house.evaluate(() => document.getAnimations().find(a => a.effect?.getTiming().iterations === Infinity)?.currentTime ?? null)
+    // Desde a etapa 17 a agenda da casa avança só as animações VISÍVEIS (as distantes ficam paradas de
+    // propósito); a 1ª animação infinita do documento pode ser um lacre distante. Por isso a conferência usa
+    // o conjunto de todas: nenhuma avança com a aba oculta, e alguma avança ao voltar (migração 16/12/2026).
+    const tempo = () => house.evaluate(() => JSON.stringify(document.getAnimations().filter(a => a.effect?.getTiming().iterations === Infinity).map(a => a.currentTime ?? null)))
     await house.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')) })
     await page.waitForTimeout(300)
     const t0 = await tempo(); await page.waitForTimeout(800)
+    assert.notEqual(t0, '[]', 'há animações infinitas na casa')
     assert.equal(await tempo(), t0, 'com a aba oculta as animações ficam paradas')
     assert.equal(await house.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect?.getTiming().iterations === Infinity).length), 0)
     await house.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')) })

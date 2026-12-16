@@ -1,5 +1,11 @@
 # Desempenho, consumo de GPU/memória, aparelhos antigos e baú 3D
 
+> **Na `new-implements`:** as medições das etapas 16 e 17 abaixo foram feitas na `modo-teste` (builds da
+> apresentação/Pages) e são **contexto**, não resultado desta branch. O comparativo curto antes × depois no site
+> normal desta branch está em [MIGRACAO-MODO-TESTE-PARA-NEW-IMPLEMENTS.md](MIGRACAO-MODO-TESTE-PARA-NEW-IMPLEMENTS.md) (“Comparativo curto de desempenho”).
+
+> **Atual (12/12/2026):** a seção "Etapa 17" abaixo descreve a casa no computador como está agora. As seções seguintes são histórico.
+
 Atualizado em 30/11/2026 (noite, etapas 3 e 4): **tela inicial leve** com a entrada e as velas, casa aberta só por **Entrar na
 casa** e corredor **carregado por trechos** perto da câmera. Medições feitas no **build
 servido** (`vite preview` do `dist/`, o mesmo de `npm start`), nesta máquina: Linux,
@@ -7,6 +13,301 @@ servido** (`vite preview` do `dist/`, o mesmo de `npm start`), nesta máquina: L
 Playwright em modo headless **com a GPU real** (`--use-angle=gl-egl`). **Nenhum celular
 físico e nenhum Firefox foram medidos**; "celular" abaixo é **emulação** no desktop (tela
 390×844 com toque) e "CPU 4×" é a desaceleração de CPU do DevTools.
+
+
+## Etapa 17 (10–12/12/2026): CPU da casa no computador — agenda única e escritas por necessidade
+
+Trabalho **local, não commitado nem publicado**: HEAD `a586863` mais as alterações locais. O celular continua **sem
+casa** (etapa 16). Registro completo, tarefa por tarefa, em `docs/CPU-CASA-TAREFAS.md`; rastreabilidade dos builds
+em `tests/artifacts/cpu-casa/tarefa7n/MANIFESTO.md`.
+
+### O que mudou (só `public/casa/`)
+
+| Onde | Antes (HEAD) | Agora |
+| --- | --- | --- |
+| Agenda (`corredor.js`) | Laços separados (casa, planta, efeitos) pedindo quadro continuamente, ~30 Hz mesmo com a câmera parada | **Uma** agenda: um `requestAnimationFrame` **ou** um timer. A casa dorme quando nada visível muda e acorda por entrada (mouse que mudou, roda, tecla, clique, `irPara`, redimensionar), por mudança no DOM da cena (MutationObserver), pela retomada ou pelo prazo da próxima animação |
+| Câmera (`corredor.js`) | Interpolação assintótica: continuava escrevendo variações invisíveis (~0,2 px do alvo) | Encaixa na **pose exata** (tolerâncias 0,5 px / 0,02°) e para de escrever |
+| Animações ambientes (`config.js`, `Bau.animacoes`) | Avançadas a cada quadro do laço | Relógio comum de **100 ms** (33 ms para ciclos ≤ 1,2 s, como o balanço da Chapeuzinho e do lobo). As em degraus (velas, lâmpadas, REC) só são escritas na virada do degrau. As **distantes** (fora da janela de trechos) não recebem escrita. A fase e a duração narrativa não mudam |
+| Jardim (`jardim.js`) | Personagens e varanda escritos a cada quadro | Chapeuzinho e lobo a ~30 Hz **só quando visíveis**; invisíveis, sem escrita, e a casa acorda quando reaparecem. Varanda escrita só quando muda |
+| Planta (`planta.js`) | Laço próprio | Sem laço: desenhada pelo quadro processado da casa |
+| Pausa e aba oculta (`main.js`, `config.js`) | — | `Bau.suspenderCasa()`: nada pendente com a casa pausada pelo site ou a aba oculta |
+| Scanner do quadro (`estilo.css`) | Animava `top` (layout e repintura) | Mesmo trajeto por `transform` |
+| Chão e teto | Pedaços de 800 px (etapa 16) | **Mantidos em 800 px.** 1600 px foi medido e descartado (mais memória) |
+
+### Medidas válidas (pares controlados)
+
+**Condições:** pares base × otimizado na mesma sessão, Chromium headless do Playwright com a GPU real desta máquina
+(Ryzen 7 5825U, Radeon integrada), 1366 × 768, mouse, sorteios espontâneos desligados, **uma passagem de cada** e
+janelas curtas (7 s parado; 7–9 s por efeito). A base é o build com a casa de HEAD (`build-base/`).
+
+**Como ler:**
+
+- "tarefas" é o `TaskDuration` do processo da página **por segundo de janela**. Com CPU 4× ele soma o tempo
+  desacelerado e pode passar de 1000 ms/s, então **não é porcentagem de ocupação de um núcleo**.
+- As parcelas (script, estilo, Layerize, pintura) se sobrepõem e não devem ser somadas.
+- A composição roda no processo de GPU.
+
+| Cenário | Tarefa | Base | Otimizado | Variação | Outros |
+| --- | --- | ---: | ---: | ---: | --- |
+| Carta parada, parede esquerda, CPU 4× | 5A | 1175,5 ms/s | 668,1 ms/s | −43% | composição −30%; rAF da casa 44,9 → 13,6/s; roda após repouso, mediana 171 → 65 ms (3 amostras) |
+| Carta parada, parede esquerda, CPU 1× | 5B | 725,8 ms/s | 256,9 ms/s | −65% | composição 378 → 195 ms/s (−49%); quadros desenhados 31 → 12/s; roda **sem ganho** (18 → 26 ms de mediana, 3 amostras) |
+| Carta parada, parede direita (ala Japão), CPU 4× | 5C | 1221,6 ms/s | 974,1 ms/s | **−20%** (ganho menor) | Layerize −17%, pintura −8%: as decorações visíveis seguem invalidando camadas a cada tique de 100 ms |
+| 6 trocas ida e volta, CPU 4× | 5D.1 | 18 040 ms (total) | 15 444 ms | −14% | chegada (critério de 3 quadros a ≤ 1 px), mediana 1186,5 → 1173 ms (**−1%, praticamente igual**); resposta 132,5 → 118,5 ms; Layerize, pintura e composição iguais em movimento |
+| Aparição com o mesmo cenário (frase, posição e sorteios iguais), CPU 4× | 5E.1 | 8 530 ms em 7 s | 6 853 ms | −20% | Layerize −26%, composição −14%, tarefas longas 135 → 48; **pintura +25% e quadros desenhados +12%** |
+
+- **Observações sem par controlado:**
+  - **Porta (5E):** −32% na janela de 9 s, mas o tempo aberta foi sorteado pelo produto (4,3 × 5,4 s). Os ciclos não
+    foram idênticos, então fica como observação.
+  - **`etapa17/`:** roteiro longo de 09–10/12 com builds perdidos e artes antigas. Serve de contexto, não de par.
+- **Números retirados:** os da 5D (preliminar) e a aparição da 5E (exploratória). O "assentamento" da 5D media a
+  cauda invisível da base, e não uma chegada.
+
+### O que não melhorou ou subiu
+
+- **Memória:** **nenhum ganho**. Tiles, imagens decodificadas e imagens na GPU ficaram iguais ou 2–6% acima (um despejo
+  por lado). Só JS + DOM caiu (−4 a −13%). A otimização é de processamento.
+- **Timer:** o agendador cria ~12–13 timeouts/s em repouso, contra 0 na base, porque dorme por timer em vez de pedir
+  quadro.
+- **Aparição:** a pintura e os quadros desenhados subiram (+25% / +12%). A leitura provável, não verificada, é que
+  com o thread principal mais livre o navegador desenha mais quadros do traço do SVG.
+- **Resposta a 1×:** a roda após repouso não ganhou nada (a casa acorda do repouso para pedir o quadro).
+- **Firefox headless:** fica **lento** nesta máquina, com 2 a 3,5 callbacks da casa por segundo e intervalos de até
+  ~1 s. Os ganhos acima são de Chromium, e a lentidão do Firefox **não** está resolvida nem medida em comparação.
+- **Abrangência:** nada foi medido em outros computadores, no A34 ou em navegador interativo.
+
+### Antes × depois: o que esta etapa substitui
+
+A linha "Laço da casa … ~30 atualizações/s" e a das animações "avançadas pelo laço (~30 Hz)", na seção
+"O que mudou" da etapa 4, e a ressalva da etapa 16 ("processamento contínuo do corredor … preservado") descrevem
+o estado **anterior**. Com o código da etapa 17, a casa só pede quadros quando algo visível muda ou uma animação
+visível vence o prazo.
+
+### Validação funcional
+
+Tabela completa em `docs/CPU-CASA-TAREFAS.md` (tarefa 7N) e na etapa 17 de `docs/CORRECOES-E-VALIDACAO-LOCAL.md`:
+
+- `npm test`: **77/77**, com Pages obrigatório;
+- três builds completos;
+- pytest: **PostgreSQL 144 aprovados, 13 ignorados**; **SQLite 71 aprovados, 86 ignorados**;
+- suítes de navegador da casa e do site em Chromium, com parte em Firefox de computador.
+
+## Etapa 16 (08/12/2026): celular sem casa; casa só no computador e mais leve
+
+- **Celular:** a casa não é carregada (`src/experiencia.ts`).
+  - O fluxo típico baixa 244 kB e nada do cenário, contra 2561 kB (1688 kB do cenário) quando o celular
+    ainda entrava na casa.
+  - Em repouso, a entrada pede 0 quadros/s; antes, as chamas animadas faziam 60 quadros/s.
+- **Computador (CPU 4×, 1366 × 768):**
+  - imagens na GPU 16–27% menores no corredor (chão e teto em pedaços);
+  - chão com metade da resolução, gerado do desenho (11,8 → 2,9 MB decodificados);
+  - miniaturas nos quadros da parede;
+  - no jardim, processamento −23% (animações em degraus).
+- **Não melhorou:**
+  - o processamento contínuo do corredor (laço de ~30 Hz das animações ambientes, preservado);
+  - os tiles rasterizados subiram ~13% depois de trocas, custo do chão e teto em pedaços.
+
+Tabelas completas e decisões em `docs/CORRECOES-E-VALIDACAO-LOCAL.md`, etapa 16.
+
+## Etapa 15 (07/12/2026): versão publicada, jardim fixo, texturas menores e chão/teto em pedaços
+
+O vídeo do A34 (06/12, 22:54) foi gravado com a versão publicada `519cc10`, anterior à etapa 14. O `main.js`
+servido é idêntico ao do commit e ainda move o olhar pela orientação. Nesta etapa:
+- **Memória de rasterização:** medida com memory-infra do Chromium (camadas rasterizadas e imagens na GPU),
+  não só a área nominal das camadas.
+- **Chão e teto:** o chão e o teto inteiros do corredor, vistos de raspão, eram ~137 de 172 MB de camadas
+  numa parada. No celular cada pedaço vira uma camada própria: **42 MB**.
+- **Texturas leves:** geradas do desenho com metade da resolução: 1,39 MB → 227 kB e 22,6 → 5,7 MB
+  decodificados.
+- **Jardim:** câmera fixa olhando a casa e laço parado; os personagens andam por um timer leve. Com o
+  jardim parado, o processamento caiu de 617 para 306 ms/s (CPU 4×). A animação nativa (WAAPI) dos
+  personagens foi descartada, porque dobrava a memória de camadas.
+
+| CPU 4×, 390 × 844 | publicado | etapa 14 | etapa 15 |
+| --- | --- | --- | --- |
+| carta parada: tarefas / camadas / imagens GPU | 1021 ms/s / 80 MB / 201 MB | 7 ms/s / 39 MB / 80 MB | 5 ms/s / 31 MB / 45 MB |
+| jardim parado: tarefas | 822 ms/s | 617 ms/s | 306 ms/s |
+| fundo e volta: imagens GPU | 458 MB | 199 MB | 80 MB |
+| toque → carta assentada (mediana) | 3112 ms | 144 ms | 144 ms |
+
+Tabela completa, o que não melhorou (jardim +24 MB de camadas, sem causa identificada) e limites em
+`docs/CORRECOES-E-VALIDACAO-LOCAL.md`, etapa 15.
+
+## Etapa 14 (06/12/2026): casa no celular — câmera fixa, laço parado e perfil leve
+
+Motivo: no A34/Firefox (aba privativa) a casa abriu, mas **travava muito**. A etapa 12 tinha melhorado
+a montagem inicial; esta etapa ataca o **custo de manter a cena aberta e de trocar de carta**.
+
+O modo toque (`(hover: none) and (pointer: coarse)`) liga o perfil leve:
+- câmera fixa por parada e troca por corte curto;
+- laço de ~30 Hz **parado** quando a pose não muda (uma vigia de 750 ms cuida das portas e das animações
+  novas);
+- animações ambientes congeladas dentro da casa;
+- sem `#grao`, sem filtro em `#palco` (claridade nas texturas `*-leve.webp`), sem lanterna/holo/filtros
+  por quadro;
+- janela de montagem 450/1700 e cache 2;
+- miniaturas nos quadros;
+- pré-montagem oculta da 1ª parada enquanto o jardim está parado.
+
+Medida (`tests/casa-mobile-medida.mjs`, Chromium com GPU desta máquina, emulação de celular, CPU 4×, mesmas
+condições antes e depois; **não equivale ao A34**):
+
+| | antes | depois |
+| --- | --- | --- |
+| carta parada: tarefas do processo da página | 847 ms/s | 3,6 ms/s |
+| carta parada: quadros desenhados por s | 30 | 0 |
+| toque → pose assentada (mediana / p95) | 2798 / 2843 ms | 62 / 137 ms |
+| camadas compostas numa parada | 221 (128 Mpx) | 147 (80 Mpx) |
+| jardim parado: tarefas | 255 ms/s | 228 ms/s |
+| entrada até "pronta" | 382 ms | 388 ms |
+
+A tabela completa (retrato e paisagem) e os limites restantes estão em
+`docs/CORRECOES-E-VALIDACAO-LOCAL.md`, etapa 14. Os limites restantes são:
+- o jardim com o laço dos personagens;
+- as aparições;
+- o chão/teto do corredor em uma camada longa.
+
+O computador não mudou.
+
+## Etapa 12 (06/12/2026): carregamento progressivo real, jardim estático e diagnóstico
+
+Antes desta etapa, `corredor.js::construir()` ainda criava todas as paredes, 60 quadros, portas,
+marcas, jardim completo e 8 texturas em `<canvas>` antes de `registrarTrechos()` remover os pedaços
+e guardá-los como HTML. Além disso, `jardim.js` duplicava o SVG de 62 kB da fachada 9 vezes
+(`3600 × 3300`) e desenhava o chão num `<canvas>` de `2800 × 2400` px esticado para `7000 × 6000`.
+
+**O que mudou na arquitetura da casa:**
+- **Receitas leves sem DOM/HTML antecipados:** `corredor.js`, `decor.js::receitas()` e
+  `gore.js::receitas()` registram apenas descritores JS nos 27 trechos de 800 px. No portão
+  (`camZ = -5600`), **0 trechos** e **0 nós do corredor** existem; ao retomar no corredor (`?z=…`),
+  o jardim fica adiado até `camZ < -850`.
+- **Limites mantidos:** janela de montagem `CARREGAR_ATRAS = 900` / `CARREGAR_FRENTE = 2800`,
+  desmontagem `1700` / `3600`, `CACHE_TRECHOS = 4` (LRU devolvendo nós para receita leve),
+  `Bau.gore` limitado a 64 imagens em cache e `Bau.aparicoes` a 40 marcas ativas.
+- **Recursos estáticos pré-gerados (`scripts/gerar-jardim-estatico.mjs`):**
+  - `public/casa/img/jardim/` (23 WebPs, **621,8 kB**): 3 faixas de chão `1750 × 500` px (`28–30 kB`),
+    9 pedaços da fachada (`600 × 550` px; porta `900 × 825` px, `6–26 kB` cada), 10 árvores e lua
+    `780 × 780` px. Ficam em SVG vivo apenas as 6 janelas acesas/Loira, portas, varanda, lampiões,
+    OVNI/vaca, Chapeuzinho e lobo.
+  - `public/casa/img/texturas/` (8 WebPs, **1.233,1 kB**): `chao.webp` (`1440 × 2048`), `lambri.webp`
+    (`960 × 290`) e 6 `estampa-*.webp` (`480 × 900`), geradas de `Bau.texturas.procedural`.
+- **Inicialização em etapas cedidas + diagnóstico (`public/casa/js/diagnostico.js`):**
+  `corredor.iniciar()` cede quadros entre preparação, jardim essencial e jardim distante com
+  `AbortController` ligado a `pagehide`. O sinal `pronta` só sai após o primeiro ciclo válido de
+  `quadro()`.
+
+Medição reproduzível no artefato `dist-pages/` sob `/Bau-das-Lendas/` (Chromium headless + GPU AMD
+`gl-egl`, sem cache prévio de imagens no contexto, `tests/artifacts/etapa12-casa/`):
+
+| Métrica | Antes (`b9b92fe`) 1366×768 | Depois 1366×768 | Antes CPU 4× (390×844) | Depois CPU 4× (390×844) |
+| --- | --- | --- | --- | --- |
+| Até `pronta` | 1.359,2 ms | **329,9 ms** | 2.426,5 ms | **855,0 ms** |
+| Maior tarefa longa (> 50 ms) | 951 ms | **0 tarefas** | 2.073 ms | **58 ms** |
+| `corredor.iniciar` | 915,0 ms | **2,8 ms** | 1.917,2 ms | **16,3 ms** |
+| Texturas procedurais na entrada | 732,2 ms | **0 ms** | 1.101,9 ms | **0 ms** |
+| Pico de nós no jardim / casa no portão | 6.670 / 1.703 | **~689 / 689** | 6.708 / 1.703 | **~689 / 689** |
+| Nós totais na página | 11.704 | **1.333** | 4.177 | **1.309** |
+| GTT acima da base / PSS | +1.591 MB / 507 MB | **+906 MB / 435 MB** | +673 MB / 478 MB | **+378 MB / 424 MB** |
+| Corredor (fundo carta 59 → carta 2) | 4 / 7 trechos (cache 4/4) | 4 / 6 trechos (cache 4/4) | 4 / 7 trechos (cache 4/4) | 4 / 6 trechos (cache 4/4) |
+
+Em 3 ciclos completos (`Entrar → toque → fundo → Álbum → Fechar → portão → Início`) no celular
+emulado (390×844): **689 → 689 → 689 nós** ao voltar ao portão (sem acúmulo).
+
+**Experimento controlado de composição (`1366×768`, 4 s por caso):**
+
+| Caso | GPU média | GTT | Camadas | Tarefa JS (4 s) |
+| --- | --- | --- | --- | --- |
+| 1. Original (com `#grao` e `filter` em `#palco`) | 24,0% | 1.807 MB | 67 | 266 ms |
+| 2. Sem `#grao` (`feTurbulence`) | 25,1% | 1.913 MB | 64 | 260 ms |
+| 3. Sem `#grao` e sem `filter` em `#palco` | 22,1% | 1.941 MB | 63 | 237 ms |
+| 4. Restaurado | 22,8% | 1.965 MB | 67 | 265 ms |
+
+Sem diferença relevante em Chromium; filtros e ruído foram preservados. Firefox desktop e Galaxy A34
+(Firefox Android) não estavam disponíveis nesta máquina para confirmar se algum filtro afeta o
+WebRender móvel.
+
+## Etapa 10.3 (05/12/2026): quadros afastados da parede e portas reposicionadas
+
+As mudanças são estáticas:
+- um `transform` fixo em cada quadro montado (6 px à frente da parede);
+- `pointer-events` nos filhos dos quadros, na folha aberta e na ficha;
+- novas posições de portas e marcas.
+
+Não há laço, verificação por quadro, filtro ou `will-change` novos. Os trechos, a histerese, o cache e
+a pausa em segundo plano não mudaram. Medição com `node scripts/medir-consumo.mjs`, no build normal
+anterior × corrigido, na mesma máquina, em duas rodadas alternadas (antes, depois, antes, depois);
+os valores são "rodada 1 / rodada 2":
+
+| Cenário | GPU (GPU inteira) | GTT | PSS do navegador | Camadas | fps da casa |
+| --- | --- | --- | --- | --- | --- |
+| Corredor parado | 27,9 / 35,7% → 27,6 / 28,2% | 1053 / 1059 → 1039 / 1057 MB | 586 / 564 → 552 / 548 MB | 281 / 282 → 290 / 287 | 60 → 60 |
+| Deslocamento contínuo | 51,8 / 51,1% → 52,9 / 51,3% | 1228 / 1292 → 1249 / 1244 MB | 598 / 590 → 591 / 590 MB | 188 / 181 → 184 / 172 | 60 → 60 |
+| Portão/jardim | 16,5 / 16,9% → 16,9 / 16,5% | 1136 / 1131 → 1148 / 1152 MB | 495 / 498 → 483 / 483 MB | 64 → 64 | 60 → 60 |
+| Volta à casa (fechar o Álbum) | 40,5 / 40,9% → 36,9 / 47,2% | 726 / 785 → 829 / 760 MB | 564 / 583 → 566 / 588 MB | 177 / 164 → 161 / 160 | 60 → 60 |
+
+O resultado é equivalente, dentro da variação entre rodadas. O único efeito consistente é o corredor
+parado com cerca de 6 a 8 camadas a mais (~3%), sem reflexo em GPU ou memória. Na regressão nova,
+depois de ir ao fundo do corredor e voltar: 7 trechos montados e cache 4/4. Álbum, Câmera e tela
+inicial continuam com a casa descarregada.
+
+## Etapa 10.2 (05/12/2026): título recolhido na revelação
+
+Uma decisão por abertura (e por giro de tela durante ela) com medidas de DOM que a 10.1 já fazia,
+mais um atributo no `#hud` e uma regra de opacidade no CSS. Nenhum trabalho por quadro, laço,
+temporizador ou recurso novo. Mesma máquina, build da apresentação com e sem a etapa
+(`DIST=<pasta> TELA=<tela> node scripts/medir-entrada-bau.mjs`), 10 aberturas seguidas:
+
+| | 320 × 568 antes | 320 × 568 depois | 1366 × 768 antes | 1366 × 768 depois |
+| --- | --- | --- | --- | --- |
+| Tarefas da página nas 10 aberturas | 9834 ms | 9876 ms | 9519 ms | 9556 ms |
+| GPU média durante as aberturas (GPU inteira) | 10,8% | 10,5% | 15,2% | 15,7% |
+| Duração de cada revelação | 1908–2077 ms | 1910–2106 ms | 1882–2047 ms | 1884–2051 ms |
+| Recursos do renderizador | 16/2/4 em todas | 16/2/4 em todas | 16/2/4 em todas | 16/2/4 em todas |
+| Listeners (da 2ª abertura em diante) | 225–227 | 225–226 | 225–227 | 225–226 |
+
+## Etapa 10.1 (05/12/2026): carta enquadrada na revelação
+
+Correção visual em `public/ra-leitor.js`: só durante a abertura, quatro cantos projetados por quadro
+(vetores reaproveitados) e, se preciso, redução e deslocamento da carta. A área útil é medida no DOM
+só ao abrir o baú e quando a janela muda. Nenhum laço novo, recurso por abertura ou trabalho em
+repouso. Mesma máquina, mesmo build, só o `ra-leitor.js` trocado
+(`DIST=<pasta> node scripts/medir-entrada-bau.mjs`), 10 aberturas seguidas:
+
+| | Antes (commit 507fefe) | Depois |
+| --- | --- | --- |
+| Tarefas da página nas 10 aberturas | 10 216 ms | 10 019 ms |
+| GPU média durante as aberturas (GPU inteira) | 19,3% | 18,4% |
+| Duração de cada revelação | 1899–2041 ms | 1919–2073 ms |
+| Recursos do renderizador (geometrias/texturas/programas) | 16/2/4 em todas | 16/2/4 em todas |
+| Listeners | 224–225 | 225–226 (+1: o de redimensionar, removido ao fechar a câmera) |
+| Câmera em repouso depois (5 s): GPU / tarefas | 14,0% / 2149 ms | 13,8% / 2067 ms |
+
+## Etapa 10 (05/12/2026): entrada ritual, carta por toque e luz do baú
+
+Medido com `scripts/medir-entrada-bau.mjs` no build da apresentação (Chromium do Playwright,
+headless, GPU real, 1366 × 768), antes e depois, no mesmo computador e na mesma sessão. "GPU" é a
+ocupação da GPU INTEIRA (área de trabalho e outros programas incluídos). Sem o navegador do teste
+aberto, ela ficou em **7%** (duas medições de 8 s).
+
+| Cenário | Antes | Depois |
+| --- | --- | --- |
+| Entrada parada, 8 s: GPU média | 8,0% | 10,1% · 7,4% · 7,7% (3 medições; a 1ª dentro do ruído) |
+| Entrada parada: tarefas da página / recálculos de estilo / layouts | 14 ms / 29 / 0 | 13–15 ms / 22–26 / 0 |
+| Entrada: nós do DOM / heap JS / PSS do navegador | 139 / 2,6 MB / 250 MB | 288 / 2,6 MB / 257–260 MB |
+| 10 aberturas seguidas: duração de cada revelação | 1848–1932 ms | 1856–1944 ms |
+| 10 aberturas: tarefas da página (total) / GPU média durante | 6692 ms / 18% | 6904 ms / 17,8% |
+| 10 aberturas: listeners / heap JS | 220–221 / 7,5–9,9 MB | 224–225 / 7,6–11,3 MB (oscila, sem crescer) |
+| Recursos do renderizador da câmera (geometrias/texturas/programas) | não registrado | 16/2/4 em todas as 10 aberturas (sem acúmulo) |
+| Câmera em repouso depois, 5 s: GPU / tarefas | 13,5% / 1439 ms | 12,1% / 1427 ms |
+
+- **Entrada:** a camada ritual é uma imagem SVG estática (14,3 kB; 4,6 kB com gzip) empilhada no
+  fundo, sem filtros nem animação. As lanternas são SVG inline (por isso +149 nós). As únicas
+  animações continuam sendo as duas chamas, paradas com movimento reduzido. Nenhum WebGL, iframe
+  ou áudio na entrada.
+- **Revelação:** dois sprites e uma textura de brilho de 128 px (64 px em aparelho modesto) criados
+  uma vez por câmera e liberados ao fechar. Ficam visíveis só durante a abertura; o tempo da
+  revelação não mudou.
+- **Não medido:** celular físico e GPU de outros aparelhos. Os números acima são de um desktop e não
+  garantem nada em celular antigo.
 
 ## Etapa 4 (30/11, noite): entrada com velas, câmera pública e medição final
 
@@ -216,7 +517,8 @@ do navegador, não memória da página; a página não consegue liberá-la.
    vídeo aparece e nada é lido (no console, `typeof jsQR` deve dar `"undefined"`); fechar a aba
    deve apagar a luz da webcam. Depois, com conta, o QR de teste mostra "QR de teste lido ✓" e o QR da sua conta (Meu QR do baú) em outra tela abre o ABRIR BAÚ.
 5. Celular Android: Chrome no aparelho + `chrome://inspect` no computador (depuração USB)
-   para colar o mesmo script; Firefox Android pela depuração remota do `about:debugging`.
+   para colar o mesmo script (no celular não há casa: ele mede só a entrada, o Álbum e a câmera);
+   Firefox Android pela depuração remota do `about:debugging`.
    iPhone: Safari → Desenvolver (Mac). Anote aparelho, aquecimento e bateria em
    `docs/CHECKLIST-CELULAR.md`.
 
@@ -370,14 +672,17 @@ navegadores. Não há garantia para todos os aparelhos.
 
 ## Roteiro manual curto (celular)
 
-1. Abrir o site por HTTPS: aparece a tela inicial (título e **Entrar na casa**); Início · Álbum · Câmera e Inscrever-se legíveis, sem rolagem lateral, em retrato e paisagem.
-2. Tocar **Entrar na casa**; deslizar pelo jardim até o corredor; anotar se a imagem trava, se o aparelho esquenta e a bateria. Tocar "VER NO ÁLBUM" e fechar o livro (a casa volta no mesmo ponto). Colar `scripts/medir-casa-console.js` pela depuração remota, se possível.
-3. Inscrever-se, recarregar e conferir o nome no cabeçalho; Álbum mostra 0/60 e a capa legível.
-4. Câmera **sem conta** → INICIAR CÂMERA → negar a permissão uma vez (mensagem e TENTAR NOVAMENTE) → permitir: o vídeo aparece, o QR não é lido e há "Entrar para ler o QR". Entrar (volta à câmera) → apontar para o QR 02 impresso; medir o tempo até "ABRIR BAÚ".
-5. Tocar "ABRIR BAÚ" duas vezes rápido → uma única carta; girar a carta.
-6. "Ativar movimento" → aceitar (iPhone) → inclinar → "Desativar movimento".
-7. Álbum → a carta aparece; ler o relato. Com movimento reduzido ligado no sistema, repetir o passo 6 (deve recusar).
-8. Anotar aparelho, sistema, navegador e problemas em `docs/CHECKLIST-CELULAR.md`.
+Roteiro atual da versão normal no celular/tablet de toque (sem casa). Os relatos de etapas anteriores neste documento, que citam casa no celular, QR 02 ou três faces, são **históricos** e não valem como execução deste roteiro.
+
+1. Abrir a versão normal pelo endereço HTTPS de teste (não a apresentação do Pages): entrada direta com título, **Abrir câmera**, **Ver álbum**, progresso e última carta; cabeçalho Início · Álbum · Câmera e conta legível; sem "Entrar na casa" nem carregamento da casa; sem rolagem lateral em retrato e paisagem.
+2. Deixar a entrada em repouso: anotar fluidez, aquecimento e bateria (não há jardim nem corredor no celular).
+3. Inscrever-se com uma conta de teste nova (começa em 0/60), recarregar e conferir o nome no cabeçalho; sair e entrar de novo.
+4. Câmera **sem conta** → INICIAR CÂMERA → negar a permissão uma vez (mensagem e TENTAR NOVAMENTE) → permitir: o vídeo aparece, o QR não é lido e há "Entrar para ler o QR". Entrar: volta à câmera logado.
+5. Em **Minha conta → Meu QR do baú**, obter o QR da conta (em papel ou outra tela); apontar e medir o tempo até "ABRIR BAÚ"; tocar duas vezes rápido → uma única carta.
+6. Virar a carta entre frente e verso, abrir Fontes, conferir o enquadramento em paisagem; selecionar texto ou tocar link não vira a carta. Opcional: "Ativar movimento" (aceitar no iPhone, inclinar, desativar) e, com movimento reduzido no sistema, conferir que a inclinação fica desligada.
+7. "Abrir meu grimório" → a carta no Álbum; voltar ao Início e conferir contador e última carta; recarregar e confirmar que persistem.
+8. Nova tentativa no mesmo dia com o mesmo QR: deve aparecer o aviso da cota diária, sem carta nova. Receber outra carta em outro dia é um teste separado, feito no dia seguinte (fuso America/Sao_Paulo) — não alterar relógio nem dados reais para simular.
+9. Anotar aparelho, sistema, navegador, endereço e resultado em [CHECKLIST-CELULAR.md](CHECKLIST-CELULAR.md).
 
 ## Como repetir os testes
 

@@ -27,7 +27,7 @@ export default function Portais({ user, carregando, aoFechar, aoEntrar }: Props)
 
   useEffect(() => {
     fechar.current?.focus()
-    const aoTeclar = (e: KeyboardEvent) => { if (e.key === 'Escape') aoFechar() }
+    const aoTeclar = (e: KeyboardEvent) => { if (e.key === 'Escape' && !(e.target as Element | null)?.closest?.('dialog')) aoFechar() }
     window.addEventListener('keydown', aoTeclar)
     return () => window.removeEventListener('keydown', aoTeclar)
   }, [aoFechar])

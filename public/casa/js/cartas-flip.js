@@ -3,6 +3,8 @@ import { collection } from './colecao.js'
 import { mountCard } from './card-view.js'
 import { exhibitCards, canonicalCardId, cardBack } from '../../card-art.js'
 import { anexarInclinacao } from '../../card-tilt.js'
+import { APRESENTACAO } from '../../modo.js'
+import { recurso } from '../../caminhos.js'
 
 const $ = id => document.getElementById(id)
 let legends = [], filter = 'todas', requested = canonicalCardId(new URLSearchParams(location.search).get('carta'))
@@ -72,15 +74,19 @@ function render() {
   $('mesa').replaceChildren(...content)
   $('contagem').textContent = String(collection.cards.size)
   const accountLink = $('nav-conta')
-  if (accountLink) {
+  // Modo de apresentação: sem conta; esta página abre em outra aba e não vê a coleção da apresentação.
+  if (accountLink && APRESENTACAO) accountLink.hidden = true
+  else if (accountLink) {
     accountLink.textContent = collection.user ? 'Minha conta' : 'Inscrever-se'
     accountLink.href = collection.user ? '/?conta=1' : '/?conta=1&modo=inscrever&retorno=cartas'
   }
   const illustrated = legends.filter(legend => legend.imagem).length
-  const collectionStatus = collection.error || (collection.user
-    ? `Coleção de ${collection.user.username}. ${illustrated} artes oficiais; 60 registros públicos. Saci em exposição, fora das 60 lendas.`
+  const collectionStatus = APRESENTACAO
+    ? `Modo de apresentação: exposição das cartas. As cartas abertas no baú ficam na aba da apresentação. ${illustrated} artes oficiais; 60 registros públicos.`
+    : collection.error || (collection.user
+    ? `Coleção de ${collection.user.username}. ${illustrated} artes oficiais; 60 registros públicos.`
     : `Entre para consultar sua coleção. ${illustrated} artes oficiais; 60 registros públicos.`)
-  $('collection-status').textContent = catalogFallback
+  $('collection-status').textContent = catalogFallback && !APRESENTACAO
     ? `${collectionStatus} O catálogo foi carregado do arquivo oficial porque a API pública está indisponível.`
     : collectionStatus
   if (requested) {
@@ -89,11 +95,12 @@ function render() {
   }
 }
 try {
+  if (APRESENTACAO) throw Error('apresentação: sem API')   // catálogo do arquivo oficial
   legends = await api('/legends')
 } catch {
   catalogFallback = true
   try {
-    const response = await fetch('/lendas-ra.json')
+    const response = await fetch(recurso('/lendas-ra.json'))
     if (!response.ok) throw Error(`Catálogo indisponível (${response.status}).`)
     legends = await response.json()
   } catch (error) {

@@ -7,481 +7,133 @@
     "src": "/casa/img/cartas/loira.jpg",
     "srcSet": "/casa/img/cartas/loira-320.webp 320w, /casa/img/cartas/loira.jpg 768w",
     "source": "public/casa/img/cartas/loira.jpg",
-    "sourceSha256": "179b9ab5e0ba03f0c05aee18101eccb7386e8a7effb6b555ae00591388c01452",
+    "sourceSha256": "f6d49f44459316fd9a860d29372ef74c88d19fa7b097d41ac3cc5e7b4c2f0c67",
     "crop": null
   },
   {
-    "id": "a-maldicao-de-kayako-saeki",
+    "id": "saci-perere",
     "numero": 2,
-    "nome": "A Maldição de Kayako Saeki",
-    "alt": "Carta ilustrada de A Maldição de Kayako Saeki",
-    "src": "/casa/img/cartas/kayako.jpg",
-    "srcSet": "/casa/img/cartas/kayako-320.webp 320w, /casa/img/cartas/kayako.jpg 768w",
-    "source": "public/casa/img/cartas/kayako.jpg",
-    "sourceSha256": "fcbc454b0594d80e9f5a6b9d7db849cd1f6e7b040f5e4987fc933e95656f047f",
-    "crop": null
-  },
-  {
-    "id": "kiyohime",
-    "numero": 3,
-    "nome": "Kiyohime",
-    "alt": "Carta ilustrada de Kiyohime",
-    "src": "/casa/img/cartas/kiyohime.jpg",
-    "srcSet": "/casa/img/cartas/kiyohime-320.webp 320w, /casa/img/cartas/kiyohime.jpg 768w",
-    "source": "public/casa/img/cartas/kiyohime.jpg",
-    "sourceSha256": "3846d36cdda208c8dbf6a0d4259a305a1de648babe529ef8feb3174b15e3a126",
-    "crop": null
-  },
-  {
-    "id": "tamamo-no-mae",
-    "numero": 4,
-    "nome": "Tamamo-no-Mae",
-    "alt": "Carta ilustrada de Tamamo-no-Mae",
-    "src": "/casa/img/cartas/tamamo.jpg",
-    "srcSet": "/casa/img/cartas/tamamo-320.webp 320w, /casa/img/cartas/tamamo.jpg 768w",
-    "source": "public/casa/img/cartas/tamamo.jpg",
-    "sourceSha256": "b61d84c230e6e4c84d6e8f35c0d13aa0beaef90f8712da7315420d68dd4c942b",
-    "crop": null
-  },
-  {
-    "id": "kisaragi-station",
-    "numero": 5,
-    "nome": "Kisaragi Station",
-    "alt": "Carta ilustrada de Kisaragi Station",
-    "src": "/casa/img/cartas/kisaragi.jpg",
-    "srcSet": "/casa/img/cartas/kisaragi-320.webp 320w, /casa/img/cartas/kisaragi.jpg 768w",
-    "source": "public/casa/img/cartas/kisaragi.jpg",
-    "sourceSha256": "dfe6c09d8f1cc7c36ac62209367b3dcc6b007d204c706b8cfa19983826fc0956",
-    "crop": null
-  },
-  {
-    "id": "hachishakusama",
-    "numero": 6,
-    "nome": "Hachishakusama",
-    "alt": "Carta ilustrada de Hachishakusama",
-    "src": "/casa/img/cartas/hachishakusama.jpg",
-    "srcSet": "/casa/img/cartas/hachishakusama-320.webp 320w, /casa/img/cartas/hachishakusama.jpg 768w",
-    "source": "public/casa/img/cartas/hachishakusama.jpg",
-    "sourceSha256": "48d03372bde342e226800290b9b03540ea3e3771bb9df3051fffceca28c9fa4d",
-    "crop": null
-  },
-  {
-    "id": "meng-jiangnu",
-    "numero": 7,
-    "nome": "Meng Jiangnü",
-    "alt": "Carta ilustrada de Meng Jiangnü",
-    "src": "/casa/img/cartas/meng-jiangnu.jpg",
-    "srcSet": "/casa/img/cartas/meng-jiangnu-320.webp 320w, /casa/img/cartas/meng-jiangnu.jpg 768w",
-    "source": "public/casa/img/cartas/meng-jiangnu.jpg",
-    "sourceSha256": "5508fe5ccde58c97a8fb8435291824afd4b7472f048a9704840df3ae611da152",
-    "crop": null
-  },
-  {
-    "id": "kuldhara",
-    "numero": 8,
-    "nome": "Kuldhara",
-    "alt": "Carta ilustrada de Kuldhara",
-    "src": "/casa/img/cartas/kuldhara.jpg",
-    "srcSet": "/casa/img/cartas/kuldhara-320.webp 320w, /casa/img/cartas/kuldhara.jpg 768w",
-    "source": "public/casa/img/cartas/kuldhara.jpg",
-    "sourceSha256": "d629ca7d3743ad2d580739f47ac3e2911b506726d18c12f927629290d6a592d4",
-    "crop": null
-  },
-  {
-    "id": "bakunawa",
-    "numero": 9,
-    "nome": "Bakunawa",
-    "alt": "Carta ilustrada de Bakunawa",
-    "src": "/casa/img/cartas/bakunawa.jpg",
-    "srcSet": "/casa/img/cartas/bakunawa-320.webp 320w, /casa/img/cartas/bakunawa.jpg 768w",
-    "source": "public/casa/img/cartas/bakunawa.jpg",
-    "sourceSha256": "0ee95426f15bb5c7d5b115e7bf532079338a9357e45badf9464511a9539e8be1",
-    "crop": null
-  },
-  {
-    "id": "o-flautista-de-hamelin",
-    "numero": 10,
-    "nome": "O Flautista de Hamelin",
-    "alt": "Carta ilustrada de O Flautista de Hamelin",
-    "src": "/casa/img/cartas/flautista-de-hamelin.jpg",
-    "srcSet": "/casa/img/cartas/flautista-de-hamelin-320.webp 320w, /casa/img/cartas/flautista-de-hamelin.jpg 768w",
-    "source": "public/casa/img/cartas/flautista-de-hamelin.jpg",
-    "sourceSha256": "17c8aec8b50148401e24f311fcbd96bd63e4f1fbc14b758107adb79513feaf4f",
-    "crop": null
-  },
-  {
-    "id": "a-dama-pe-de-cabra",
-    "numero": 11,
-    "nome": "A Dama Pé-de-Cabra",
-    "alt": "Carta ilustrada de A Dama Pé-de-Cabra",
-    "src": "/casa/img/cartas/dama-pe-de-cabra.jpg",
-    "srcSet": "/casa/img/cartas/dama-pe-de-cabra-320.webp 320w, /casa/img/cartas/dama-pe-de-cabra.jpg 768w",
-    "source": "public/casa/img/cartas/dama-pe-de-cabra.jpg",
-    "sourceSha256": "5807e156452ac48f1e27f5d324d11629ed9a53d0f0ec8a7df7cda270af0107f6",
-    "crop": null
-  },
-  {
-    "id": "peter-stumpp",
-    "numero": 12,
-    "nome": "Peter Stumpp",
-    "alt": "Carta ilustrada de Peter Stumpp",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "licaao",
-    "numero": 13,
-    "nome": "Licaão",
-    "alt": "Carta ilustrada de Licaão",
-    "src": "/casa/img/cartas/licaao.jpg",
-    "srcSet": "/casa/img/cartas/licaao-320.webp 320w, /casa/img/cartas/licaao.jpg 768w",
-    "source": "public/casa/img/cartas/licaao.jpg",
-    "sourceSha256": "7a35df1ba0fb676fdcb2dfa02855c28567c30d61f505943c95a1a5fedf18601f",
-    "crop": null
-  },
-  {
-    "id": "o-holandes-voador",
-    "numero": 14,
-    "nome": "O Holandês Voador",
-    "alt": "Carta ilustrada de O Holandês Voador",
-    "src": "/casa/img/cartas/holandes-voador.jpg",
-    "srcSet": "/casa/img/cartas/holandes-voador-320.webp 320w, /casa/img/cartas/holandes-voador.jpg 768w",
-    "source": "public/casa/img/cartas/holandes-voador.jpg",
-    "sourceSha256": "bd82ae46969c2f7aa7d2c0d8e5f8d6cde6e779e0f32c08a8c3ca0bf7ff14e8c7",
-    "crop": null
-  },
-  {
-    "id": "barba-azul",
-    "numero": 15,
-    "nome": "Barba Azul",
-    "alt": "Carta ilustrada de Barba Azul",
-    "src": "/casa/img/cartas/barba-azul.jpg",
-    "srcSet": "/casa/img/cartas/barba-azul-320.webp 320w, /casa/img/cartas/barba-azul.jpg 768w",
-    "source": "public/casa/img/cartas/barba-azul.jpg",
-    "sourceSha256": "917fca3a1a282ff4052d7f1de8d806d48f6bc4e6644ec400a19fc3ad1dcf02f3",
+    "nome": "Saci Pererê",
+    "alt": "Carta ilustrada de Saci Pererê",
+    "src": "/casa/img/cartas/saci.jpg",
+    "srcSet": "/casa/img/cartas/saci-320.webp 320w, /casa/img/cartas/saci.jpg 768w",
+    "source": "public/casa/img/cartas/saci.jpg",
+    "sourceSha256": "266ff5f6a298cafd220cf66400006bedf8bea10da4e675eb29b698a2a1c87478",
     "crop": null
   },
   {
     "id": "negrinho-do-pastoreio",
-    "numero": 16,
+    "numero": 3,
     "nome": "Negrinho do Pastoreio",
     "alt": "Carta ilustrada de Negrinho do Pastoreio",
     "src": "/casa/img/cartas/negrinho-do-pastoreio.jpg",
     "srcSet": "/casa/img/cartas/negrinho-do-pastoreio-320.webp 320w, /casa/img/cartas/negrinho-do-pastoreio.jpg 768w",
     "source": "public/casa/img/cartas/negrinho-do-pastoreio.jpg",
-    "sourceSha256": "10293826173bce156d51b9543a1473aef929cc49fd3374d3c8a59f37598af708",
+    "sourceSha256": "501ed70ce2c977c96914f1e6cb6b4af54f6c7c99eb62e3fdb4e58512877221ae",
     "crop": null
   },
   {
     "id": "ana-jansen",
-    "numero": 17,
+    "numero": 4,
     "nome": "Ana Jansen",
     "alt": "Carta ilustrada de Ana Jansen",
     "src": "/casa/img/cartas/ana-jansen.jpg",
     "srcSet": "/casa/img/cartas/ana-jansen-320.webp 320w, /casa/img/cartas/ana-jansen.jpg 768w",
     "source": "public/casa/img/cartas/ana-jansen.jpg",
-    "sourceSha256": "7ae156a45779f2a7af7dc19d85754072c83908f5e703a9fab3a07367269c66a3",
+    "sourceSha256": "aa1a38eb3f99b7ae3a5ef04830146fea31a0115ba2689655d3db2d8e7698dac8",
     "crop": null
   },
   {
-    "id": "el-hombre-caiman",
-    "numero": 18,
-    "nome": "El Hombre Caimán",
-    "alt": "Carta ilustrada de El Hombre Caimán",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "a-ilha-das-bonecas",
-    "numero": 19,
-    "nome": "A Ilha das Bonecas",
-    "alt": "Carta ilustrada de A Ilha das Bonecas",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "mary-san",
-    "numero": 20,
-    "nome": "Mary-san",
-    "alt": "Carta ilustrada de Mary-san",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "ningen",
-    "numero": 21,
-    "nome": "Ningen",
-    "alt": "Carta ilustrada de Ningen",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "o-jogo-do-elevador",
-    "numero": 22,
-    "nome": "O Jogo do Elevador",
-    "alt": "Carta ilustrada de O Jogo do Elevador",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "o-fusca-amarelo-da-rodovia-karak",
-    "numero": 23,
-    "nome": "O Fusca Amarelo da Rodovia Karak",
-    "alt": "Carta ilustrada de O Fusca Amarelo da Rodovia Karak",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "the-crying-boy",
-    "numero": 24,
-    "nome": "The Crying Boy",
-    "alt": "Carta ilustrada de The Crying Boy",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "black-volga",
-    "numero": 25,
-    "nome": "Black Volga",
-    "alt": "Carta ilustrada de Black Volga",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "this-man",
-    "numero": 26,
-    "nome": "This Man",
-    "alt": "Carta ilustrada de This Man",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "bush-baby",
-    "numero": 27,
-    "nome": "Bush Baby",
-    "alt": "Carta ilustrada de Bush Baby",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "mamlambo",
-    "numero": 28,
-    "nome": "Mamlambo",
-    "alt": "Carta ilustrada de Mamlambo",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "a-mulher-do-tunel-de-mount-victoria",
-    "numero": 29,
-    "nome": "A Mulher do Túnel de Mount Victoria",
-    "alt": "Carta ilustrada de A Mulher do Túnel de Mount Victoria",
-    "src": "",
-    "srcSet": ""
-  },
-  {
     "id": "a-boneca-da-xuxa",
-    "numero": 30,
+    "numero": 5,
     "nome": "A Boneca da Xuxa",
     "alt": "Carta ilustrada de A Boneca da Xuxa",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/boneca-da-xuxa.jpg",
+    "srcSet": "/casa/img/cartas/boneca-da-xuxa-320.webp 320w, /casa/img/cartas/boneca-da-xuxa.jpg 768w",
+    "source": "public/casa/img/cartas/boneca-da-xuxa.jpg",
+    "sourceSha256": "9ed6f2c9787062ab32df84f2a0b62dd2de0aacae9be32d1aea9f69f0d1b74d8e",
+    "crop": null
   },
   {
     "id": "a-faca-do-fofao",
-    "numero": 31,
+    "numero": 6,
     "nome": "A Faca do Fofão",
     "alt": "Carta ilustrada de A Faca do Fofão",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/faca-do-fofao.jpg",
+    "srcSet": "/casa/img/cartas/faca-do-fofao-320.webp 320w, /casa/img/cartas/faca-do-fofao.jpg 768w",
+    "source": "public/casa/img/cartas/faca-do-fofao.jpg",
+    "sourceSha256": "a4f01944a6c83172d0dd7aa157e787a6d1d9276a4aafd9b173a8c2081e3bad49",
+    "crop": null
   },
   {
     "id": "a-gangue-dos-palhacos",
-    "numero": 32,
+    "numero": 7,
     "nome": "A Gangue dos Palhaços",
     "alt": "Carta ilustrada de A Gangue dos Palhaços",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/gangue-dos-palhacos.jpg",
+    "srcSet": "/casa/img/cartas/gangue-dos-palhacos-320.webp 320w, /casa/img/cartas/gangue-dos-palhacos.jpg 768w",
+    "source": "public/casa/img/cartas/gangue-dos-palhacos.jpg",
+    "sourceSha256": "f3b6800ce74665ae2d75b95c5faebeffd8c86bae2fd6805a8351fb416189fea6",
+    "crop": null
   },
   {
     "id": "o-et-de-varginha",
-    "numero": 33,
+    "numero": 8,
     "nome": "O ET de Varginha",
     "alt": "Carta ilustrada de O ET de Varginha",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "a-bruxa-de-guadalupe",
-    "numero": 34,
-    "nome": "A Bruxa de Guadalupe",
-    "alt": "Carta ilustrada de A Bruxa de Guadalupe",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "a-freira-do-hospital-de-torreon",
-    "numero": 35,
-    "nome": "A Freira do Hospital de Torreón",
-    "alt": "Carta ilustrada de A Freira do Hospital de Torreón",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "maria-de-avila",
-    "numero": 36,
-    "nome": "María de Ávila",
-    "alt": "Carta ilustrada de María de Ávila",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "slender-man",
-    "numero": 37,
-    "nome": "Slender Man",
-    "alt": "Carta ilustrada de Slender Man",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "polybius",
-    "numero": 38,
-    "nome": "Polybius",
-    "alt": "Carta ilustrada de Polybius",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "the-hands-resist-him",
-    "numero": 39,
-    "nome": "The Hands Resist Him",
-    "alt": "Carta ilustrada de The Hands Resist Him",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "as-escadas-no-meio-da-floresta",
-    "numero": 40,
-    "nome": "As Escadas no Meio da Floresta",
-    "alt": "Carta ilustrada de As Escadas no Meio da Floresta",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/et-de-varginha.jpg",
+    "srcSet": "/casa/img/cartas/et-de-varginha-320.webp 320w, /casa/img/cartas/et-de-varginha.jpg 768w",
+    "source": "public/casa/img/cartas/et-de-varginha.jpg",
+    "sourceSha256": "cfb80cd09cc39bf2e0e2bc8cf211ca231d9d7de3fbc549da9289da50a7783cea",
+    "crop": null
   },
   {
     "id": "romaozinho",
-    "numero": 41,
+    "numero": 9,
     "nome": "Romãozinho",
     "alt": "Carta ilustrada de Romãozinho",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/romaozinho.jpg",
+    "srcSet": "/casa/img/cartas/romaozinho-320.webp 320w, /casa/img/cartas/romaozinho.jpg 768w",
+    "source": "public/casa/img/cartas/romaozinho.jpg",
+    "sourceSha256": "3e14d9e682f88eebf07c46a351e879ce58998c009227df64efa608b3ddae54fa",
+    "crop": null
   },
   {
     "id": "a-procissao-das-almas",
-    "numero": 42,
+    "numero": 10,
     "nome": "A Procissão das Almas",
     "alt": "Carta ilustrada de A Procissão das Almas",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/procissao-das-almas.jpg",
+    "srcSet": "/casa/img/cartas/procissao-das-almas-320.webp 320w, /casa/img/cartas/procissao-das-almas.jpg 768w",
+    "source": "public/casa/img/cartas/procissao-das-almas.jpg",
+    "sourceSha256": "805d86a2c8e6ac88ea47c6261f12a4ae907f0463453570b7dc572e55ef119d3f",
+    "crop": null
   },
   {
     "id": "barbara-dos-prazeres",
-    "numero": 43,
+    "numero": 11,
     "nome": "Bárbara dos Prazeres",
     "alt": "Carta ilustrada de Bárbara dos Prazeres",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "almamula",
-    "numero": 44,
-    "nome": "Almamula",
-    "alt": "Carta ilustrada de Almamula",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "morgan-s-corner",
-    "numero": 45,
-    "nome": "Morgan's Corner",
-    "alt": "Carta ilustrada de Morgan's Corner",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "alyoshenka",
-    "numero": 46,
-    "nome": "Alyoshenka",
-    "alt": "Carta ilustrada de Alyoshenka",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "o-passaro-negro-de-chernobyl",
-    "numero": 47,
-    "nome": "O Pássaro Negro de Chernobyl",
-    "alt": "Carta ilustrada de O Pássaro Negro de Chernobyl",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "silverpilen",
-    "numero": 48,
-    "nome": "Silverpilen",
-    "alt": "Carta ilustrada de Silverpilen",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "sereias",
-    "numero": 49,
-    "nome": "Sereias",
-    "alt": "Carta ilustrada de Sereias",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/barbara-dos-prazeres.jpg",
+    "srcSet": "/casa/img/cartas/barbara-dos-prazeres-320.webp 320w, /casa/img/cartas/barbara-dos-prazeres.jpg 768w",
+    "source": "public/casa/img/cartas/barbara-dos-prazeres.jpg",
+    "sourceSha256": "c97f979fbe423adc19f0bf27d4b4184d6b4d1d2b77e7f47b253776067113c80c",
+    "crop": null
   },
   {
     "id": "homem-do-saco",
-    "numero": 50,
+    "numero": 12,
     "nome": "Homem do Saco",
     "alt": "Carta ilustrada de Homem do Saco",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "leprechaun",
-    "numero": 51,
-    "nome": "Leprechaun",
-    "alt": "Carta ilustrada de Leprechaun",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "selkie",
-    "numero": 52,
-    "nome": "Selkie",
-    "alt": "Carta ilustrada de Selkie",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "as-sereias-de-odisseu",
-    "numero": 53,
-    "nome": "As Sereias de Odisseu",
-    "alt": "Carta ilustrada de As Sereias de Odisseu",
-    "src": "",
-    "srcSet": ""
-  },
-  {
-    "id": "baba-yaga",
-    "numero": 54,
-    "nome": "Baba Yaga",
-    "alt": "Carta ilustrada de Baba Yaga",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/homem-do-saco.jpg",
+    "srcSet": "/casa/img/cartas/homem-do-saco-320.webp 320w, /casa/img/cartas/homem-do-saco.jpg 768w",
+    "source": "public/casa/img/cartas/homem-do-saco.jpg",
+    "sourceSha256": "3a3738a8ba453426b82f6df51910fea3d1bdcc058bae22db02de33e8a2932ce9",
+    "crop": null
   },
   {
     "id": "boitata",
-    "numero": 55,
+    "numero": 13,
     "nome": "Boitatá",
     "alt": "Carta ilustrada de Boitatá",
     "src": "/casa/img/cartas/boitata.jpg",
@@ -491,43 +143,520 @@
     "crop": null
   },
   {
+    "id": "la-ursa",
+    "numero": 14,
+    "nome": "La Ursa",
+    "alt": "Carta ilustrada de La Ursa",
+    "src": "/casa/img/cartas/la-ursa.jpg",
+    "srcSet": "/casa/img/cartas/la-ursa-320.webp 320w, /casa/img/cartas/la-ursa.jpg 768w",
+    "source": "public/casa/img/cartas/la-ursa.jpg",
+    "sourceSha256": "ece25902a5f04c2075cf140bbfb9ea0f96246fcbe3275aa67493eca98a7eac9a",
+    "crop": null
+  },
+  {
+    "id": "almamula",
+    "numero": 15,
+    "nome": "Almamula",
+    "alt": "Carta ilustrada de Almamula",
+    "src": "/casa/img/cartas/almamula.jpg",
+    "srcSet": "/casa/img/cartas/almamula-320.webp 320w, /casa/img/cartas/almamula.jpg 768w",
+    "source": "public/casa/img/cartas/almamula.jpg",
+    "sourceSha256": "fb79f579b623fa523ddda6641082059c5031641aa05e02b9284472ecaa0ccc61",
+    "crop": null
+  },
+  {
+    "id": "el-hombre-caiman",
+    "numero": 16,
+    "nome": "El Hombre Caimán",
+    "alt": "Carta ilustrada de El Hombre Caimán",
+    "src": "/casa/img/cartas/el-hombre-caiman.jpg",
+    "srcSet": "/casa/img/cartas/el-hombre-caiman-320.webp 320w, /casa/img/cartas/el-hombre-caiman.jpg 768w",
+    "source": "public/casa/img/cartas/el-hombre-caiman.jpg",
+    "sourceSha256": "5da7d5ace812f6344882e0100e6f30ded2c9c8c888855d0be477cd7f5621a8eb",
+    "crop": null
+  },
+  {
+    "id": "a-ilha-das-bonecas",
+    "numero": 17,
+    "nome": "A Ilha das Bonecas",
+    "alt": "Carta ilustrada de A Ilha das Bonecas",
+    "src": "/casa/img/cartas/ilha-das-bonecas.jpg",
+    "srcSet": "/casa/img/cartas/ilha-das-bonecas-320.webp 320w, /casa/img/cartas/ilha-das-bonecas.jpg 768w",
+    "source": "public/casa/img/cartas/ilha-das-bonecas.jpg",
+    "sourceSha256": "344763a1f7911900e7200eafa6af0866fbaa2e2b4176d571adccbd95cf05686a",
+    "crop": null
+  },
+  {
+    "id": "a-bruxa-de-guadalupe",
+    "numero": 18,
+    "nome": "A Bruxa de Guadalupe",
+    "alt": "Carta ilustrada de A Bruxa de Guadalupe",
+    "src": "/casa/img/cartas/bruxa-de-guadalupe.jpg",
+    "srcSet": "/casa/img/cartas/bruxa-de-guadalupe-320.webp 320w, /casa/img/cartas/bruxa-de-guadalupe.jpg 768w",
+    "source": "public/casa/img/cartas/bruxa-de-guadalupe.jpg",
+    "sourceSha256": "e243f5164d82d817045b34fbe8ffa878387b671ae32874dd26e05832ed41b67f",
+    "crop": null
+  },
+  {
+    "id": "a-freira-do-hospital-de-torreon",
+    "numero": 19,
+    "nome": "A Freira do Hospital de Torreón",
+    "alt": "Carta ilustrada de A Freira do Hospital de Torreón",
+    "src": "/casa/img/cartas/freira-de-torreon.jpg",
+    "srcSet": "/casa/img/cartas/freira-de-torreon-320.webp 320w, /casa/img/cartas/freira-de-torreon.jpg 768w",
+    "source": "public/casa/img/cartas/freira-de-torreon.jpg",
+    "sourceSha256": "0c6d89f471f1fae843249963c5e0351917283caff5bc4152672e420f0528ac93",
+    "crop": null
+  },
+  {
+    "id": "maria-de-avila",
+    "numero": 20,
+    "nome": "María de Ávila",
+    "alt": "Carta ilustrada de María de Ávila",
+    "src": "/casa/img/cartas/maria-de-avila.jpg",
+    "srcSet": "/casa/img/cartas/maria-de-avila-320.webp 320w, /casa/img/cartas/maria-de-avila.jpg 768w",
+    "source": "public/casa/img/cartas/maria-de-avila.jpg",
+    "sourceSha256": "339d65bc9b76e581b66a61cc9c1c72f611fdc6bb5799ae092824116cdc26acaf",
+    "crop": null
+  },
+  {
+    "id": "slender-man",
+    "numero": 21,
+    "nome": "Slender Man",
+    "alt": "Carta ilustrada de Slender Man",
+    "src": "/casa/img/cartas/slender-man.jpg",
+    "srcSet": "/casa/img/cartas/slender-man-320.webp 320w, /casa/img/cartas/slender-man.jpg 768w",
+    "source": "public/casa/img/cartas/slender-man.jpg",
+    "sourceSha256": "848bd4cdb1ba0c1c3a96e1b76c4f435a6b8988e72047707be83224b83936f255",
+    "crop": null
+  },
+  {
+    "id": "polybius",
+    "numero": 22,
+    "nome": "Polybius",
+    "alt": "Carta ilustrada de Polybius",
+    "src": "/casa/img/cartas/polybius.jpg",
+    "srcSet": "/casa/img/cartas/polybius-320.webp 320w, /casa/img/cartas/polybius.jpg 768w",
+    "source": "public/casa/img/cartas/polybius.jpg",
+    "sourceSha256": "05a1081c5ad5972c8f906c246f758af093650cb1f6a1862db70d40576c121d0b",
+    "crop": null
+  },
+  {
+    "id": "the-hands-resist-him",
+    "numero": 23,
+    "nome": "The Hands Resist Him",
+    "alt": "Carta ilustrada de The Hands Resist Him",
+    "src": "/casa/img/cartas/the-hands-resist-him.jpg",
+    "srcSet": "/casa/img/cartas/the-hands-resist-him-320.webp 320w, /casa/img/cartas/the-hands-resist-him.jpg 768w",
+    "source": "public/casa/img/cartas/the-hands-resist-him.jpg",
+    "sourceSha256": "47fe2c7048de94902a82a1744a6c9181db74cc2eed053073077385fd3c829853",
+    "crop": null
+  },
+  {
+    "id": "morgan-s-corner",
+    "numero": 24,
+    "nome": "Morgan's Corner",
+    "alt": "Carta ilustrada de Morgan's Corner",
+    "src": "/casa/img/cartas/morgans-corner.jpg",
+    "srcSet": "/casa/img/cartas/morgans-corner-320.webp 320w, /casa/img/cartas/morgans-corner.jpg 768w",
+    "source": "public/casa/img/cartas/morgans-corner.jpg",
+    "sourceSha256": "8c1d1746b92d77ba3ea0e6e095a50fdb2a92e6e7bf1e1961a66b191a2ee629ba",
+    "crop": null
+  },
+  {
     "id": "annabelle",
-    "numero": 56,
+    "numero": 25,
     "nome": "Annabelle",
     "alt": "Carta ilustrada de Annabelle",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/annabelle.jpg",
+    "srcSet": "/casa/img/cartas/annabelle-320.webp 320w, /casa/img/cartas/annabelle.jpg 768w",
+    "source": "public/casa/img/cartas/annabelle.jpg",
+    "sourceSha256": "f5d5d5a784f5f1559a59a52e082c3591cf50c0da524dfe303d5ea6fbdafee518",
+    "crop": null
+  },
+  {
+    "id": "as-escadas-no-meio-da-floresta",
+    "numero": 26,
+    "nome": "As Escadas no Meio da Floresta",
+    "alt": "Carta ilustrada de As Escadas no Meio da Floresta",
+    "src": "/casa/img/cartas/escadas-no-meio-da-floresta.jpg",
+    "srcSet": "/casa/img/cartas/escadas-no-meio-da-floresta-320.webp 320w, /casa/img/cartas/escadas-no-meio-da-floresta.jpg 768w",
+    "source": "public/casa/img/cartas/escadas-no-meio-da-floresta.jpg",
+    "sourceSha256": "b7224ce4e14db181350734b530c726048297457e7fb1c2e88d92f5fbe2b945e2",
+    "crop": null
+  },
+  {
+    "id": "a-dama-pe-de-cabra",
+    "numero": 27,
+    "nome": "A Dama Pé-de-Cabra",
+    "alt": "Carta ilustrada de A Dama Pé-de-Cabra",
+    "src": "/casa/img/cartas/dama-pe-de-cabra.jpg",
+    "srcSet": "/casa/img/cartas/dama-pe-de-cabra-320.webp 320w, /casa/img/cartas/dama-pe-de-cabra.jpg 768w",
+    "source": "public/casa/img/cartas/dama-pe-de-cabra.jpg",
+    "sourceSha256": "5807e156452ac48f1e27f5d324d11629ed9a53d0f0ec8a7df7cda270af0107f6",
+    "crop": null
+  },
+  {
+    "id": "barba-azul",
+    "numero": 28,
+    "nome": "Barba Azul",
+    "alt": "Carta ilustrada de Barba Azul",
+    "src": "/casa/img/cartas/barba-azul.jpg",
+    "srcSet": "/casa/img/cartas/barba-azul-320.webp 320w, /casa/img/cartas/barba-azul.jpg 768w",
+    "source": "public/casa/img/cartas/barba-azul.jpg",
+    "sourceSha256": "917fca3a1a282ff4052d7f1de8d806d48f6bc4e6644ec400a19fc3ad1dcf02f3",
+    "crop": null
+  },
+  {
+    "id": "the-crying-boy",
+    "numero": 29,
+    "nome": "The Crying Boy",
+    "alt": "Carta ilustrada de The Crying Boy",
+    "src": "/casa/img/cartas/the-crying-boy.jpg",
+    "srcSet": "/casa/img/cartas/the-crying-boy-320.webp 320w, /casa/img/cartas/the-crying-boy.jpg 768w",
+    "source": "public/casa/img/cartas/the-crying-boy.jpg",
+    "sourceSha256": "74e63b287e8d98d67f2ae6dc572229edc7129c100b0866b0bd9149448618a087",
+    "crop": null
+  },
+  {
+    "id": "sereias",
+    "numero": 30,
+    "nome": "Sereias",
+    "alt": "Carta ilustrada de Sereias",
+    "src": "/casa/img/cartas/sereia-de-zennor.jpg",
+    "srcSet": "/casa/img/cartas/sereia-de-zennor-320.webp 320w, /casa/img/cartas/sereia-de-zennor.jpg 768w",
+    "source": "public/casa/img/cartas/sereia-de-zennor.jpg",
+    "sourceSha256": "84dcf0ae7fb76b58783c81b327cdad83d8e6dcf48090f12abfe627501fe69fd3",
+    "crop": null
+  },
+  {
+    "id": "selkie",
+    "numero": 31,
+    "nome": "Selkie",
+    "alt": "Carta ilustrada de Selkie",
+    "src": "/casa/img/cartas/selkie.jpg",
+    "srcSet": "/casa/img/cartas/selkie-320.webp 320w, /casa/img/cartas/selkie.jpg 768w",
+    "source": "public/casa/img/cartas/selkie.jpg",
+    "sourceSha256": "72a11936811ae960c805ecc26e7c97ea07ebb5fed54bd04987a311205f8d0b23",
+    "crop": null
+  },
+  {
+    "id": "leprechaun",
+    "numero": 32,
+    "nome": "Leprechaun",
+    "alt": "Carta ilustrada de Leprechaun",
+    "src": "/casa/img/cartas/leprechaun.jpg",
+    "srcSet": "/casa/img/cartas/leprechaun-320.webp 320w, /casa/img/cartas/leprechaun.jpg 768w",
+    "source": "public/casa/img/cartas/leprechaun.jpg",
+    "sourceSha256": "8a80847315d6cd892a4bbe6e8d5ac8db652487c85cf8b5947d6aa8c2f4cdb83c",
+    "crop": null
+  },
+  {
+    "id": "o-holandes-voador",
+    "numero": 33,
+    "nome": "O Holandês Voador",
+    "alt": "Carta ilustrada de O Holandês Voador",
+    "src": "/casa/img/cartas/holandes-voador.jpg",
+    "srcSet": "/casa/img/cartas/holandes-voador-320.webp 320w, /casa/img/cartas/holandes-voador.jpg 768w",
+    "source": "public/casa/img/cartas/holandes-voador.jpg",
+    "sourceSha256": "bd82ae46969c2f7aa7d2c0d8e5f8d6cde6e779e0f32c08a8c3ca0bf7ff14e8c7",
+    "crop": null
+  },
+  {
+    "id": "o-flautista-de-hamelin",
+    "numero": 34,
+    "nome": "O Flautista de Hamelin",
+    "alt": "Carta ilustrada de O Flautista de Hamelin",
+    "src": "/casa/img/cartas/flautista-de-hamelin.jpg",
+    "srcSet": "/casa/img/cartas/flautista-de-hamelin-320.webp 320w, /casa/img/cartas/flautista-de-hamelin.jpg 768w",
+    "source": "public/casa/img/cartas/flautista-de-hamelin.jpg",
+    "sourceSha256": "17c8aec8b50148401e24f311fcbd96bd63e4f1fbc14b758107adb79513feaf4f",
+    "crop": null
+  },
+  {
+    "id": "peter-stumpp",
+    "numero": 35,
+    "nome": "Peter Stumpp",
+    "alt": "Carta ilustrada de Peter Stumpp",
+    "src": "/casa/img/cartas/peter-stumpp.jpg",
+    "srcSet": "/casa/img/cartas/peter-stumpp-320.webp 320w, /casa/img/cartas/peter-stumpp.jpg 768w",
+    "source": "public/casa/img/cartas/peter-stumpp.jpg",
+    "sourceSha256": "ba8f05099dfc152a4aba519167192125b93c6ba38c9434b25d81fab007f84d15",
+    "crop": null
+  },
+  {
+    "id": "this-man",
+    "numero": 36,
+    "nome": "This Man",
+    "alt": "Carta ilustrada de This Man",
+    "src": "/casa/img/cartas/this-man.jpg",
+    "srcSet": "/casa/img/cartas/this-man-320.webp 320w, /casa/img/cartas/this-man.jpg 768w",
+    "source": "public/casa/img/cartas/this-man.jpg",
+    "sourceSha256": "d81ac074899937ebd39c1395dd1ede1c7efb2529ed6383ef2c9371f21ca20455",
+    "crop": null
+  },
+  {
+    "id": "licaao",
+    "numero": 37,
+    "nome": "Licaão",
+    "alt": "Carta ilustrada de Licaão",
+    "src": "/casa/img/cartas/licaao.jpg",
+    "srcSet": "/casa/img/cartas/licaao-320.webp 320w, /casa/img/cartas/licaao.jpg 768w",
+    "source": "public/casa/img/cartas/licaao.jpg",
+    "sourceSha256": "7a35df1ba0fb676fdcb2dfa02855c28567c30d61f505943c95a1a5fedf18601f",
+    "crop": null
+  },
+  {
+    "id": "as-sereias-de-odisseu",
+    "numero": 38,
+    "nome": "As Sereias de Odisseu",
+    "alt": "Carta ilustrada de As Sereias de Odisseu",
+    "src": "/casa/img/cartas/sereias-de-odisseu.jpg",
+    "srcSet": "/casa/img/cartas/sereias-de-odisseu-320.webp 320w, /casa/img/cartas/sereias-de-odisseu.jpg 768w",
+    "source": "public/casa/img/cartas/sereias-de-odisseu.jpg",
+    "sourceSha256": "a13a9361d6e8a22ce217ba44ed6fc8a374f39a90bc1d62aecd9ce266c185d365",
+    "crop": null
+  },
+  {
+    "id": "silverpilen",
+    "numero": 39,
+    "nome": "Silverpilen",
+    "alt": "Carta ilustrada de Silverpilen",
+    "src": "/casa/img/cartas/silverpilen.jpg",
+    "srcSet": "/casa/img/cartas/silverpilen-320.webp 320w, /casa/img/cartas/silverpilen.jpg 768w",
+    "source": "public/casa/img/cartas/silverpilen.jpg",
+    "sourceSha256": "0fcd02d1526b0c0cc2072ed6b4f0ad330cb4514c33327ae1a0ac90fb81082cba",
+    "crop": null
+  },
+  {
+    "id": "black-volga",
+    "numero": 40,
+    "nome": "Black Volga",
+    "alt": "Carta ilustrada de Black Volga",
+    "src": "/casa/img/cartas/black-volga.jpg",
+    "srcSet": "/casa/img/cartas/black-volga-320.webp 320w, /casa/img/cartas/black-volga.jpg 768w",
+    "source": "public/casa/img/cartas/black-volga.jpg",
+    "sourceSha256": "533ef0eb0ad223043a9dfa67af86b1969ee7f8a4b524fdae54edaba2eb783742",
+    "crop": null
+  },
+  {
+    "id": "o-passaro-negro-de-chernobyl",
+    "numero": 41,
+    "nome": "O Pássaro Negro de Chernobyl",
+    "alt": "Carta ilustrada de O Pássaro Negro de Chernobyl",
+    "src": "/casa/img/cartas/passaro-negro-de-chernobyl.jpg",
+    "srcSet": "/casa/img/cartas/passaro-negro-de-chernobyl-320.webp 320w, /casa/img/cartas/passaro-negro-de-chernobyl.jpg 768w",
+    "source": "public/casa/img/cartas/passaro-negro-de-chernobyl.jpg",
+    "sourceSha256": "177602182258340d13b42a71c19f6aeec0d263c3483730db001ea51f8b8db237",
+    "crop": null
+  },
+  {
+    "id": "alyoshenka",
+    "numero": 42,
+    "nome": "Alyoshenka",
+    "alt": "Carta ilustrada de Alyoshenka",
+    "src": "/casa/img/cartas/alyoshenka.jpg",
+    "srcSet": "/casa/img/cartas/alyoshenka-320.webp 320w, /casa/img/cartas/alyoshenka.jpg 768w",
+    "source": "public/casa/img/cartas/alyoshenka.jpg",
+    "sourceSha256": "c4c52f48aeabe40b89f307e156a104f090ad652e037775ee2b6cd7ffa1dac3d2",
+    "crop": null
+  },
+  {
+    "id": "baba-yaga",
+    "numero": 43,
+    "nome": "Baba Yaga",
+    "alt": "Carta ilustrada de Baba Yaga",
+    "src": "/casa/img/cartas/baba-yaga.jpg",
+    "srcSet": "/casa/img/cartas/baba-yaga-320.webp 320w, /casa/img/cartas/baba-yaga.jpg 768w",
+    "source": "public/casa/img/cartas/baba-yaga.jpg",
+    "sourceSha256": "bfada108d8368f90b5a2b7b648629b15a062f273e2d3e3441a3ac91ebd9bc588",
+    "crop": null
+  },
+  {
+    "id": "bush-baby",
+    "numero": 44,
+    "nome": "Bush Baby",
+    "alt": "Carta ilustrada de Bush Baby",
+    "src": "/casa/img/cartas/bush-baby.jpg",
+    "srcSet": "/casa/img/cartas/bush-baby-320.webp 320w, /casa/img/cartas/bush-baby.jpg 768w",
+    "source": "public/casa/img/cartas/bush-baby.jpg",
+    "sourceSha256": "ed7799e00762464c76197c8b476ca70d31c62480017bafe4820fea60b7674209",
+    "crop": null
+  },
+  {
+    "id": "mamlambo",
+    "numero": 45,
+    "nome": "Mamlambo",
+    "alt": "Carta ilustrada de Mamlambo",
+    "src": "/casa/img/cartas/mamlambo.jpg",
+    "srcSet": "/casa/img/cartas/mamlambo-320.webp 320w, /casa/img/cartas/mamlambo.jpg 768w",
+    "source": "public/casa/img/cartas/mamlambo.jpg",
+    "sourceSha256": "d9afae22963f7fb3dcbfc26dc3b3f58518f059ce0948bf579a4fa5a7ade0341b",
+    "crop": null
+  },
+  {
+    "id": "o-jogo-do-elevador",
+    "numero": 46,
+    "nome": "O Jogo do Elevador",
+    "alt": "Carta ilustrada de O Jogo do Elevador",
+    "src": "/casa/img/cartas/jogo-do-elevador.jpg",
+    "srcSet": "/casa/img/cartas/jogo-do-elevador-320.webp 320w, /casa/img/cartas/jogo-do-elevador.jpg 768w",
+    "source": "public/casa/img/cartas/jogo-do-elevador.jpg",
+    "sourceSha256": "3f88d6db29570a154e790da267b9f5a34d99451e26cb9a4784c347f4b1c15dfb",
+    "crop": null
+  },
+  {
+    "id": "kuldhara",
+    "numero": 47,
+    "nome": "Kuldhara",
+    "alt": "Carta ilustrada de Kuldhara",
+    "src": "/casa/img/cartas/kuldhara.jpg",
+    "srcSet": "/casa/img/cartas/kuldhara-320.webp 320w, /casa/img/cartas/kuldhara.jpg 768w",
+    "source": "public/casa/img/cartas/kuldhara.jpg",
+    "sourceSha256": "e841470d62b7b3745f442562eea48f177a25cc3aac1a8f9ae686b03d5db643ff",
+    "crop": null
+  },
+  {
+    "id": "meng-jiangnu",
+    "numero": 48,
+    "nome": "Meng Jiangnü",
+    "alt": "Carta ilustrada de Meng Jiangnü",
+    "src": "/casa/img/cartas/meng-jiangnu.jpg",
+    "srcSet": "/casa/img/cartas/meng-jiangnu-320.webp 320w, /casa/img/cartas/meng-jiangnu.jpg 768w",
+    "source": "public/casa/img/cartas/meng-jiangnu.jpg",
+    "sourceSha256": "9c9cf3a71d2d7cc394cfe5f95155a6582fe7c412a28dbb3124513f9603883fa1",
+    "crop": null
+  },
+  {
+    "id": "a-maldicao-de-kayako-saeki",
+    "numero": 49,
+    "nome": "A Maldição de Kayako Saeki",
+    "alt": "Carta ilustrada de A Maldição de Kayako Saeki",
+    "src": "/casa/img/cartas/kayako.jpg",
+    "srcSet": "/casa/img/cartas/kayako-320.webp 320w, /casa/img/cartas/kayako.jpg 768w",
+    "source": "public/casa/img/cartas/kayako.jpg",
+    "sourceSha256": "b9b989672c4fd2cfce19dadef9b70e70d534422f2b50fcd70b43e6d2099a5fe3",
+    "crop": null
+  },
+  {
+    "id": "kiyohime",
+    "numero": 50,
+    "nome": "Kiyohime",
+    "alt": "Carta ilustrada de Kiyohime",
+    "src": "/casa/img/cartas/kiyohime.jpg",
+    "srcSet": "/casa/img/cartas/kiyohime-320.webp 320w, /casa/img/cartas/kiyohime.jpg 768w",
+    "source": "public/casa/img/cartas/kiyohime.jpg",
+    "sourceSha256": "680e9c2003a7873c4f7ab064d64f331f2f39883c406b0ac3daa140da728f84b0",
+    "crop": null
+  },
+  {
+    "id": "tamamo-no-mae",
+    "numero": 51,
+    "nome": "Tamamo-no-Mae",
+    "alt": "Carta ilustrada de Tamamo-no-Mae",
+    "src": "/casa/img/cartas/tamamo.jpg",
+    "srcSet": "/casa/img/cartas/tamamo-320.webp 320w, /casa/img/cartas/tamamo.jpg 768w",
+    "source": "public/casa/img/cartas/tamamo.jpg",
+    "sourceSha256": "0b42c54eeaf285c241ce4e44d352fa7fb1848f9ec3b0c30c96a3a16b1fa3e827",
+    "crop": null
+  },
+  {
+    "id": "kisaragi-station",
+    "numero": 52,
+    "nome": "Kisaragi Station",
+    "alt": "Carta ilustrada de Kisaragi Station",
+    "src": "/casa/img/cartas/kisaragi.jpg",
+    "srcSet": "/casa/img/cartas/kisaragi-320.webp 320w, /casa/img/cartas/kisaragi.jpg 768w",
+    "source": "public/casa/img/cartas/kisaragi.jpg",
+    "sourceSha256": "420f15ffadc7b8738b19c3e32faf80744ee731c58a2d8df836794a7288a3e38f",
+    "crop": null
+  },
+  {
+    "id": "hachishakusama",
+    "numero": 53,
+    "nome": "Hachishakusama",
+    "alt": "Carta ilustrada de Hachishakusama",
+    "src": "/casa/img/cartas/hachishakusama.jpg",
+    "srcSet": "/casa/img/cartas/hachishakusama-320.webp 320w, /casa/img/cartas/hachishakusama.jpg 768w",
+    "source": "public/casa/img/cartas/hachishakusama.jpg",
+    "sourceSha256": "48d03372bde342e226800290b9b03540ea3e3771bb9df3051fffceca28c9fa4d",
+    "crop": null
+  },
+  {
+    "id": "mary-san",
+    "numero": 54,
+    "nome": "Mary-san",
+    "alt": "Carta ilustrada de Mary-san",
+    "src": "/casa/img/cartas/mary-san.jpg",
+    "srcSet": "/casa/img/cartas/mary-san-320.webp 320w, /casa/img/cartas/mary-san.jpg 768w",
+    "source": "public/casa/img/cartas/mary-san.jpg",
+    "sourceSha256": "c6adcba0e5a7b935fbaccedcc971bf8ae368e203a0adb1286cc6610cce520976",
+    "crop": null
+  },
+  {
+    "id": "ningen",
+    "numero": 55,
+    "nome": "Ningen",
+    "alt": "Carta ilustrada de Ningen",
+    "src": "/casa/img/cartas/ningen.jpg",
+    "srcSet": "/casa/img/cartas/ningen-320.webp 320w, /casa/img/cartas/ningen.jpg 768w",
+    "source": "public/casa/img/cartas/ningen.jpg",
+    "sourceSha256": "bbb8d303baafd3fe27d7588e1795961f5ee9a164f3492ac0510f30debf2a9808",
+    "crop": null
   },
   {
     "id": "umibozu",
-    "numero": 57,
+    "numero": 56,
     "nome": "Umibōzu",
     "alt": "Carta ilustrada de Umibōzu",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/umibozu.jpg",
+    "srcSet": "/casa/img/cartas/umibozu-320.webp 320w, /casa/img/cartas/umibozu.jpg 768w",
+    "source": "public/casa/img/cartas/umibozu.jpg",
+    "sourceSha256": "3134be5705e66e3eb3b19eb151e6a290242c236e17ed68985335b1ae03555947",
+    "crop": null
   },
   {
     "id": "kappa",
-    "numero": 58,
+    "numero": 57,
     "nome": "Kappa",
     "alt": "Carta ilustrada de Kappa",
-    "src": "",
-    "srcSet": ""
+    "src": "/casa/img/cartas/kappa.jpg",
+    "srcSet": "/casa/img/cartas/kappa-320.webp 320w, /casa/img/cartas/kappa.jpg 768w",
+    "source": "public/casa/img/cartas/kappa.jpg",
+    "sourceSha256": "46448a6479fa2d27238b8f89c088d68a0d095e65ac736e13cd87170e44a39b75",
+    "crop": null
   },
   {
-    "id": "kasa-obake",
+    "id": "bakunawa",
+    "numero": 58,
+    "nome": "Bakunawa",
+    "alt": "Carta ilustrada de Bakunawa",
+    "src": "/casa/img/cartas/bakunawa.jpg",
+    "srcSet": "/casa/img/cartas/bakunawa-320.webp 320w, /casa/img/cartas/bakunawa.jpg 768w",
+    "source": "public/casa/img/cartas/bakunawa.jpg",
+    "sourceSha256": "0ee95426f15bb5c7d5b115e7bf532079338a9357e45badf9464511a9539e8be1",
+    "crop": null
+  },
+  {
+    "id": "o-fusca-amarelo-da-rodovia-karak",
     "numero": 59,
-    "nome": "Kasa-obake",
-    "alt": "Carta ilustrada de Kasa-obake",
-    "src": "",
-    "srcSet": ""
+    "nome": "O Fusca Amarelo da Rodovia Karak",
+    "alt": "Carta ilustrada de O Fusca Amarelo da Rodovia Karak",
+    "src": "/casa/img/cartas/fusca-amarelo-da-rodovia-karak.jpg",
+    "srcSet": "/casa/img/cartas/fusca-amarelo-da-rodovia-karak-320.webp 320w, /casa/img/cartas/fusca-amarelo-da-rodovia-karak.jpg 768w",
+    "source": "public/casa/img/cartas/fusca-amarelo-da-rodovia-karak.jpg",
+    "sourceSha256": "87f35ce0444b96c4d51c01787e1943a9bacda140250de12cf83b06d79d977842",
+    "crop": null
   },
   {
-    "id": "la-ursa",
+    "id": "a-mulher-do-tunel-de-mount-victoria",
     "numero": 60,
-    "nome": "La Ursa",
-    "alt": "Carta ilustrada de La Ursa",
-    "src": "",
-    "srcSet": ""
+    "nome": "A Mulher do Túnel de Mount Victoria",
+    "alt": "Carta ilustrada de A Mulher do Túnel de Mount Victoria",
+    "src": "/casa/img/cartas/mulher-do-tunel-de-mount-victoria.jpg",
+    "srcSet": "/casa/img/cartas/mulher-do-tunel-de-mount-victoria-320.webp 320w, /casa/img/cartas/mulher-do-tunel-de-mount-victoria.jpg 768w",
+    "source": "public/casa/img/cartas/mulher-do-tunel-de-mount-victoria.jpg",
+    "sourceSha256": "528076c1fca7881eb07222d57f42d7e73206b493f75a95f5567f51495de99f06",
+    "crop": null
   }
 ]

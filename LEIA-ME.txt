@@ -3,10 +3,13 @@ BAÚ DAS LENDAS
 Uso local (sem Docker): README.md — atalho: bash scripts/iniciar-local.sh
   (Windows: scripts\iniciar-local.ps1). O site compilado abre em http://localhost:5175.
 Banco pelo pgAdmin: database/README.md · Backend: backend/README.md
-Etapa atual e validação: docs/CORRECOES-E-VALIDACAO-LOCAL.md
+Migração das melhorias da modo-teste (16/12/2026), testes e pendências:
+  docs/MIGRACAO-MODO-TESTE-PARA-NEW-IMPLEMENTS.md · histórico: docs/CORRECOES-E-VALIDACAO-LOCAL.md
+Banco que já existe (anterior a 15/12/2026): BACKUP e depois database/05 -> 02 -> 03 (database/README.md).
 
-- O site abre numa tela inicial leve; "Entrar na casa" carrega a casa das lendas
-  (por trechos). Cabeçalho: Início · Álbum · Câmera; Entrar/Inscrever-se à direita.
+- No computador, o site abre numa tela inicial leve; "Entrar na casa" carrega a casa das lendas
+  (por trechos). No celular/tablet por toque não há casa: Abrir câmera, Ver álbum,
+  progresso e última carta da conta. Cabeçalho: Início · Álbum · Câmera; Entrar/Inscrever-se à direita.
   Álbum e conta descarregam a casa; Início volta à abertura e libera a casa.
 - Álbum: o livro da coleção da conta; a leitura acontece na carta conquistada.
 - Sorteio no servidor somente ao tocar em ABRIR BAÚ: uma carta nova por dia
@@ -17,3 +20,6 @@ Etapa atual e validação: docs/CORRECOES-E-VALIDACAO-LOCAL.md
   removidos. Detalhes: docs/QR-POR-CONTA.md.
 - Câmera: sem conta mostra só a prévia do vídeo; ler o QR da conta, abrir o baú e
   guardar cartas exigem entrar na conta. A câmera exige HTTPS no celular.
+
+OPCIONAL — modo de apresentação (build separado, sem conta nem banco): npm run apresentar
+  -> http://localhost:5176. Não altera o site normal (npm start). docs/MODO-APRESENTACAO.md

@@ -20,10 +20,10 @@ Integração realizada na pasta oficial. **Oito cartas integram a coleção Post
 - A galeria pública apresenta as 60 posições oficiais, incluindo placeholder nomeado nas 52 cartas sem arte; as oito ilustrações oficiais e o Saci extra permanecem associados somente aos próprios IDs. Pré-visualizar ou virar uma carta não concede progresso.
 - O catálogo pode pesquisar por nome e origem. Se a API pública do catálogo estiver indisponível, a galeria usa `public/lendas-ra.json`; o estado pessoal continua dependendo da API autenticada.
 - React, casa e cartas agora compartilham atalhos para Explorar, Lendas, Grimório, Cartas, Portais, Minha Conta e RA. A navegação também permanece disponível em telas pequenas.
-- O Grimório mantém seus controles de história e terceira face. A ilustração da primeira face recebe também o flip frente/verso.
+- O Grimório mantém seus controles de história e terceira face. A ilustração da primeira face recebe também o flip frente/verso. *(Atualizado na etapa 13: a carta do Álbum e a da câmera passaram a ter só duas faces — frente com a arte inteira e verso com o relato resumido; veja `docs/MODO-APRESENTACAO.md`, "Carta de duas faces".)*
 - Imagem ausente apresenta fallback. Ampliação tem fechamento acessível, contenção de foco e limite de tamanho, inclusive em paisagem.
 - Jardim, fachada, câmera, cálculos do scroll, saída pelo scroll, portas, aparições e easter eggs foram preservados. Corrigiu-se também `Bau is not defined` na inicialização de `config.js`.
-- A RA mantém rastreamento, sorteio e três faces. Somente o encaixe da imagem mudou para `contain`, necessário para mostrar a nova carta inteira.
+- A RA mantém rastreamento, sorteio e três faces (duas faces desde a etapa 13). Somente o encaixe da imagem mudou para `contain`, necessário para mostrar a nova carta inteira.
 
 ## Correspondências oficiais
 
@@ -117,7 +117,7 @@ Se o banco estiver indisponível ou apontar para outra instância, o script ence
 3. Abra `http://localhost:5175/?album=1`. O Grimório mostra oito posições descobertas. Avance as folhas e abra uma carta. Clique na ilustração ou use Enter/Espaço para virar; os controles do Grimório continuam disponíveis para a história e a terceira face.
 4. Abra `http://localhost:5175/casa/cartas.html`. A galeria mostra as 60 cartas públicas (incluindo placeholders) e o Saci separado como exposição. Pesquise por nome/origem, vire uma prévia ou use AMPLIAR; nenhuma dessas ações desbloqueia a coleção. As cartas conquistadas continuam identificadas como salvas na conta.
 5. Para abrir diretamente o extra: `http://localhost:5175/casa/cartas.html?carta=saci-perere`.
-6. Abra `http://localhost:5175/casa/index.html`. Role atravessando o jardim e a porta. As cartas descobertas aparecem ilustradas nas paredes; use as setas/Próxima lenda e ABRIR DOSSIÊ, ou clique na carta. No dossiê, clique/toque na ilustração para virar. O Saci é uma peça extra de exposição perto da entrada.
+6. Abra `http://localhost:5175/casa/index.html`. Role atravessando o jardim e a porta. As cartas descobertas aparecem ilustradas nas paredes; use as setas (Carta anterior / Próxima carta) e VER NO ÁLBUM, ou clique na carta. No dossiê, clique/toque na ilustração para virar. O Saci é uma peça extra de exposição perto da entrada.
 7. Feche o dossiê e role para trás para sair da casa. Atualize a página ou saia e entre novamente: a coleção permanece no PostgreSQL.
 
 ## Testes e resultados reais

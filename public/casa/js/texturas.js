@@ -7,6 +7,8 @@
 window.Bau = window.Bau || {};
 
 Bau.texturas = (function () {
+  const cache = new Map();
+
   // gerador aleatório com semente (a textura sai sempre igual)
   function rng(semente) {
     let s = semente >>> 0;
@@ -19,18 +21,25 @@ Bau.texturas = (function () {
     };
   }
 
+  function paraImagem(c, qualidade) { return c.toDataURL('image/jpeg', qualidade); }
+
   function criarCanvas(w, h) {
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     return [c, c.getContext('2d')];
   }
 
-  // granulação geral (poeira, desgaste fino)
+  // granulação geral (poeira, desgaste fino) — xorshift32 inline para evitar milhões de chamadas
   function ruido(ctx, w, h, forca, r) {
     const img = ctx.getImageData(0, 0, w, h);
     const d = img.data;
+    let s = ((r() * 0x7fffffff) | 0) || 0x13579bdf;
+    const escala = forca / 4294967296;
     for (let i = 0; i < d.length; i += 4) {
-      const n = (r() - 0.5) * forca;
+      s ^= s << 13;
+      s ^= s >>> 17;
+      s ^= s << 5;
+      const n = ((s >>> 0) * escala - forca * 0.5) | 0;
       d[i] += n; d[i + 1] += n; d[i + 2] += n;
     }
     ctx.putImageData(img, 0, 0);
@@ -39,7 +48,8 @@ Bau.texturas = (function () {
   /* ---------- CHÃO: tábuas corridas, gastas ----------
      As tábuas correm no sentido do corredor (eixo y).
      A textura repete em y sem emenda visível. */
-  function chao() {
+  function chao(formato) {
+    if (!formato && cache.has('chao')) return cache.get('chao');
     const W = 1440, H = 2048, TAB = 120;
     const [c, ctx] = criarCanvas(W, H);
     const r = rng(1313);
@@ -148,11 +158,15 @@ Bau.texturas = (function () {
     ctx.fillRect(0, 0, W, H);
 
     ruido(ctx, W, H, 22, r);
-    return c.toDataURL('image/jpeg', 0.82);
+    if (formato === 'canvas') return c;
+    const out = paraImagem(c, 0.82);
+    cache.set('chao', out);
+    return out;
   }
 
   /* ---------- LAMBRI (meia parede de madeira) ---------- */
-  function lambri() {
+  function lambri(formato) {
+    if (!formato && cache.has('lambri')) return cache.get('lambri');
     const W = 960, H = 290;
     const [c, ctx] = criarCanvas(W, H);
     const r = rng(77);
@@ -184,11 +198,15 @@ Bau.texturas = (function () {
     g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
     ctx.fillStyle = g; ctx.fillRect(0, H - 70, W, 70);
     ruido(ctx, W, H, 18, r);
-    return c.toDataURL('image/jpeg', 0.85);
+    if (formato === 'canvas') return c;
+    const out = paraImagem(c, 0.85);
+    cache.set('lambri', out);
+    return out;
   }
 
   /* ---------- PAPEL DE PAREDE: damasco verde, manchado ---------- */
-  function papelParede() {
+  function papelParede(formato) {
+    if (!formato && cache.has('papelParede')) return cache.get('papelParede');
     const W = 960, H = 900;
     const [c, ctx] = criarCanvas(W, H);
     const r = rng(404);
@@ -240,7 +258,10 @@ Bau.texturas = (function () {
       ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
     }
     ruido(ctx, W, H, 16, r);
-    return c.toDataURL('image/jpeg', 0.85);
+    if (formato === 'canvas') return c;
+    const out = paraImagem(c, 0.85);
+    cache.set('papelParede', out);
+    return out;
   }
 
   /* ---------- ESTAMPAS POR PAÍS (papel amarelado de casa assombrada) ----------
@@ -338,7 +359,9 @@ Bau.texturas = (function () {
     ruido(ctx, W, H, 22, r);
   }
 
-  function estampa(tipo) {
+  function estampa(tipo, formato) {
+    const chave = 'estampa:' + tipo;
+    if (!formato && cache.has(chave)) return cache.get(chave);
     const W = 480, H = 900;
     const [c, ctx] = criarCanvas(W, H);
     const r = rng(tipo.length * 97 + 7);
@@ -446,8 +469,25 @@ Bau.texturas = (function () {
     }
 
     envelhecerMedonho(ctx, W, H, r);
-    return c.toDataURL('image/jpeg', 0.84);
+    if (formato === 'canvas') return c;
+    const out = paraImagem(c, 0.84);
+    cache.set(chave, out);
+    return out;
   }
 
-  return { chao, lambri, papelParede, estampa };
+  const ESTAMPAS_PRONTAS = new Set(['saguao', 'brasil', 'japao', 'china', 'india', 'filipinas']);
+  const recurso = c => (window.Bau && window.Bau.recurso ? window.Bau.recurso(c) : c);
+
+  // Etapa 16 (computador): o chão usa a variante com metade da resolução (scripts/gerar-texturas-reduzidas.mjs),
+  // exibida no mesmo tamanho (background-size em estilo.css); estampas e lambri ficam nas originais.
+  return {
+    chao: () => recurso('/casa/img/texturas/chao-meia.webp'),
+    lambri: () => recurso('/casa/img/texturas/lambri.webp'),
+    papelParede: () => papelParede(),
+    // A ala do mundo (países sem ala própria) usa a estampa da ala Brasil, como antes da organização por país.
+    estampa: tipo => { const t = tipo === 'mundo' ? 'brasil' : tipo; return ESTAMPAS_PRONTAS.has(t) ? recurso(`/casa/img/texturas/estampa-${t}.webp`) : estampa(t); },
+    procedural: { chao, lambri, papelParede, estampa },
+    tem: chave => chave === 'chao' || chave === 'lambri' || ESTAMPAS_PRONTAS.has(String(chave).replace(/^estampa:/, '').replace(/^mundo$/, 'brasil')) || cache.has(chave),
+    limpar: () => cache.clear()
+  };
 })();

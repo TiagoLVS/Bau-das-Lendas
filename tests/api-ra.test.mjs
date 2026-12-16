@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
 import { api, ApiError, segundosDeEspera } from '../public/api.js'
 import { legendImages } from '../public/legend-images.js'
+import { toqueParaVirar } from '../public/toque-carta.js'
 
 test('cliente usa cookie, proteção CSRF e preserva a chave no erro de rede', async () => {
   const original = globalThis.fetch
@@ -59,7 +60,7 @@ test('429 do proxy (HTML, sem JSON) tem mensagem própria e Retry-After em segun
 async function prepareRa({ pending = false, complete = false, unauthorized = false, slowDraw = null } = {}) {
   const elements = new Map()
   function element() {
-    return { handlers: {}, style: { setProperty() {} }, classList: { add() {}, remove() {} },
+    return { handlers: {}, dataset: {}, style: { setProperty() {} }, classList: { add() {}, remove() {} },
       addEventListener(event, handler) { this.handlers[event] = handler }, append() {}, focus() {}, querySelectorAll() { return [] },
       replaceChildren() { this.innerHTML = '' },
       getContext() { return { clearRect() {}, createLinearGradient() { return { addColorStop() {} } },
@@ -68,7 +69,7 @@ async function prepareRa({ pending = false, complete = false, unauthorized = fal
   const document = { querySelector(selector) {
     if (!elements.has(selector)) elements.set(selector, element())
     return elements.get(selector)
-  }, createElement: element }
+  }, createElement: element, documentElement: { dataset: {} } }
   const objects = []
   class Object3D {
     constructor() {
@@ -82,7 +83,9 @@ async function prepareRa({ pending = false, complete = false, unauthorized = fal
     Group: Object3D, Mesh: Object3D, AmbientLight: Object3D, DirectionalLight: Object3D,
     PointLight: Object3D, MeshStandardMaterial: Object3D, BoxGeometry: Object3D,
     CanvasTexture: Object3D, PlaneGeometry: Object3D, MeshBasicMaterial: Object3D,
-    MathUtils: { lerp: (a, b, t) => a + (b - a) * t },
+    MathUtils: { lerp: (a, b, t) => a + (b - a) * t, degToRad: g => g * Math.PI / 180 },
+    // Vetores do enquadramento da carta (sem canvas real aqui, o enquadramento não age).
+    Vector3: class { set() { return this } copy() { return this } },
   }
   let mindar
   class MindARThree {
@@ -104,8 +107,16 @@ async function prepareRa({ pending = false, complete = false, unauthorized = fal
   const ui = { statuses: [], lost: 0 }
   // Estado da cota informado pelo "servidor" (os testes mudam para simular o dia seguinte).
   const diaServidor = { available: true, complete, next_draw_at: null, timezone: 'America/Sao_Paulo' }
-  const context = vm.createContext({ document, THREE, QRTrackerThree: MindARThree, console, crypto, legendImages, AbortController,
-    jsQR: () => null, ui,
+  // Carta de duas faces (etapa 13) simulada: registra a lenda revelada e as viradas (sem DOM real).
+  const cartas = []
+  const criarCarta = (lenda, { aoVirar } = {}) => {
+    const carta = { lenda, viradas: 0, el: element(), destruida: false,
+      get face() { return this.viradas % 2 }, virar() { this.viradas++; aoVirar?.(this.face) }, destruir() { this.destruida = true } }
+    cartas.push(carta); return carta
+  }
+  const arteDe = lenda => legendImages.find(a => a.id === lenda.id && a.src) || null
+  const context = vm.createContext({ document, THREE, QRTrackerThree: MindARThree, console, crypto, legendImages, AbortController, toqueParaVirar,
+    jsQR: () => null, ui, recurso: caminho => caminho, recursoSrcSet: srcset => srcset, criarCarta, arteDe,
     window: { addEventListener() {}, location: { reload() {} } },
     performance: { now: () => clock }, innerWidth: 800, innerHeight: 600,
     sessionStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
@@ -130,11 +141,28 @@ globalThis.ready = criarLeitor({ user: { id: 'user-1' }, video: {}, container: {
   .then(leitor => { leitor.ativar(); return leitor })`, context)
   const leitor = await context.ready
   await new Promise(resolve => setImmediate(resolve)) // progresso carregado em paralelo
-  return { elements, calls, mindar, storage, objects, leitor, ui, diaServidor, setTime: value => { clock = value } }
+  return { elements, calls, mindar, storage, objects, leitor, ui, diaServidor, cartas, setTime: value => { clock = value } }
 }
 
+test('RA: leituras logo ao abrir a página já mostram o QR de teste e os avisos de outros QRs (etapa 10.4)', async () => {
+  const { mindar, ui, setTime, calls } = await prepareRa()
+  // Relógio da página em 120 ms: antes, o limitador começava em 0 e descartava as leituras sem mensagem.
+  setTime(120); mindar.onTeste(120)
+  assert.match(ui.statuses.at(-1), /^QR de teste lido ✓ — primeira leitura \d+ ms após ligar a leitura/)
+  const depoisDaPrimeira = ui.statuses.length
+  setTime(220); mindar.onTeste(220)                   // menos de 400 ms depois: continua limitado
+  assert.equal(ui.statuses.length, depoisDaPrimeira)
+  setTime(560); mindar.onTeste(560)
+  assert.equal(ui.statuses.length, depoisDaPrimeira + 1)
+  setTime(600); mindar.onOutraConta(600)
+  assert.match(ui.statuses.at(-1), /de outra conta/)
+  setTime(700); mindar.onDesconhecido(700)
+  assert.match(ui.statuses.at(-1), /não é do Baú das Lendas/)
+  assert.equal(calls.filter(c => c.path === '/draws').length, 0, 'QR de teste e outros QRs não sorteiam')
+})
+
 test('RA sorteia só no toque, reutiliza chave no retry e cria outra após escanear novamente', async () => {
-  const { elements: e, calls, mindar, objects, setTime, diaServidor, ui } = await prepareRa()
+  const { elements: e, calls, mindar, objects, setTime, diaServidor, ui, cartas } = await prepareRa()
   const click = id => e.get(id).handlers.click()
   assert.equal(mindar.scanning, true, 'ativar() liga a leitura')
   assert.equal(calls.filter(c => c.path === '/auth/me').length, 0, 'o leitor não decide a sessão')
@@ -151,12 +179,15 @@ test('RA sorteia só no toque, reutiliza chave no retry e cria outra após escan
   assert.ok(hinge.rotation.x < 0 && hinge.rotation.x > -1.65, 'Tampa abre durante a animação')
   assert.ok(objects.some(object => object.visible && object.position.y > .05 && object.position.z > .22), 'Carta emerge do baú')
   mindar.anchor.onTargetLost(); setTime(2000); mindar.animate()
-  assert.match(e.get('#faceA').innerHTML, /Carta do servidor/)
+  // Etapa 13: duas faces. A carta revelada é a do servidor; frente → verso → frente.
+  assert.equal(cartas.at(-1).lenda.nome, 'Carta do servidor')
   assert.equal(e.get('#rewardOverlay').hidden, false)
+  assert.match(e.get('#flipLabel').textContent, /^Frente/)
   await click('#flipButton')
-  assert.match(e.get('#flipLabel').textContent, /FACE 2 DE 3/)
+  assert.match(e.get('#flipLabel').textContent, /^Verso/)
   await click('#flipButton')
-  assert.match(e.get('#flipLabel').textContent, /FACE 3 DE 3/)
+  assert.match(e.get('#flipLabel').textContent, /^Frente/)
+  assert.equal(cartas.at(-1).viradas, 2, 'um clique = uma virada')
   // Mesmo dia: a cota acabou; o toque não chama o servidor. O horário informado já "passou" no
   // relógio do aparelho (simula relógio adiantado): só 1 reconsulta, sem sequência de pedidos.
   Object.assign(diaServidor, { available: false, next_draw_at: '2000-01-01T00:00:00-03:00' })
@@ -201,6 +232,6 @@ test('RA: sessão expirada no sorteio desliga a leitura; resposta atrasada após
   assert.equal(late.mindar.scanning, false)
   assert.equal(late.mindar.disposed, true)
   release(); await pending
-  assert.doesNotMatch(late.elements.get('#faceA').innerHTML ?? '', /Carta do servidor/, 'resposta antiga não atualiza a tela')
+  assert.equal(late.cartas.length, 0, 'resposta antiga não revela carta na tela')
   assert.equal(late.elements.get('#rewardOverlay').hidden, true)
 })

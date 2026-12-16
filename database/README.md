@@ -20,6 +20,17 @@ revisão `0002`. **Banco que já existe** (o seu): veja
 Requisitos: PostgreSQL 13 ou mais novo (testado no 18) e pgAdmin 4 conectado como
 superusuário (normalmente `postgres`) ou role com permissão para criar bancos e roles.
 
+## Qual é o seu caso
+
+| Situação | O que executar | Apaga dados? |
+| --- | --- | --- |
+| **Instalação nova** (banco vazio) | `00_criar_banco` → `00_criar_usuario` → `01` → `02` → `04` → `03` ([passo a passo](#passo-a-passo)). O `02` atual já vem sem a Kasa-obake e com o Saci nº 02: **não precisa do `05`**. | Não |
+| **Banco existente anterior a 15/12/2026** (catálogo com a Kasa-obake na posição 59) | **Backup** → (`04` se ainda estiver na revisão `0001`) → **`05`** → `02` → `03` ([detalhes](#reorganização-por-país-saci-e-saída-da-kasa-obake-etapa-de-15122026)). O `02` novo recusa rodar antes do `05`. | **Sim: o `05` apaga a carta Kasa-obake das coleções** e a lenda; nada mais |
+| **Atualização futura só de textos, fontes ou artes** (banco já com o catálogo de 15/12) | `02` → `03` ([Banco já preparado](#banco-já-preparado-reutilizar)). | Não |
+
+Nenhuma revisão Alembic nova foi criada para a reorganização de 15/12/2026: a estrutura continua na
+revisão `0002`; só os dados do catálogo mudam.
+
 ## Passo a passo
 
 ### 1. Criar o banco
@@ -90,6 +101,49 @@ Troque servidor e porta se o PostgreSQL não estiver na mesma máquina ou não u
 Se a senha tiver `@ : / # %`, codifique-a (por exemplo, `@` vira `%40`). Depois siga o
 [guia do backend](../backend/README.md) e teste `http://127.0.0.1:8000/api/health`.
 
+## Reorganização por país, Saci e saída da Kasa-obake (etapa de 15/12/2026)
+
+O catálogo continua com **60 lendas**, agora **organizadas por país** e renumeradas: a
+**Kasa-obake saiu**, o **Saci Pererê** (antes carta de exposição) entrou como **nº 2** e cada
+lenda ganhou o atributo `pais`. As cartas das contas são guardadas pelo ID, então ninguém perde
+carta por causa da nova numeração. Num banco que já existe, o `02_catalogo.sql` novo **recusa**
+rodar enquanto a Kasa-obake estiver lá (nenhuma carta é removida automaticamente). Ordem:
+
+1. **Backup** (pgAdmin › botão direito em `bau_das_lendas` › **Backup…**) e feche a API.
+2. Query Tool em **`bau_das_lendas`** › abra `05_remover_kasa_obake.sql` › F5. Mensagem:
+   `Kasa-obake removida: N carta(s) retirada(s) de coleções, M sorteio(s) desligado(s).`
+3. Na mesma aba, `02_catalogo.sql` › F5: `Catálogo sincronizado: 60 lendas.` (acrescenta o Saci
+   e renumera tudo; libera as posições antes, porque `numero` é único).
+4. `03_validacao.sql`: todas as linhas obrigatórias **OK**.
+5. Reinicie a API.
+
+**O `05` não preserva todas as cartas:** ele **apaga** a Kasa-obake de todas as coleções
+(`user_cards`), desliga a ligação dos sorteios antigos dela (`draw_requests.legend_id = NULL`) e
+**apaga a lenda**. Não há conversão automática em Saci nem compensação; se quiser compensar alguém,
+é uma decisão à parte. Antes de rodar, para saber quem será afetado (só leitura):
+
+```sql
+SELECT u.username, u.email, c.collected_at
+FROM user_cards c JOIN users u ON u.id = c.user_id
+WHERE c.legend_id = 'kasa-obake' ORDER BY c.collected_at;
+```
+
+Efeito nas contas: quem tinha a Kasa-obake fica com uma carta a menos e o Saci passa a poder sair
+no sorteio (é comum). O sorteio antigo da Kasa-obake continua registrado, só sem ligação com a
+lenda, e a mesma chave devolve a mesma resposta guardada (que ainda cita a Kasa-obake). Se a carta
+tiver sido recebida **hoje** (dia de `America/Sao_Paulo`), a conta pode receber outra ainda hoje,
+porque a cota diária é contada pelas cartas da coleção. Contas, senhas, sessões, as demais cartas
+(com as datas) e os outros sorteios não mudam. Rodar o `05` de novo não muda nada. Banco criado do
+zero não precisa do `05`.
+
+Ensaio reproduzível (16/12/2026, na migração para a `new-implements`): `backend/ensaio_atualizacao_catalogo.py`
+monta um banco **descartável** com o catálogo antigo, contas e sessões criadas pela API, cartas e sorteios
+fictícios da Kasa-obake e uma conta com 59 cartas; confere que o `02` novo recusa antes do `05`, aplica
+`05` → `02` → `03`, e verifica 60 IDs com números 1–60 únicos, Saci nº 02, contas/sessões/demais cartas
+idênticas, respostas idempotentes preservadas, o Saci sorteável e a repetição inofensiva de `05`/`02`
+(27 conferências aprovadas). O script recusa banco fora de loopback ou que já tenha tabelas; **não o
+aponte para o banco real**.
+
 ## Atualizar um banco existente para a revisão 0002 (etapa de 04/12/2026)
 
 A etapa de contas e privacidade precisa de **uma tabela nova**, `password_resets` (pedidos de
@@ -143,7 +197,8 @@ Se `bau_das_lendas`, o usuário `bau_app` e o `backend/.env` já funcionam (a va
 e `/api/health` responde), **não execute** `00_criar_banco.sql` nem `00_criar_usuario.sql` de
 novo e não apague nada. Para receber mudanças do catálogo (textos, artes, fontes), abra o
 Query Tool em `bau_das_lendas` e execute apenas `02_catalogo.sql` (e, se quiser conferir,
-`03_validacao.sql`). Contas, cartas e sorteios são preservados.
+`03_validacao.sql`). Contas, cartas e sorteios são preservados. **Exceção:** se o banco ainda tiver
+a Kasa-obake (anterior a 15/12/2026), o `02` recusa; siga antes a seção da reorganização (`05`).
 
 Na etapa de 30/11/2026 isso é necessário: 9 lendas ganharam arte (o campo `imagem` muda) e 4
 ganharam fontes (campo `fontes` dentro de `attributes`). A estrutura não mudou: `01_estrutura.sql`

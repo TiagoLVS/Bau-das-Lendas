@@ -25,10 +25,13 @@ test('catálogo da casa conserva os 60 IDs/números e usa somente metadados visu
   const catalog = JSON.parse(await readFile('public/lendas-ra.json', 'utf8'))
   const house = houseCatalog(catalog, [{ id: 'kayako-saeki', numero: 13, nome: 'Kayako antiga', zona: 'japao' }, { id: 'saci-perere' }])
   assert.deepEqual(house.map(l => [l.id,l.numero]), catalog.map(l => [l.id,l.numero]))
-  assert.equal(house[1].num, '02')
-  assert.equal(house[1].nome, catalog[1].nome)
-  assert.equal(house[1].historia, catalog[1].historia)
-  assert.equal(house[1].zona, 'japao')
-  assert.ok(!house.some(l => l.id === 'saci-perere'))
+  // Kayako: o catálogo manda em número/nome/história; o metadado legado só dá a zona.
+  const k = catalog.findIndex(l => l.id === 'a-maldicao-de-kayako-saeki')
+  assert.equal(house[k].num, String(catalog[k].numero).padStart(2, '0'))
+  assert.equal(house[k].nome, catalog[k].nome)
+  assert.equal(house[k].historia, catalog[k].historia)
+  assert.equal(house[k].zona, 'japao')
+  // O Saci vem do catálogo (nº 02 desde 15/12/2026); os metadados legados só decoram.
+  assert.equal(house.filter(l => l.id === 'saci-perere').length, 1)
   assert.throws(() => houseCatalog(catalog.slice(1), []), /inválido/)
 })

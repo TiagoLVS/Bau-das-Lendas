@@ -1,199 +1,253 @@
-# Baú das Lendas
+<div align="center">
 
-Projeto Aplicado V (Realidade Virtual e Aumentada) — Giovanna Duarte e Tiago Pereira.
+# 🗝️ Baú das Lendas
 
-Site com realidade aumentada no navegador. Ao abrir o site, a pessoa vê uma **tela inicial
-leve** e, em **Entrar na casa**, percorre a **casa das lendas** (jardim e corredor
-interativos, carregados por trechos). Qualquer pessoa pode abrir a câmera e ver a imagem;
-com uma conta, aponta para o **QR do baú da própria conta**, toca em **Abrir baú**, recebe uma carta sorteada pelo servidor e a lê no
-**Álbum** (o livro da coleção). São **60 lendas**, **uma carta nova por dia** (meia-noite de Brasília; raridades comum/rara/lendária, sem repetidas; ver [sorteio](docs/SORTEIO-E-RARIDADES.md)), sem quizzes nem
-pontuação: a leitura das histórias é a parte educativa.
+### Aponte a câmera. Abra o baú. Descubra uma história.
 
-## Como o site é organizado
+**Realidade aumentada no navegador · Folclore mundial · Cartas colecionáveis**
 
-- **Cabeçalho:** marca à esquerda; ao centro **Início · Álbum · Câmera** (Álbum no centro
-  da tela); à direita **Entrar / Inscrever-se** ou o nome da conta e **Sair**.
-- **Início:** abertura leve com o corredor e o portal da entrada original (imagem
-  pré-renderizada da cena 3D da `main`) e duas velas nos castiçais laterais, título e
-  **Entrar na casa**, sem casa,
-  personagens, áudio nem animações contínuas. **Entrar na casa** carrega a casa da `main`
-  (`public/casa/`) sob o cabeçalho, com aviso de carregamento e **Tentar novamente** se
-  falhar. Clicar num quadro da parede ou em **VER NO ÁLBUM** abre aquela carta no livro
-  (leitura só se ela já foi conquistada; navegar na casa nunca concede cartas). Abrir o
-  Álbum ou a conta descarrega a casa; ao fechar, ela volta no mesmo ponto. **Início** (ou
-  recarregar a página) volta à abertura e libera a casa.
-- **Álbum:** abre direto o livro da coleção da conta (`/?album=1`, sem carregar a casa; o
-  antigo `/?lendas=1` também leva a ele). Cartas conquistadas têm frente, relato (com fontes, quando houver) e
-  verso, além de "Ativar movimento" no celular.
-- **Câmera:** `/ra.html`. **Sem conta:** INICIAR CÂMERA mostra a prévia do vídeo (após a
-  permissão do navegador), sem ler QR, sem baú e sem sorteio, com **Entrar para ler o QR**
-  (o login volta para a câmera). **Com conta:** leitura do **QR do baú da conta** (jsQR), baú 3D
-  (`public/modelos/bau.glb`) e sorteio no toque em ABRIR BAÚ, validado pelo servidor. Logout
-  ou sessão expirada param a leitura; a prévia continua.
-- **Minha conta** (desde 04/12/2026): alterar senha, sair de todos os aparelhos, baixar meus
-  dados (JSON), excluir a conta; no login, **Esqueci minha senha** (link por e-mail, uso único,
-  30 min). [Aviso de privacidade](public/privacidade.html) (`/privacidade.html`) ligado no
-  login, cadastro e conta — com dados do responsável **ainda a preencher**. Fontes servidas pelo
-  próprio site (sem Google Fonts). Ver [contas e privacidade](docs/CONTAS-E-PRIVACIDADE.md).
+<p>
+  <img src="https://img.shields.io/badge/Projeto-Acad%C3%AAmico-7B2D36?style=flat-square" alt="Projeto acadêmico" />
+  <img src="https://img.shields.io/badge/Cat%C3%A1logo-60%20lendas-B88A57?style=flat-square" alt="Catálogo com 60 lendas" />
+  <img src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+</p>
 
-Documentos: [uso local e validação desta etapa](docs/CORRECOES-E-VALIDACAO-LOCAL.md) ·
-[banco pelo pgAdmin](database/README.md) · [backend](backend/README.md) ·
-[desempenho e consumo](docs/DESEMPENHO.md) · [divergências dos PDFs](docs/DIVERGENCIAS-PDFS.md) ·
-[QR por conta](docs/QR-POR-CONTA.md) · [sorteio e raridades](docs/SORTEIO-E-RARIDADES.md) · [segurança](docs/SEGURANCA.md) · [contas e privacidade](docs/CONTAS-E-PRIVACIDADE.md) · [fontes tipográficas locais](docs/FONTES-LOCAIS.md) · [fontes](docs/FONTES.md) · [artes](docs/IMAGENS.md) · [checklist no celular](docs/CHECKLIST-CELULAR.md).
+### [🌐 Acessar o site para teste](https://tiagolvs.github.io/Bau-das-Lendas/)
 
-## Arquitetura
+[Sobre](#-sobre-o-projeto) · [Participantes](#-participantes) · [Como testar](#-como-testar) · [Tecnologias](#-tecnologias) · [Execução local](#-execução-local)
 
-| Parte | Tecnologia | Onde |
+</div>
+
+---
+
+## 📖 Sobre o projeto
+
+O **Baú das Lendas** é um projeto acadêmico da disciplina **Projeto Aplicado V — Realidade Virtual e Aumentada**, desenvolvido no curso de **Engenharia de Software**.
+
+A proposta combina um marcador físico, um baú virtual e uma coleção de histórias. Ao enquadrar um **QR Code** com a câmera do navegador, o usuário visualiza um **baú 3D em realidade aumentada**. Ao abri-lo, revela uma carta ilustrada e pode conhecer a narrativa por trás dela no **Álbum**, também chamado de Grimório.
+
+O catálogo reúne **60 lendas, mitos e narrativas urbanas de diferentes países**, com artes próprias para as cartas, relatos resumidos e referências culturais. A leitura das histórias é a parte educativa da experiência.
+
+## 👥 Participantes
+
+| Integrante | Curso |
+| --- | --- |
+| **Giovanna Duarte** | Engenharia de Software |
+| **Tiago Pereira** | Engenharia de Software |
+
+**Disciplina:** Projeto Aplicado - V: Gestão e Produção — Realidade Virtual e Aumentada  
+**Ano:** 2026
+
+## ✨ A experiência
+
+| Recurso | O que o usuário encontra |
+| --- | --- |
+| **Baú em realidade aumentada** | Um modelo 3D que acompanha o marcador e abre para revelar uma carta. |
+| **60 cartas ilustradas** | Personagens e histórias do Brasil e de outras partes do mundo. |
+| **Frente e verso** | Arte inteira na frente; relato resumido e painel Fontes no verso. |
+| **Álbum da coleção** | Um livro interativo para consultar as cartas conquistadas. |
+| **Casa das lendas** | Jardim e corredor interativos disponíveis no computador. |
+| **Entrada móvel direta** | No celular por toque, acesso à câmera, ao Álbum, ao progresso e à última carta, sem carregar a casa. |
+| **Coleção por conta** | Na versão normal, as cartas ficam salvas no servidor e podem ser acessadas novamente. |
+
+### Uma coleção com identidade visual
+
+As cartas têm proporção vertical **2:3** e uma direção de arte inspirada em **ukiyo-e e xilogravura japonesa**, com molduras de ondas, papel texturizado e composições sobrenaturais.
+
+<p align="center">
+  <img src="public/casa/img/cartas/saci-320.webp" alt="Carta ilustrada do Saci Pererê" width="160" />
+  &nbsp;&nbsp;
+  <img src="public/casa/img/cartas/boitata-320.webp" alt="Carta ilustrada do Boitatá" width="160" />
+  &nbsp;&nbsp;
+  <img src="public/casa/img/cartas/kappa-320.webp" alt="Carta ilustrada do Kappa" width="160" />
+</p>
+
+<p align="center"><em>Saci Pererê · Boitatá · Kappa</em></p>
+
+## 🌐 Como testar
+
+O endereço público disponibiliza a **versão de apresentação**, preparada para conhecer o projeto sem criar uma conta:
+
+**[https://tiagolvs.github.io/Bau-das-Lendas/](https://tiagolvs.github.io/Bau-das-Lendas/)**
+
+1. Abra o site e leia o aviso do modo de apresentação.
+2. Entre em **Câmera** e permita o acesso à câmera do dispositivo.
+3. Aponte para o **QR da apresentação**, exibido em outra tela ou impresso.
+4. Com o marcador reconhecido, toque em **ABRIR BAÚ**.
+5. Toque na carta para alternar entre a arte e o relato. Abra **Fontes** para consultar as referências.
+6. Use **VER NO ÁLBUM** para encontrar a carta na coleção da apresentação.
+
+### QR para a demonstração
+
+- **[Abrir o QR em imagem](https://raw.githubusercontent.com/TiagoLVS/Bau-das-Lendas/modo-teste/IMPRESSAO/QR-APRESENTACAO.png)**
+- **[Abrir o PDF A4 para impressão](https://github.com/TiagoLVS/Bau-das-Lendas/blob/modo-teste/IMPRESSAO/QR-APRESENTACAO-A4.pdf)**
+
+Use outra tela para mostrar o QR ao aparelho que está com a câmera aberta. Para imprimir, utilize o PDF em tamanho real, sem ajustar à página, e mantenha o marcador inteiro e bem iluminado.
+
+> **Sobre o progresso no site de teste:** a apresentação não usa contas, API ou banco de dados. A coleção é temporária e é apagada ao atualizar a página ou fechar a aba. O limite diário da versão normal não se aplica à demonstração.
+
+### Apresentação e versão normal
+
+| Característica | Apresentação online | Versão normal |
 | --- | --- | --- |
-| Site (cabeçalho, conta, Álbum) | React 19 + TypeScript + Vite | `src/`, `index.html` |
-| Casa (após "Entrar na casa") | HTML/CSS 3D/JS estático, embutido no site, montado por trechos | `public/casa/` |
-| RA | HTML/JS estático, jsQR, Three.js 0.160 | `public/ra.html`, `public/ra.js`, `public/qr-*.js` |
-| API | Python, FastAPI, SQLAlchemy 2, Alembic | `backend/` |
-| Banco | PostgreSQL (13+; testado no 18) | instalação por `database/` |
-| Catálogo | `public/lendas-ra.json` (fonte única) | gera `src/data/lendas.ts` e `database/02_catalogo.sql` |
+| Objetivo | Demonstrar a experiência | Usar uma coleção vinculada à conta |
+| Login | Não exige | Necessário para receber cartas |
+| QR do baú | QR reutilizável da apresentação | QR pessoal da própria conta |
+| Coleção | Temporária, na aba | Persistente, no PostgreSQL |
+| Concessão de cartas | Aberturas para demonstração | Uma carta nova por dia, sem repetição |
+| API e banco | Não utiliza | FastAPI + PostgreSQL |
+| Onde executar | GitHub Pages ou build de apresentação | Ambiente com frontend, API e banco configurados |
 
-PostgreSQL, Python e Node ficam **no computador que hospeda o sistema**. O celular só abre o
-site no navegador; ele nunca acessa o banco diretamente.
+Na versão normal, o servidor controla o sorteio e a cota diária, com virada à meia-noite de **America/Sao_Paulo**. As categorias usam pesos **75% comum, 20% rara e 5% lendária**, redistribuídos entre as categorias que ainda têm cartas disponíveis para a conta.
 
-## Uso local (sem Docker)
+A câmera pode ser aberta sem login; receber uma carta exige sessão válida e o QR da própria conta. O QR de teste apenas confirma a leitura.
 
-### Toda vez que for usar
+## 🛠️ Tecnologias
 
-O PostgreSQL precisa estar ativo (serviço normal do sistema). Na **raiz do projeto**:
+| Área | Tecnologias | Aplicação no projeto |
+| --- | --- | --- |
+| Interface web | **React 19 + Vite** | Navegação, conta, entrada e Álbum. |
+| Realidade aumentada | **Three.js + jsQR** | Renderização do baú e leitura do marcador; pose estimada pelos quatro cantos do QR. |
+| Casa interativa | **HTML, CSS 3D e JavaScript** | Jardim, corredor, quadros, portas e efeitos do cenário. |
+| API | **FastAPI + Pydantic** | Rotas, validação de dados e regras do sistema. |
+| Persistência | **PostgreSQL + SQLAlchemy** | Contas, coleção, sessões e registros de sorteio. |
+| Migrações | **Alembic** | Controle da estrutura do banco de dados. |
+| Modelagem 3D | **Blender + glTF/GLB** | Modelo do baú e animação de abertura. |
+| Testes | **Playwright, pytest e Node.js Test Runner** | Verificações de interface, API, banco e comportamento. |
+| Versionamento e apresentação | **Git, GitHub, GitHub Actions e GitHub Pages** | Histórico do código e publicação da demonstração. |
+
+### Linguagens utilizadas
+
+| Linguagem | Uso |
+| --- | --- |
+| **TypeScript** | Componentes React e integração da interface. |
+| **JavaScript** | RA, leitor de QR, casa, componentes compartilhados, scripts e testes. |
+| **Python** | Backend, serviços e testes da API. |
+| **SQL** | Estrutura, catálogo e validações do banco. |
+| **HTML** | Estrutura das páginas e conteúdos estáticos. |
+| **CSS** | Identidade visual, responsividade, animações e cenário 3D. |
+
+## ⚙️ Execução local
+
+A versão normal fica na branch **`new-implements`**. A demonstração publicada é mantida na **`modo-teste`**.
+
+**Pré-requisitos:** Git, Node.js compatível com o projeto (Node.js 24 no ambiente de publicação), Python 3.12+ e PostgreSQL 13 ou superior. O pgAdmin pode ser usado para preparar o banco. A execução local não utiliza Docker.
+
+<details>
+<summary><strong>Preparar e iniciar a versão normal — Linux/Kubuntu</strong></summary>
+
+### 1. Obter o projeto
 
 ```bash
-# Linux / Kubuntu
+git clone --branch new-implements https://github.com/TiagoLVS/Bau-das-Lendas.git
+cd Bau-das-Lendas
+npm ci
+```
+
+### 2. Preparar o backend
+
+```bash
+python3 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements.lock.txt
+```
+
+Se ainda não existir, crie `backend/.env` a partir de `backend/.env.example`. Configure a conexão `DATABASE_URL`, um `JWT_SECRET` aleatório e as opções do ambiente.
+
+Para uso local em `http://localhost:5175`, utilize `APP_ENV=development`, `COOKIE_SECURE=false` e `ALLOWED_ORIGINS=["http://localhost:5175"]`. Essas opções de HTTP local não são configuração de hospedagem pública.
+
+Os detalhes estão no [guia do backend](backend/README.md).
+
+### 3. Preparar o banco
+
+Siga o [guia do PostgreSQL e pgAdmin](database/README.md), escolhendo o procedimento de instalação nova ou de atualização de banco existente. Mantenha o PostgreSQL ativo antes de iniciar o sistema.
+
+**Banco antigo com Kasa-obake:** faça backup e siga o procedimento documentado `05` → `02` → `03`. O `05_remover_kasa_obake.sql` remove essa carta das coleções; não há compensação automática. Esse procedimento não é necessário para uma instalação nova.
+
+### 4. Iniciar
+
+Na raiz do projeto:
+
+```bash
 bash scripts/iniciar-local.sh
 ```
 
-```powershell
-# Windows (PowerShell)
-powershell -ExecutionPolicy Bypass -File scripts\iniciar-local.ps1
-```
+O inicializador confere a preparação do ambiente, inicia a API e executa `npm start`, que gera um build antes de servir o frontend.
 
-O atalho confere `backend/.venv`, `backend/.env` e `node_modules`, inicia a API
-(`python -m app.servidor`: uvicorn sem `--reload` e sem interpretar cabeçalhos de proxy) em `127.0.0.1:8000`, espera `/api/health`, e então roda
-**`npm start`**, que **gera um build novo** e só depois serve `dist/` em
-**<http://localhost:5175>**. Se o build falhar, nada é iniciado. Se a porta 5175 ou 8000
-estiver ocupada, ele avisa e para (não encerra processos nem troca de porta). **Ctrl+C**
-encerra o site e a API. O atalho não cria nem altera o `.env`, não instala pacotes e não
-mexe no PostgreSQL.
+- **Site:** <http://localhost:5175>
+- **Saúde da API:** <http://localhost:5175/api/health>
 
-Sem o atalho, em dois terminais:
+No Windows, prepare o ambiente Python equivalente e utilize `scripts/iniciar-local.ps1`. As orientações de configuração da API e do banco permanecem nos guias vinculados acima.
+
+</details>
+
+### Rodar apenas a apresentação local
+
+Com as dependências Node instaladas:
 
 ```bash
-# Terminal 1 — API (Linux; no Windows: backend\.venv\Scripts\python.exe)
-# APP_ENV=development = uso local por HTTP. Sem APP_ENV (nem no .env), a API assume produção e
-# recusa iniciar com COOKIE_SECURE=false; o atalho acima já escolhe development sozinho.
-cd backend
-APP_ENV=development .venv/bin/python -m app.servidor --host 127.0.0.1 --port 8000
-# (app.servidor = uvicorn sem interpretar X-Forwarded-For; não use `uvicorn app.main:app` puro)
+npm run apresentar
 ```
+
+Abra **<http://localhost:5176>**. Esse comando usa o build opcional de apresentação, sem precisar iniciar API ou banco.
+
+> Para testar a câmera no celular, use um endereço HTTPS acessível no aparelho. `localhost` no telefone aponta para o próprio telefone; abrir o IP do computador por HTTP simples não fornece o contexto seguro necessário para a câmera.
+
+## 🧪 Qualidade e desempenho
+
+O projeto possui testes de catálogo, regras de sorteio, autenticação, banco de dados, interface, cartas, câmera e ciclo de vida do cenário.
 
 ```bash
-# Terminal 2 — site (raiz do projeto): build obrigatório e depois o servidor do build
-npm start
+npm run build
+npm test
 ```
 
-Verificação: <http://127.0.0.1:8000/api/health> e <http://localhost:5175/api/health>
-respondem `{"status":"ok"}`. Encerrar: **Ctrl+C** em cada terminal.
+Os testes de integração com API/PostgreSQL e os fluxos que criam ou excluem contas devem ser executados em ambiente descartável. Configurações e resultados estão no [registro da migração](docs/MIGRACAO-MODO-TESTE-PARA-NEW-IMPLEMENTS.md).
 
-Portas: a API pode usar outra porta com `BAU_API_PORT` (o atalho e o proxy do site a
-respeitam). O site fica em `localhost:5175` de propósito: é a origem registrada em
-`ALLOWED_ORIGINS`, usada por cookies e pela proteção CSRF. Use sempre `localhost` (não
-`127.0.0.1`), pois os cookies são por endereço.
+Na casa do computador, o cenário é montado por trechos, os quadros usam miniaturas e a agenda de animações evita trabalho contínuo quando nada visível muda. No celular, o cenário não é carregado.
 
-### Preparação única (só ao configurar uma máquina nova)
+A automação utiliza também câmera sintética e toque emulado. A validação com câmera física e diferentes aparelhos segue o [checklist de celular](docs/CHECKLIST-CELULAR.md); resultados emulados não substituem esse teste.
 
-Se o banco `bau_das_lendas`, o usuário `bau_app` e o `backend/.env` já estão prontos (como
-nesta máquina), **não repita** estes passos: basta reaplicar `database/02_catalogo.sql`
-quando o catálogo mudar (ver abaixo).
+## 📚 Histórias e referências
 
-1. **Programas:** PostgreSQL com pgAdmin 4, Python 3.12+ e Node.js 20.19+.
-   - Linux: `sudo apt install postgresql python3 python3-venv python3-pip git`; pgAdmin em
-     <https://www.pgadmin.org/download/pgadmin-4-apt/>; Node pelo site oficial ou nvm.
-   - Windows: instaladores oficiais do PostgreSQL (inclui pgAdmin), Python (marque *Add
-     python.exe to PATH*) e Node.js LTS.
-2. **Banco:** siga [database/README.md](database/README.md) no pgAdmin (`00_criar_banco.sql`
-   isolado e com Auto commit na conexão `postgres`; `00_criar_usuario.sql`; troque para o
-   banco `bau_das_lendas`; `01_estrutura.sql`, `02_catalogo.sql`, `03_validacao.sql`).
-3. **Backend:**
-   ```bash
-   python3 -m venv backend/.venv            # Windows: py -m venv backend\.venv
-   backend/.venv/bin/python -m pip install -r backend/requirements.lock.txt
-   [ -f backend/.env ] || cp backend/.env.example backend/.env   # Windows: Copy-Item, se não existir
-   ```
-   Edite `backend/.env`: `DATABASE_URL` (usuário, senha, servidor e porta do **seu**
-   PostgreSQL; caracteres especiais da senha codificados, ex. `@` → `%40`), `JWT_SECRET`
-   (gere com `python -c "import secrets; print(secrets.token_urlsafe(48))"`),
-   `COOKIE_SECURE=false` e `ALLOWED_ORIGINS=["http://localhost:5175"]`.
-   Depois, uma vez: `cd backend && .venv/bin/python -m alembic upgrade head` (num banco
-   instalado pelos SQLs 01 → 02 → 04 isso só confirma a revisão `0002`; nada é recriado).
+As 60 lendas possuem referências cadastradas, com **81 fontes** no fechamento de 16/12/2026. O painel **Fontes**, no verso de cada carta, apresenta os links e notas sobre o que cada referência sustenta e o nível da consulta.
 
-### Atualização de 04/12/2026 (contas e privacidade): uma ação no banco
+O catálogo reúne variantes tradicionais, narrativas literárias e lendas urbanas. Ter uma fonte não significa confirmar acontecimentos sobrenaturais nem verificar integralmente todas as versões de uma história.
 
-Esta versão precisa da revisão **0002** do banco (tabela nova `password_resets`; nada existente
-muda). Antes de iniciar: **backup** no pgAdmin → Query Tool em `bau_das_lendas` →
-`database/04_contas_privacidade.sql` → `03_validacao.sql` (tudo OK) → `bash scripts/iniciar-local.sh`.
-Sem isso, `/api/health` responde 503 "Banco desatualizado" e o atalho para com essa mensagem.
-Passo a passo: [database/README.md](database/README.md#atualizar-um-banco-existente-para-a-revisão-0002-etapa-de-04122026).
+Consulte a [documentação das fontes](docs/FONTES.md) e o [catálogo de artes](docs/IMAGENS.md).
 
-**E-mail no uso local:** sem configuração, os e-mails (link de recuperação, aviso de troca de
-senha) vão para a **caixa de saída local** `backend/var/caixa-de-saida/` (arquivos `.eml`,
-privados, ignorados pelo Git); nada é enviado a ninguém. E-mail real (SMTP) e limpeza periódica
-(`python -m app.limpeza`): [contas e privacidade](docs/CONTAS-E-PRIVACIDADE.md).
-4. **Frontend:** `npm ci` (instala as dependências travadas; não precisa repetir a cada uso).
+## 🗂️ Organização do repositório
 
-### Quando o catálogo, as artes ou as fontes mudarem
+| Caminho | Conteúdo |
+| --- | --- |
+| `src/` | Interface React e integração da aplicação. |
+| `public/` | Páginas estáticas, RA, recursos compartilhados e catálogo. |
+| `public/casa/` | Cenário, scripts, texturas e artes utilizadas pelas cartas. |
+| `backend/` | API FastAPI, modelos, serviços e migrations. |
+| `database/` | Scripts SQL e instruções para o PostgreSQL. |
+| `scripts/` | Inicialização, sincronização, geração de recursos e builds. |
+| `tests/` | Testes automatizados e ferramentas de diagnóstico. |
+| `docs/` | Documentação técnica, fontes e registros de validação. |
+| `apresentacao/` | Arquivos do modo opcional de demonstração. |
 
-`npm start` já regenera `src/data/lendas.ts` e `database/02_catalogo.sql` a partir de
-`public/lendas-ra.json`. Para o banco receber os novos textos, imagens e fontes, execute
-`database/02_catalogo.sql` no pgAdmin (conectado a `bau_das_lendas`) ou
-`cd backend && .venv/bin/python -m app.services.catalog`. Ambos preservam contas e cartas.
-**Nesta etapa isso é necessário**: 9 artes novas e fontes de 4 lendas entraram no catálogo.
+## 🔎 Documentação
 
-### Desenvolvimento
+- [Backend e configuração](backend/README.md)
+- [Banco de dados e atualização do catálogo](database/README.md)
+- [Sorteio, raridades e limite diário](docs/SORTEIO-E-RARIDADES.md)
+- [QR por conta](docs/QR-POR-CONTA.md)
+- [Segurança](docs/SEGURANCA.md)
+- [Contas e privacidade](docs/CONTAS-E-PRIVACIDADE.md)
+- [Desempenho](docs/DESEMPENHO.md)
+- [Validação no celular](docs/CHECKLIST-CELULAR.md)
+- [Migração para a versão normal](docs/MIGRACAO-MODO-TESTE-PARA-NEW-IMPLEMENTS.md)
+- [Modo de apresentação](docs/MODO-APRESENTACAO.md)
 
-`npm run dev` (Vite com recarga automática, só em `localhost`; `BAU_DEV_EXPOR=1 npm run dev` para abrir na rede/túnel) e `python -m app.servidor --reload` (na pasta `backend`) continuam disponíveis
-para quem altera o código. Não são o caminho de uso: o build servido por `npm start` é o que
-deve ser testado.
+---
 
-## Celular e publicação
-
-A câmera e os sensores do celular só funcionam em **contexto seguro (HTTPS)**. Para testar
-no aparelho, o endereço precisa apontar para o computador que hospeda a aplicação, servido
-por HTTPS com `/api` encaminhado ao FastAPI na mesma origem; inclua essa origem exata em
-`ALLOWED_ORIGINS` e use `COOKIE_SECURE=true`. Não exponha o PostgreSQL à internet nem
-desligue proteções do navegador. Para os QR Codes usarem esse endereço, crie `.env.local`
-com `VITE_PUBLIC_URL=https://seu-endereco` (somente a URL; nunca credenciais em `VITE_*`).
-A hospedagem pública fica para outra etapa.
-
-## Testes
-
-```bash
-npm test                                   # testes Node (cliente, RA simulada, catálogo/SQL, imagens)
-npm run test:proxy                         # regressão HTTP real da origem do IP (SQLite temporário)
-npm run build                              # TypeScript + bundle
-cd backend && .venv/bin/python -m pytest -q   # SQLite; PostgreSQL real com TEST_DATABASE_URL
-```
-
-Testes de navegador (Playwright, `npx playwright install chromium` uma vez) rodam contra o
-build servido e **criam contas**: use uma API ligada a um **banco de testes separado**,
-nunca o de uso. Comandos completos em
-[docs/CORRECOES-E-VALIDACAO-LOCAL.md](docs/CORRECOES-E-VALIDACAO-LOCAL.md#como-repetir-os-testes).
-
-## Estrutura
-
-```
-backend/      API FastAPI, modelos, migrations Alembic, testes e conta_teste.py (só testes)
-database/     instalação completa por SQL para o pgAdmin
-public/       casa, RA, catálogo JSON, modelo do baú, artes
-src/          site React (cabeçalho, conta, Álbum)
-scripts/      atalhos de uso local e geradores (catálogo TS/SQL, imagens, RA, baú)
-assets/       fontes de recursos (bau.blend)
-docs/         documentação técnica e relatórios
-tests/        testes Node e de navegador
-```
-
-Os PDFs do planejamento são registros históricos; as diferenças estão em
-[docs/DIVERGENCIAS-PDFS.md](docs/DIVERGENCIAS-PDFS.md).
+<p align="center">
+  <strong>Baú das Lendas</strong><br />
+  Giovanna Duarte e Tiago Pereira · Engenharia de Software · 2026
+</p>
