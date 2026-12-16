@@ -1,121 +1,120 @@
+// Integração da casa (experiência principal) com o site: aparições sem erro, rolagem para
+// frente e para trás, olhar com o mouse para os dois lados, quadro da parede abrindo o
+// registro correspondente no livro e acesso ao Álbum e aos marcadores.
+//
+// Histórico: até 29/11/2026 este teste exercitava a cena React World3D (canvas WebGL,
+// ?assombracao=, arraste com botão direito, interiores 3D de quarto/banheiro). Essa cena
+// deixou de ser usada na página inicial; a casa da main (public/casa/, CSS 3D) a substitui.
+// O arraste com botão direito e os interiores 3D eram exclusivos da cena React e não existem
+// na casa; as portas da casa continuam presentes e contadas na planta.
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
 
-// Regressão dos caminhos que continham referências indefinidas na cena existente.
+const origin = process.env.BAU_TEST_ORIGIN || 'http://localhost:5175'
 const browser = await chromium.launch({
-  executablePath: process.env.EDITOR_TEST_BROWSER || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  headless: true, args: ['--enable-unsafe-swiftshader'],
+  executablePath: process.env.EDITOR_TEST_BROWSER || undefined,
+  headless: true,
+  args: process.env.BAU_TEST_SOFTWARE === '1' ? ['--enable-unsafe-swiftshader'] : ['--use-angle=gl-egl', '--ignore-gpu-blocklist'],
 })
+// A casa só é criada depois de "Entrar na casa"; o Álbum a descarrega e Fechar a recria.
+async function waitHouse(page) {
+  await page.waitForFunction(() => !!document.querySelector('.casa-moldura')?.contentWindow?.Bau?.corredor?.kit, null, { timeout: 30000 })
+  await page.locator('.casa-aviso').waitFor({ state: 'detached', timeout: 30000 })
+  return page.frame({ url: /\/casa\/index\.html/ })
+}
+async function openHouse(page) {
+  await page.goto(origin)
+  await page.getByRole('button', { name: 'Entrar na casa' }).click()
+  return waitHouse(page)
+}
 try {
-  for (const appearance of ['olhos', 'saci']) {
-    const page = await browser.newPage({ viewport: {width:800,height:600} })
+  // 1. Aparições da casa (atalhos de apresentação 1–9 e risada) não interrompem a cena.
+  {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 750 } })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
-    await page.goto(`${process.env.BAU_TEST_ORIGIN || 'http://localhost:5175'}/?assombracao=${appearance}&atmosferaDebug=1`)
-    await page.locator('.botao-explorar').click()
-    await page.locator('.site.cena-travessia').waitFor()
-    await page.waitForTimeout(5000)
-    assert.ok(await page.locator('.world3d canvas').isVisible())
-    assert.deepEqual(errors, [], `A aparição ${appearance} não pode interromper a cena`)
-    if (appearance === 'olhos') {
-      const { instalacoes } = await page.evaluate(() => window.__bauAtmosfera.inspecionar())
-      assert.ok(!instalacoes.some(item => item.id.startsWith('olhos-')), 'A aparição preta de olhos luminosos permanece desativada')
-    }
-    console.log(`${appearance}: cena 3D executou sem erro JavaScript.`)
+    const house = await openHouse(page)
+    await house.evaluate(() => Bau.corredor.entrar())
+    await house.waitForFunction(() => Bau.corredor.estado.dentro, null, { timeout: 30000 })
+    for (let n = 1; n <= 9; n++) { await house.evaluate(i => Bau.aparicoes.forcar(i), n); await page.waitForTimeout(400) }
+    await page.waitForTimeout(3000)
+    assert.deepEqual(errors, [], 'As aparições não podem interromper a casa')
+    assert.ok(await house.evaluate(() => Bau.corredor.estado.dentro))
+    console.log('Aparições 1–9 forçadas na casa sem erro JavaScript.')
     await page.close()
   }
-  const cameraPage = await browser.newPage({ viewport: {width:1100,height:750} })
-  await cameraPage.goto(`${process.env.BAU_TEST_ORIGIN || 'http://localhost:5175'}/?atmosferaDebug=1`)
-  await cameraPage.locator('.botao-explorar').click()
-  await cameraPage.locator('.site.cena-travessia').waitFor()
-  await cameraPage.waitForFunction(() => window.__bauAtmosfera.inspecionar().cameraZ < 0)
-  const zBeforeScroll = await cameraPage.evaluate(() => window.__bauAtmosfera.inspecionar().cameraZ)
-  await cameraPage.mouse.wheel(0, 620)
-  await cameraPage.waitForFunction(z => window.__bauAtmosfera.inspecionar().cameraZ < z - 2, zBeforeScroll)
-  const canvas = cameraPage.locator('.world3d canvas')
-  const box = await canvas.boundingBox()
-  assert.ok(box)
-  await cameraPage.mouse.move(2, box.y + box.height / 2)
-  await cameraPage.waitForTimeout(500)
-  const yawLeft = await cameraPage.evaluate(() => window.__bauAtmosfera.inspecionar().orientacao.yaw)
-  await cameraPage.mouse.move(box.x + box.width - 2, box.y + box.height / 2)
-  await cameraPage.waitForTimeout(500)
-  const yawRight = await cameraPage.evaluate(() => window.__bauAtmosfera.inspecionar().orientacao.yaw)
-  assert.ok(yawLeft > 0.6 && yawRight < -0.6, 'O mouse deve permitir olhar para ambos os lados')
-  await cameraPage.mouse.move(box.x + box.width - 70, box.y + box.height / 2)
-  await cameraPage.mouse.down({button:'right'})
-  await cameraPage.mouse.move(box.x + box.width - 2, box.y + box.height / 2)
-  await cameraPage.mouse.up({button:'right'})
-  await cameraPage.waitForTimeout(500)
-  const yawDragged = await cameraPage.evaluate(() => window.__bauAtmosfera.inspecionar().orientacao.yaw)
-  assert.ok(yawDragged < yawRight - 0.15, 'Arrastar com o botão direito deve ampliar a rotação')
-  const zAfterScroll = await cameraPage.evaluate(() => window.__bauAtmosfera.inspecionar().cameraZ)
-  await cameraPage.mouse.wheel(0, -620)
-  await cameraPage.waitForFunction(z => window.__bauAtmosfera.inspecionar().cameraZ > z + 2, zAfterScroll)
-  assert.ok(await cameraPage.getByRole('button', {name:'Meu Grimório'}).isVisible())
-  await cameraPage.getByRole('button', {name:'Meu Grimório'}).click()
-  await cameraPage.getByRole('dialog', {name:'Grimório dos Esquecidos'}).waitFor()
-  await cameraPage.locator('.grimorio-fechar').click()
-  assert.ok(await cameraPage.getByRole('button', {name:'Investigar este registro'}).isVisible())
-  await cameraPage.close()
-  console.log('Scroll, mouse em ambos os lados, arraste direito, retorno e acesso ao Grimório aprovados.')
 
-  const cardPage = await browser.newPage({ viewport: {width:1100,height:750} })
-  cardPage.on('pageerror', error => { throw error })
-  await cardPage.goto(`${process.env.BAU_TEST_ORIGIN || 'http://localhost:5175'}/?atmosferaDebug=1`)
-  await cardPage.locator('.botao-explorar').click()
-  await cardPage.locator('.site.cena-travessia').waitFor()
-  await cardPage.waitForFunction(() => window.__bauAtmosfera.inspecionar().cameraZ < 0)
-  const cardCanvas = cardPage.locator('.world3d canvas')
-  const cardBox = await cardCanvas.boundingBox()
-  assert.ok(cardBox)
-  let target
-  for (const x of [2, cardBox.width * .15, cardBox.width * .25, cardBox.width * .35, cardBox.width * .65, cardBox.width * .75, cardBox.width * .85, cardBox.width - 2]) {
-    await cardPage.mouse.move(x, cardBox.height / 2)
-    await cardPage.waitForTimeout(550)
-    const result = await cardPage.evaluate(() => {
-      const {cenario} = window.__bauAtmosfera.inspecionar()
-      const canvas = document.querySelector('.world3d canvas')
-      const rect = canvas.getBoundingClientRect()
-      const cards = cenario.cartoes.map(card => ({
-        ...card,
-        x: rect.x + (card.x + 1) * rect.width / 2,
-        y: rect.y + (1 - card.y) * rect.height / 2,
-      }))
-      return {cards,target:cards.find(card => card.z < 1 && card.x > 5 && card.x < innerWidth - 5
-        && card.y > 85 && card.y < innerHeight - 100
-        && document.elementFromPoint(card.x, card.y) === canvas)}
-    })
-    target=result.target
-    if (target) break
+  // 2. Rolagem, olhar com o mouse, retorno e Álbum.
+  {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 750 } })
+    const house = await openHouse(page)
+    const frame = await page.locator('.casa-moldura').boundingBox()
+    const z0 = await house.evaluate(() => Bau.corredor.estado.camZ)
+    await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2)
+    for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 500); await page.waitForTimeout(150) }
+    await house.waitForFunction(z => Bau.corredor.estado.camZ > z + 50, z0, { timeout: 15000 })
+    const z1 = await house.evaluate(() => Bau.corredor.estado.camZ)
+    await page.mouse.move(frame.x + 2, frame.y + frame.height / 2)
+    await page.waitForTimeout(900)
+    const yawLeft = await house.evaluate(() => Bau.corredor.estado.yaw)
+    await page.mouse.move(frame.x + frame.width - 2, frame.y + frame.height / 2)
+    await page.waitForTimeout(900)
+    const yawRight = await house.evaluate(() => Bau.corredor.estado.yaw)
+    assert.ok(Math.sign(yawLeft) !== Math.sign(yawRight) && Math.abs(yawLeft) > 5 && Math.abs(yawRight) > 5,
+      `O mouse deve olhar para os dois lados (${yawLeft.toFixed(1)}°, ${yawRight.toFixed(1)}°)`)
+    await page.mouse.move(frame.x + frame.width / 2, frame.y + frame.height / 2)
+    for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, -500); await page.waitForTimeout(150) }
+    await house.waitForFunction(z => Bau.corredor.estado.camZ < z - 50, z1, { timeout: 15000 })
+    await house.waitForFunction(() => Math.abs(Bau.corredor.estado.camZ - Bau.corredor.estado.alvoZ) < 2, null, { timeout: 15000 })
+    const z2 = await house.evaluate(() => Bau.corredor.estado.camZ)
+    await page.waitForTimeout(900) // a casa informa a posição ao site a cada 700 ms
+    await page.locator('.menu-principal').getByRole('button', { name: 'Álbum' }).click()
+    await page.getByRole('dialog', { name: 'Grimório dos Esquecidos' }).waitFor()
+    assert.equal(await page.locator('.casa-moldura').count(), 0, 'Sob o Álbum a casa é descarregada')
+    await page.locator('.grimorio-fechar').click()
+    const reaberta = await waitHouse(page)
+    await reaberta.waitForFunction(z => Bau.pausado === false && Math.abs(Bau.corredor.estado.camZ - z) < 40, z2, { timeout: 15000 })
+    console.log('Rolagem para frente e para trás, olhar para os dois lados, Álbum (descarrega) e retorno à casa no mesmo ponto aprovados.')
+    await page.close()
   }
-  assert.ok(target, 'Um card deve ficar visível ao olhar para as paredes laterais')
-  await cardPage.mouse.move(target.x, target.y)
-  await cardPage.mouse.click(target.x, target.y)
-  const dialog = cardPage.getByRole('dialog', {name:/Dossiê de /})
-  await dialog.waitFor()
-  const selectedName = await dialog.getAttribute('aria-label')
-  const record = JSON.parse(await (await cardPage.request.get(`${process.env.BAU_TEST_ORIGIN || 'http://localhost:5175'}/lendas-ra.json`)).text())[target.indice]
-  assert.equal(selectedName, `Dossiê de ${record.nome}`, 'O card deve abrir o dossiê do seu registro')
-  await cardPage.keyboard.press('Escape')
-  assert.ok(await cardPage.getByRole('button', {name:'Meu Grimório'}).isVisible())
-  await cardPage.goto(`${process.env.BAU_TEST_ORIGIN || 'http://localhost:5175'}/?portais`)
-  assert.equal(await cardPage.locator('.portal-qr svg').count(), 2)
-  assert.match(await cardPage.locator('.portal-selo').nth(1).getByRole('link').getAttribute('href'), /\/ra\.html$/)
-  await cardPage.close()
-  console.log('Card lateral abre o dossiê do registro correspondente; Grimório e RA permanecem acessíveis.')
 
-  const page = await browser.newPage({ viewport: {width:1100,height:750} })
-  const errors = []
-  page.on('pageerror', error => errors.push(error.message))
-  await page.goto(`${process.env.BAU_TEST_ORIGIN || 'http://localhost:5175'}/?atmosferaDebug=1`)
-  await page.locator('.botao-explorar').click()
-  await page.evaluate(() => window.__bauAssombracoes.localizar('porta-respira'))
-  await page.waitForFunction(() => window.__bauAtmosfera.inspecionar().cenario.salasVisiveis.includes(7))
-  assert.ok(await page.locator('.world3d canvas').isVisible())
-  await page.evaluate(() => window.__bauAssombracoes.localizar('porta-banheiro'))
-  await page.waitForFunction(() => window.__bauAtmosfera.inspecionar().cenario.salasVisiveis.includes(20))
-  assert.deepEqual(errors, [], 'Os dois interiores devem abrir sem interromper a cena')
-  await page.close()
-  console.log('Quarto e banheiro: portas revelam interiores 3D ao explorar seus registros.')
+  // 3. Quadro da parede abre o registro correspondente no livro (lacrado sem sessão).
+  {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 750 } })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    const house = await openHouse(page)
+    await house.evaluate(() => Bau.corredor.entrar())
+    await house.waitForFunction(() => Bau.corredor.estado.dentro && Bau.corredor.estado.i === 0, null, { timeout: 30000 })
+    await page.waitForTimeout(1500)
+    const id = await house.evaluate(() => Bau.lendas[Bau.corredor.estado.i].id)
+    const card = house.locator(`#mundo .carta[data-legend-id="${id}"]`)
+    // O olhar da casa segue o mouse: como uma pessoa, aponta para o quadro, espera a câmera
+    // assentar e só clica quando o quadro está de fato sob o cursor (hit-test real).
+    const frameBox = await page.locator('.casa-moldura').boundingBox()
+    const centro = () => card.evaluate(el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * .45 } })
+    let alvo = null
+    for (let tentativa = 0; tentativa < 10 && !alvo; tentativa++) {
+      const c = await centro()
+      await page.mouse.move(frameBox.x + Math.max(2, c.x), frameBox.y + Math.max(2, c.y), { steps: 4 })
+      await page.waitForTimeout(700)
+      const sob = await card.evaluate((el, [x, y]) => el.contains(document.elementsFromPoint(x, y)[0]), [Math.max(2, c.x), Math.max(2, c.y)])
+      if (sob) alvo = c
+    }
+    assert.ok(alvo, 'O quadro da lenda atual deve ficar sob o cursor depois que a câmera assenta')
+    await page.mouse.down(); await page.mouse.up()
+    const record = JSON.parse(await (await page.request.get(`${origin}/lendas-ra.json`)).text()).find(l => l.id === id)
+    await page.locator('.grimorio').waitFor()
+    await page.locator('.grimorio-aviso', { hasText: record.nome }).waitFor()
+    assert.equal(await page.locator('.posicao.revelada').count(), 0, 'Clique no cenário não concede carta')
+    await page.locator('.grimorio-fechar').click()
+    assert.match(await (await waitHouse(page)).locator('#planta-portas').textContent(), /PORTA/)
+    await page.goto(`${origin}/?portais`)                  // endereço antigo leva ao QR do baú
+    await page.locator('.portal-teste svg').waitFor()
+    assert.equal(await page.locator('.portal-conta svg').count(), 0, 'sem conta não há QR do baú')
+    assert.ok(await page.locator('.portal-conta').getByRole('button', { name: 'Entrar ou inscrever-se' }).isVisible())
+    assert.deepEqual(errors, [])
+    console.log(`Quadro "${record.nome}" abre o mesmo registro no livro sem conceder carta; portas na planta; RA acessível.`)
+    await page.close()
+  }
 } finally { await browser.close() }

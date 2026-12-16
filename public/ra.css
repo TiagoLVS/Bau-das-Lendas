@@ -1,0 +1,98 @@
+/* Câmera (RA): estilos compartilhados por /ra.html (site normal) e /ra-apresentacao.html (build da apresentação). */
+:root { color-scheme:dark; font-family:'DM Sans',system-ui,sans-serif; color:#e8dfd8; background:#08090b; }
+* { box-sizing:border-box; }
+html,body { width:100%;height:100%;margin:0;overflow:hidden; }
+button,a { -webkit-tap-highlight-color:transparent; }
+#ar { position:fixed;inset:0; width:100vw;height:100dvh;overflow:hidden; }
+#ar canvas { display:block; }
+#ar canvas { position:absolute;inset:0; }
+.ritual-camera { position:absolute;inset:0;width:100%;height:100%;object-fit:cover; }
+#hud { position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none;padding:max(22px,env(safe-area-inset-top)) 20px max(26px,env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(4,5,8,.89),transparent 32%,transparent 61%,rgba(4,5,8,.93)); }
+.row { display:flex;justify-content:space-between;align-items:center;gap:14px; }
+.eyebrow { color:#bf9995;letter-spacing:.22em;text-transform:uppercase;font-size:10px;font-weight:700; }
+h1 { font:600 clamp(34px,7vw,54px)/.95 'Cormorant Garamond',Georgia,serif;margin:15px 0 5px; }
+#status { max-width:390px;color:#d5ccca;font-size:13px;line-height:1.5;margin:12px 0; }
+#status a { pointer-events:auto; }
+/* Etapa 10.2: título recolhido durante a revelação quando a carta termina sobre ele (decisão pela
+   composição em ra-leitor.js, atributo data-titulo no #hud). Só opacidade: o layout e a área útil
+   da etapa 10.1 não mudam, e o título continua na árvore de acessibilidade. Some de uma vez (vale
+   no mesmo quadro de um giro de tela) e volta com um esmaecer curto. */
+#hud h1 { transition:opacity .18s ease-out; }
+#hud[data-titulo="recolhido"] h1 { opacity:0;transition:none; }
+#progress { font-size:11px;letter-spacing:.12em;color:#d7aca7;text-transform:uppercase; }
+#home { color:#d2c3c0;text-decoration:none;font-size:11px;letter-spacing:.14em;pointer-events:auto;white-space:nowrap; }
+.bottom { display:flex;align-items:center;flex-direction:column;gap:10px;text-align:center; }
+.action { cursor:pointer;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;max-width:min(100%,380px);width:100%;min-height:51px;border-radius:5px;padding:13px 16px;color:#f1e8e6;border:1px solid #a45b61;background:linear-gradient(135deg,#5f262e,#3b151d);letter-spacing:.14em;text-transform:uppercase;font:700 11px 'DM Sans',sans-serif;transition:filter .2s,transform .2s; }
+.action:active { transform:scale(.98); }
+.action:disabled { cursor:wait;opacity:.5; }
+.action.secondary { color:#e5d7d1;background:rgba(12,13,17,.94);border-color:#655557; }
+[hidden] { display:none!important; }
+#convite { pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:380px; }
+#convite p { margin:0;font-size:12px;line-height:1.4;color:#e1cfca; }
+#convite .action { text-decoration:none; }
+#verificarConta { pointer-events:auto; }
+#hint { color:#9e9292;font-size:11px;max-width:345px;line-height:1.4;margin:3px 0; }
+#rewardOverlay { position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(55,14,20,.78),rgba(3,4,7,.96) 78%);padding:calc(14px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom)); }
+#rewardOverlay:before { content:'';position:absolute;inset:0;pointer-events:none;opacity:.22;background:repeating-linear-gradient(90deg,transparent 0,transparent 3px,rgba(255,255,255,.025) 4px,transparent 5px); }
+/* Carta revelada (etapa 13): a carta de duas faces (public/carta-duas-faces.css) ocupa o espaço que
+   sobra; cabeçalho de uma linha e controles compactos. #cardStage é o contêiner de tamanho da carta. */
+.reward-layout { position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;gap:6px;width:min(100%,460px);height:100%; }
+.reward-heading { margin:0;text-align:center;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:2px 10px; }
+.reward-heading .eyebrow { color:#c7a6a3;margin:0; }
+#cardStage { position:relative;width:100%;height:100%;perspective:1200px; }
+/* Inclinação (sensor) no encaixe da carta; a virada (frente/verso) é o rotor da própria carta. */
+#cardTilt { transform-style:preserve-3d;transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg)); }
+#cardTilt.inclinando { will-change:transform; }
+.inclinacao-controle { display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center; }
+.inclinacao-controle[hidden] { display:none; }
+.inclinacao-botao { min-height:38px;padding:8px 14px;background:transparent;border:1px solid #655557;border-radius:5px;color:#e5d7d1;font:700 10px 'DM Sans',sans-serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer; }
+.inclinacao-botao[aria-pressed="true"] { border-color:#c89990; }
+.inclinacao-aviso { max-width:300px;font-size:11px;line-height:1.4;color:#b6a4a1; }
+.inclinacao-aviso:empty { display:none; }
+#help { pointer-events:auto;max-width:390px;margin:2px auto 0;font-size:11px;line-height:1.5;color:#b6a4a1;text-align:left; }
+#help summary { cursor:pointer;min-height:36px;display:flex;align-items:center;justify-content:center;letter-spacing:.14em;text-transform:uppercase;color:#d2c3c0; }
+#help a { color:#e5c8c3; }
+#help ul { margin:4px 0 0;padding-left:18px; }
+.reward-controls { width:100%;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:center; }
+.reward-acoes { width:100%;display:flex;gap:10px;justify-content:center; }
+.reward-acoes .action { min-height:40px;width:auto;flex:1 1 0;max-width:200px;padding:10px 12px; }
+.reward-caption { font-size:11px;color:#b6a4a1;line-height:1.3;text-align:center; }
+.reward-nota { width:100%; }
+.reward-controls .inclinacao-botao { min-height:34px;padding:6px 10px;letter-spacing:.1em; }
+/* Virar: legenda discreta (o antigo botão grande GIRAR CARTA saiu); Enter/Espaço e foco visível. */
+.legenda-virar { min-height:34px;padding:4px 2px;background:none;border:0;color:#cdbbb6;font:italic 400 15px 'Cormorant Garamond',Georgia,serif;cursor:pointer; }
+.legenda-virar:hover { color:#f1e8e6; }
+.legenda-virar:focus-visible { outline:2px solid #e5c8c3;outline-offset:3px; }
+.legenda-virar .legenda-clique { display:none; }
+@media (hover:hover) and (pointer:fine) { .legenda-virar .legenda-toque { display:none; } .legenda-virar .legenda-clique { display:inline; } }
+/* Entrada do painel (mesmo tempo de antes). Etapa 13: sem o exagero de 109% no pico — a carta agora ocupa
+   toda a altura útil e o pico a levaria para fora da tela (tests/enquadramento-carta-browser.mjs). */
+#rewardOverlay.entrance #cardStage { animation:emerge .94s cubic-bezier(.17,.87,.23,1.02) both; }
+@keyframes emerge { 0% {opacity:0;transform:translate3d(var(--from-x,0px),var(--from-y,130px),-500px) scale(.16) rotateZ(-12deg);filter:blur(10px)} 73% {opacity:1;transform:translate3d(0,0,0) scale(1) rotateZ(2deg);filter:blur(0)} 100% {opacity:1;transform:translate3d(0,0,0) scale(1) rotateZ(0);filter:blur(0)} }
+/* Paisagem baixa: carta à esquerda com a altura toda; cabeçalho e controles ao lado. */
+@media (orientation:landscape) and (max-height:560px) {
+  #rewardOverlay { padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:calc(6px + env(safe-area-inset-bottom)); }
+  .reward-layout { width:min(100%,760px);grid-template-columns:minmax(0,1fr) minmax(170px,230px);grid-template-rows:auto minmax(0,1fr);column-gap:16px; }
+  #cardStage { grid-column:1;grid-row:1 / -1; }
+  .reward-heading { grid-column:2;grid-row:1;justify-content:flex-start;text-align:left; }
+  .reward-controls { grid-column:2;grid-row:2;align-content:start;justify-content:flex-start; }
+  .reward-acoes { flex-direction:column; }
+  .reward-acoes .action { max-width:none; }
+  /* Apresentação: aqui a carta cobre o cabeçalho do site (etapa 13.1), então há uma saída própria. */
+  .reward-controls .reward-fechar { display:inline-flex; }
+}
+.reward-fechar { display:none;align-items:center;min-height:36px;padding:6px 2px;background:none;border:0;color:#cdbbb6;font:700 10px 'DM Sans',sans-serif;letter-spacing:.14em;text-transform:uppercase;cursor:pointer; }
+.reward-fechar:hover { color:#f1e8e6; }
+.reward-fechar:focus-visible { outline:2px solid #e5c8c3;outline-offset:3px; }
+@media (prefers-reduced-motion:reduce) { *,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;} }
+
+/* Modo de apresentação (/ra-apresentacao.html, só no build da apresentação). */
+button#home { background:none;border:0;padding:10px 0;min-height:40px;font:inherit;font-size:11px;letter-spacing:.14em;cursor:pointer; }
+.eyebrow.apresentacao { color:#d6b27a; }
+#reiniciarCamera { pointer-events:auto; }
+.reward-controls .action.link { text-decoration:none; }
+.isolada { position:fixed;inset:0;display:grid;place-content:center;gap:14px;padding:24px;text-align:center;font-size:14px;line-height:1.5; }
+.isolada a { color:#e5c8c3; }
+#cardStage { cursor: pointer; -webkit-user-select: none; user-select: none; }
+/* Indicador Frente/Verso no cabeçalho, ao lado da raridade (etapa 13). */
+#rarityLabel:not(:empty)::after { content:' · '; }

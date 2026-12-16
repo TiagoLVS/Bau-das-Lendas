@@ -8,8 +8,11 @@ from app.models import Legend
 
 
 def legend_data(legend):
+    settings = get_settings()
+    from app.services.raridade import carregar_raridades
+    raridade = carregar_raridades(settings.rarities_path, settings.catalog_path).de(legend.id)
     return {**legend.attributes, **{key: getattr(legend, key) for key in
-            ('id', 'numero', 'nome', 'origem', 'historia', 'imagem')}}
+            ('id', 'numero', 'nome', 'origem', 'historia', 'imagem')}, 'raridade': raridade}
 
 
 def seed_catalog(db, path=None):
@@ -23,6 +26,10 @@ def seed_catalog(db, path=None):
     if existing - set(ids):
         raise ValueError('Banco contém IDs fora do catálogo; nenhuma carta foi removida.')
     columns = ('id', 'numero', 'nome', 'origem', 'historia', 'imagem')
+    # "numero" é único e a ordem pode mudar (reorganização por país): libera as posições antes.
+    for legend in db.scalars(select(Legend).where(Legend.numero > 0)):
+        legend.numero = -legend.numero
+    db.flush()
     for entry in entries:
         legend = db.get(Legend, entry['id'])
         if legend is None:

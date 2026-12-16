@@ -12,11 +12,10 @@ test('artes inteiras mantêm IDs, correspondências e hashes das fontes locais',
   assert.equal(catalog.length, 60)
   assert.equal(new Set(catalog.map(l => l.id)).size, 60)
   assert.deepEqual(manifest.map(l => l.id), catalog.map(l => l.id))
-  assert.equal(manifest.filter(l => l.src).length, 8)
+  assert.equal(manifest.filter(l => l.src).length, Object.keys(officialArtFiles).length)
   assert.deepEqual(manifest.filter(l => l.src).map(l => l.id).sort(), Object.keys(officialArtFiles).sort())
-  assert.ok(!manifest.some(l => l.id === 'saci-perere'))
-  assert.equal(exhibitCards.length, 1)
-  assert.equal(exhibitCards[0].id, 'saci-perere')
+  assert.ok(manifest.some(l => l.id === 'saci-perere' && l.src), 'o Saci é uma lenda do catálogo, com arte')
+  assert.equal(exhibitCards.length, 0)
   for (const art of manifest) {
     const legend = catalog.find(l => l.id === art.id)
     assert.equal(art.nome, legend.nome)
@@ -28,7 +27,8 @@ test('artes inteiras mantêm IDs, correspondências e hashes das fontes locais',
     await access(`public${art.src}`)
     for (const variant of art.srcSet ? art.srcSet.split(', ') : []) {
       const [path, width] = variant.split(' ')
-      assert.ok(path.startsWith(`/lendas/${art.id}-`))
+      // Variantes geradas por scripts/preparar-imagens.py ao lado da própria arte (mesma origem, sem recorte).
+      assert.ok(path === art.src || path.startsWith(art.src.replace(/\.jpg$/, '-')), `${art.id}: ${path}`)
       assert.ok(Number.parseInt(width) > 0)
       await access(`public${path}`)
     }

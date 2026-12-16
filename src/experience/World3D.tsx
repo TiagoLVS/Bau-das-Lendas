@@ -16,6 +16,7 @@ type World3DProps = {
   pausado: boolean
   aoNavegar?: (indice:number)=>void
   aoAbrirDossie?: (indice:number)=>void
+  aoFalhar?: ()=>void
 }
 
 const ESPACO = 7 // distância entre os registros ao longo do corredor
@@ -353,8 +354,10 @@ function desenharRetrato(canvas: HTMLCanvasElement, semente: number) {
   }
 }
 
-export default function World3D({ indiceAtivo, deslocamento, fase, reduzirMovimento, pausado, aoNavegar, aoAbrirDossie }: World3DProps) {
+export default function World3D({ indiceAtivo, deslocamento, fase, reduzirMovimento, pausado, aoNavegar, aoAbrirDossie, aoFalhar }: World3DProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const aoFalharRef = useRef(aoFalhar)
+  aoFalharRef.current = aoFalhar
   const estado = useRef({ indice: indiceAtivo, deslocamento, fase, reduzir: reduzirMovimento, pausado, aoNavegar, aoAbrirDossie })
 
   useEffect(() => {
@@ -383,6 +386,9 @@ export default function World3D({ indiceAtivo, deslocamento, fase, reduzirMovime
     const limitePixelRatio = window.matchMedia('(max-width: 760px)').matches ? 1.2 : 1.6
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, limitePixelRatio))
     renderer.outputColorSpace = THREE.SRGBColorSpace
+    // Perda de contexto (GPU sobrecarregada, aba em segundo plano): volta ao fundo estático.
+    const aoPerderContexto = (evento: Event) => { evento.preventDefault(); renderer.setAnimationLoop(null); aoFalharRef.current?.() }
+    renderer.domElement.addEventListener('webglcontextlost', aoPerderContexto)
     renderer.toneMapping = THREE.ACESFilmicToneMapping
     renderer.toneMappingExposure = 1.35
     container.appendChild(renderer.domElement)
@@ -937,6 +943,7 @@ grupo.add(cartao)
     })
 
     return () => {
+      renderer.domElement.removeEventListener('webglcontextlost', aoPerderContexto)
       renderer.setAnimationLoop(null)
       if (depuracao.__bauAtmosfera?.inspecionar === diagnostico) delete depuracao.__bauAtmosfera
       window.removeEventListener('pointerup',aoInspecionar)

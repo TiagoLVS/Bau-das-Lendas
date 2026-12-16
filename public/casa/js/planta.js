@@ -11,7 +11,7 @@ Bau.planta = (function () {
   const NS = 'http://www.w3.org/2000/svg';
   const X0 = 60, X1 = 120;                 // paredes do corredor no desenho
   const CORES = { saguao: 'rgba(166,158,144,.08)', brasil: 'rgba(47,110,96,.35)', japao: 'rgba(40,60,120,.5)',
-    china: 'rgba(150,30,22,.45)', india: 'rgba(180,110,30,.4)', filipinas: 'rgba(40,120,100,.35)' };
+    china: 'rgba(150,30,22,.45)', india: 'rgba(180,110,30,.4)', filipinas: 'rgba(40,120,100,.35)', mundo: 'rgba(110,100,80,.3)' };
   let svg, voce, cartas = [], portas = [], vistos = new Set();
 
   function y(prof) { const C = Bau.corredor; return 330 - (prof + 1000) / (C.D + 1000) * 300; }
@@ -47,7 +47,7 @@ Bau.planta = (function () {
     el('text', { x: X1 + 17, y: (y(4420) + y(4200)) / 2 + 3, 'text-anchor': 'middle', 'font-size': 7, fill: '#d9a24a' }, null, 'RA');
 
     // portas
-    Bau.decor.PORTAS.forEach(function (p) {
+    Bau.decor.PORTAS.filter(p => !p.ausente).forEach(function (p) {
       const xp = p.lado === 'E' ? X0 - 2 : X1 - 1;
       const r = el('rect', { x: xp, y: y(p.prof) - 5, width: 3, height: 10, fill: '#8a6a3a' });
       portas.push({ id: p.id, r });
@@ -70,33 +70,54 @@ Bau.planta = (function () {
     el('path', { d: 'M0 0 L-18 -44 A48 48 0 0 1 18 -44 Z', fill: 'rgba(217,162,74,.18)', stroke: 'rgba(217,162,74,.55)', 'stroke-width': 1 }, voce);
     el('circle', { r: 4.5, fill: '#d9a24a', stroke: '#0b0a09', 'stroke-width': 1.5 }, voce);
 
-    requestAnimationFrame(atualizar);
+    desenhar();      // etapa 17: sem laço próprio; o corredor chama desenhar() a cada quadro processado
   }
 
   function marcarVisto(i) { vistos.add(i); }
 
-  function atualizar() {
+  let ultimoVoce = '', ultimasCartas = '';
+  let encerrado = false, rafId = 0;
+  let ultimasPortas = '';
+  function desenhar() {
+    if (encerrado || !voce) return;
     const C = Bau.corredor, e = C.estado;
-    voce.setAttribute('transform', `translate(90 ${y(e.camZ).toFixed(1)}) rotate(${(e.yaw + e.giro).toFixed(1)})`);
-    cartas.forEach(function (r, i) {
-      r.setAttribute('fill', i === e.i && e.dentro ? '#d9a24a' : vistos.has(i) ? '#a69e90' : '#4a453c');
-    });
+    // Escreve no SVG só o que mudou desde o quadro anterior.
+    const posicao = `translate(90 ${y(e.camZ).toFixed(1)}) rotate(${(e.yaw + e.giro).toFixed(1)})`;
+    if (posicao !== ultimoVoce) { ultimoVoce = posicao; voce.setAttribute('transform', posicao); }
+    const chaveCartas = `${e.i}|${e.dentro}|${vistos.size}`;
+    if (chaveCartas !== ultimasCartas) {
+      ultimasCartas = chaveCartas;
+      cartas.forEach(function (r, i) {
+        r.setAttribute('fill', i === e.i && e.dentro ? '#d9a24a' : vistos.has(i) ? '#a69e90' : '#4a453c');
+      });
+    }
     const abertas = Bau.decor.portas;
-    let n = 0;
+    let n = 0, chavePortas = '';
     portas.forEach(function (p) {
       const obj = abertas.find(o => o.cfg.id === p.id);
       const aberta = obj && obj.aberta;
       if (aberta) n++;
-      p.r.setAttribute('fill', aberta ? '#e0452a' : '#8a6a3a');
+      chavePortas += aberta ? '1' : '0';
     });
+    if (chavePortas !== ultimasPortas) {
+      ultimasPortas = chavePortas;
+      portas.forEach(function (p, k) { p.r.setAttribute('fill', chavePortas[k] === '1' ? '#e0452a' : '#8a6a3a'); });
+    }
     const z = C.zonaEm(e.camZ + 650); // a ala da carta que você está vendo
     const ala = document.getElementById('planta-ala');
     if (ala.textContent !== z.nome) ala.textContent = z.nome;
-    document.getElementById('planta-vistos').textContent = `CARTAS ${vistos.size}/${Bau.lendas.length}`;
-    document.getElementById('planta-portas').textContent = n ? '● PORTA ABERTA' : 'PORTAS ' + portas.length;
-    document.getElementById('planta-portas').style.color = n ? '#e0452a' : '';
-    requestAnimationFrame(atualizar);
+    const textoVistos = `CARTAS ${vistos.size}/${Bau.lendas.length}`;
+    const elVistos = document.getElementById('planta-vistos');
+    if (elVistos.textContent !== textoVistos) elVistos.textContent = textoVistos;
+    const textoPortas = n ? '● PORTA ABERTA' : 'PORTAS ' + portas.length;
+    const elPortas = document.getElementById('planta-portas');
+    if (elPortas.textContent !== textoPortas) { elPortas.textContent = textoPortas; elPortas.style.color = n ? '#e0452a' : ''; }
   }
 
-  return { montar, marcarVisto };
+  function encerrar() {
+    encerrado = true;
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  }
+
+  return { montar, marcarVisto, encerrar, desenhar };
 })();

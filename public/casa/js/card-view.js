@@ -1,4 +1,5 @@
 import { cardBack } from '../../card-art.js'
+import { recurso } from '../../caminhos.js'
 
 let audio
 function flipSound() {
@@ -17,14 +18,18 @@ function flipSound() {
   } catch { /* A carta continua funcionando sem áudio disponível. */ }
 }
 
-export function mountCard(legend, { unlocked = false, extra = false, preview = false } = {}) {
+// interativa: false (etapa 10.4) — a carta só mostra a arte, sem virar a si mesma. Usado no Álbum, onde
+// quem vira é a carta inteira (duas faces desde a etapa 13; public/toque-carta.js): como botão próprio, a miniatura
+// tomava o toque (toque-carta.js ignora [role=button]) e virava só ela, sem avançar a face.
+export function mountCard(legend, { unlocked = false, extra = false, preview = false, interativa = true } = {}) {
   const el = document.createElement('article')
   el.className = 'carta-x'
   el.dataset.legendId = legend.id
   el.dataset.costas = cardBack(legend.id)
   el.dataset.unlocked = String(unlocked)
   el.dataset.preview = String(preview)
-  const allowed = unlocked || extra || preview
+  const revelavel = unlocked || extra || preview
+  const allowed = revelavel && interativa      // vira a si mesma (botão); a inclinação vale para toda carta revelável
   const revealed = unlocked || extra || preview
   el.innerHTML = '<div class="cx-inclina"><div class="cx-virador"><div class="cx-lado cx-frente"><div class="face face-arte"></div></div><div class="cx-lado cx-verso"><div class="face face-costas"></div></div></div></div><div class="cx-legenda"><span class="cx-nome"></span><span class="cx-face"></span></div>'
   const front = el.querySelector('.cx-frente'), back = el.querySelector('.cx-verso')
@@ -43,12 +48,12 @@ export function mountCard(legend, { unlocked = false, extra = false, preview = f
         : preview
           ? `PRÉVIA PÚBLICA · ${rear ? 'VERSO' : 'FRENTE'}`
           : 'LACRADA'
-    el.setAttribute('aria-label', `${legend.nome}. ${revealed ? `Mostrando ${rear ? 'verso' : 'frente'}. Ative para virar.` : 'Carta ainda não descoberta.'}`)
+    el.setAttribute('aria-label', `${legend.nome}. ${revealed ? `Mostrando ${rear ? 'verso' : 'frente'}.${allowed ? ' Ative para virar.' : ''}` : 'Carta ainda não descoberta.'}`)
     if (allowed) el.setAttribute('aria-pressed', String(rear))
   }
   function image(path, alt, parent) {
     const img = document.createElement('img')
-    img.src = path; img.alt = alt; img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false
+    img.src = recurso(path); img.alt = alt;   // dados com caminho a partir da raiz → dentro da base (etapa 11) img.loading = 'lazy'; img.decoding = 'async'; img.draggable = false
     img.addEventListener('error', () => {
       const text = document.createElement('span'); text.className = 'cx-ausente'
       text.textContent = 'Imagem indisponível'; text.setAttribute('role', 'img'); text.setAttribute('aria-label', alt)
@@ -71,14 +76,17 @@ export function mountCard(legend, { unlocked = false, extra = false, preview = f
     el.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); event.stopPropagation(); el.virar() }
     })
+  }
+  if (revelavel) {
     el.addEventListener('pointermove', event => {
-      if (event.pointerType === 'touch' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+      // O sensor de movimento (card-tilt.js), quando ativo, tem prioridade sobre o ponteiro.
+      if (event.pointerType === 'touch' || el.classList.contains('inclinando') || matchMedia('(prefers-reduced-motion: reduce)').matches) return
       el.classList.add('ativa')
       const r = el.getBoundingClientRect(), x = (event.clientX-r.left)/r.width, y = (event.clientY-r.top)/r.height
       el.style.setProperty('--rx', `${(.5-y)*10}deg`); el.style.setProperty('--ry', `${(x-.5)*12}deg`)
       el.style.setProperty('--gx', `${x*100}%`); el.style.setProperty('--gy', `${y*100}%`)
     })
-    el.addEventListener('pointerleave', () => { el.classList.remove('ativa'); el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg') })
+    el.addEventListener('pointerleave', () => { if (el.classList.contains('inclinando')) return; el.classList.remove('ativa'); el.style.setProperty('--rx', '0deg'); el.style.setProperty('--ry', '0deg') })
   }
   update()
   return el

@@ -1,17 +1,25 @@
-﻿BAÚ DAS LENDAS
+BAÚ DAS LENDAS
 
-O backend e a integração autenticada foram implementados neste repositório.
-Guia completo e comandos Windows PowerShell: backend/README.md.
+Uso local (sem Docker): README.md — atalho: bash scripts/iniciar-local.sh
+  (Windows: scripts\iniciar-local.ps1). O site compilado abre em http://localhost:5175.
+Banco pelo pgAdmin: database/README.md · Backend: backend/README.md
+Migração das melhorias da modo-teste (16/12/2026), testes e pendências:
+  docs/MIGRACAO-MODO-TESTE-PARA-NEW-IMPLEMENTS.md · histórico: docs/CORRECOES-E-VALIDACAO-LOCAL.md
+Banco que já existe (anterior a 15/12/2026): BACKUP e depois database/05 -> 02 -> 03 (database/README.md).
 
-- Conta: cadastro, login e logout na opção Conta do site.
-- Coleção oficial salva no PostgreSQL; o Grimório consulta a API.
-- Sorteio no servidor somente ao tocar em ABRIR BAÚ, sem repetição.
-- QR 01: site, conta e álbum. QR 02: /ra.html. Nenhum QR por lenda.
-- RA: baú e animações Three.js preservados; o próprio QR 02 é lido por
-  jsQR, sem imagem-alvo extra. Estabilidade física no celular pendente.
-- A câmera exige HTTPS no celular. Publique site e API com /api
-  encaminhado ao backend na mesma origem.
+- No computador, o site abre numa tela inicial leve; "Entrar na casa" carrega a casa das lendas
+  (por trechos). No celular/tablet por toque não há casa: Abrir câmera, Ver álbum,
+  progresso e última carta da conta. Cabeçalho: Início · Álbum · Câmera; Entrar/Inscrever-se à direita.
+  Álbum e conta descarregam a casa; Início volta à abertura e libera a casa.
+- Álbum: o livro da coleção da conta; a leitura acontece na carta conquistada.
+- Sorteio no servidor somente ao tocar em ABRIR BAÚ: uma carta nova por dia
+  (vira à meia-noite de Brasília), raridades comum/rara/lendária, sem repetir
+  cartas (docs/SORTEIO-E-RARIDADES.md). Navegar na casa ou abrir o álbum não concede cartas.
+- QR: cada conta tem o próprio QR do baú (Minha conta -> Meu QR do baú, ou /?qr=1),
+  e há um QR de teste que só confere a leitura. Os antigos QR 01/QR 02 foram
+  removidos. Detalhes: docs/QR-POR-CONTA.md.
+- Câmera: sem conta mostra só a prévia do vídeo; ler o QR da conta, abrir o baú e
+  guardar cartas exigem entrar na conta. A câmera exige HTTPS no celular.
 
-Backup anterior à implementação: backup/pre-backend-20261102/.
-Etapa visual: docs/VALIDACAO-VISUAL.md.
-Backup anterior à etapa visual: backup/pre-integracao-visual-20261102/.
+OPCIONAL — modo de apresentação (build separado, sem conta nem banco): npm run apresentar
+  -> http://localhost:5176. Não altera o site normal (npm start). docs/MODO-APRESENTACAO.md

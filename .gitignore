@@ -10,6 +10,9 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# Build do modo de apresentação (npm run apresentar / npm run build:apresentacao).
+dist-apresentacao
+dist-pages
 *.local
 .env
 .env.*
@@ -24,6 +27,8 @@ pytest-cache-files-*/
 *.pyc
 *.db
 backend/.pg-test/
+# Caixa de saída local de e-mails (desenvolvimento): contém links de recuperação de senha.
+backend/var/
 backend/.pg-local/
 backend/.pg-password
 backend/.demo-account.local.json

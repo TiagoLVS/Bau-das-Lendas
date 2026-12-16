@@ -1,10 +1,21 @@
-import { memo, useCallback, useEffect, type ComponentProps, type Ref, useMemo, useRef, useState } from 'react'
-import HTMLFlipBook, { type BookSnapshot } from '@gullabs/react-flipbook'
+import { memo, useCallback, useEffect, useLayoutEffect, type ComponentProps, type Ref, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import HTMLFlipBook, { type BookSnapshot, type FlipBookHandle } from '@gullabs/react-flipbook'
 import { lendas, type Lenda } from './data/lendas'
 import './album.css'
-import { api, type AlbumResult } from './api'
+import { api, type AlbumResult, type User } from './api'
 import LegendImage from './LegendImage'
-import IllustratedCard from './IllustratedCard'
+// @ts-expect-error módulo público compartilhado com a câmera (carta de duas faces, etapa 13)
+import { criarCarta, nomeRaridade } from '../public/carta-duas-faces.js'
+import '../public/carta-duas-faces.css'
+// Controle "Ativar movimento" (public/card-tilt.js) e estilos compartilhados de carta da casa.
+import '../public/casa/css/card-view.css'
+import { recurso } from './caminhos'
+// @ts-expect-error módulo público compartilhado com as páginas estáticas e a RA
+import { anexarInclinacao } from '../public/card-tilt.js'
+// @ts-expect-error módulo público compartilhado com a carta revelada na câmera
+import { toqueParaVirar } from '../public/toque-carta.js'
+
 
 const POR_FOLHA = 6
 const FOLHAS = Math.ceil(lendas.length / POR_FOLHA)
@@ -75,13 +86,28 @@ function Posicao({ encontrada, children, ...props }: ComponentProps<'button'> & 
     : <div className={props.className} data-posicao={props['data-posicao']} aria-label={props['aria-label']} aria-disabled="true">{children}</div>
 }
 
-type AlbumProps = { aoFechar: () => void }
+type AlbumProps = {
+  aoFechar: () => void
+  usuario?: User | null
+  // Carta pedida pela casa (quadro ou "VER NO ÁLBUM"): abre a leitura se já foi conquistada.
+  carta?: string | null
+  aoEntrar?: (modo: 'entrar' | 'inscrever') => void
+  // Modo de apresentação: coleção da aba (memória da página principal), sem API nem conta.
+  temporaria?: { cartas: Lenda[]; progresso: AlbumResult['progress'] }
+}
 
-export default function Album({ aoFechar }: AlbumProps) {
-  const [coletadas, setColetadas] = useState<Set<string>>(() => new Set())
-  const [descobertas, setDescobertas] = useState<Map<string, Lenda>>(() => new Map())
-  const [mensagem, setMensagem] = useState('Consultando sua coleção…')
-  const [progresso, setProgresso] = useState<AlbumResult['progress'] | null>(null)
+const AVISO_APRESENTACAO_VAZIA = 'Nenhuma carta nesta apresentação ainda. Abra a Câmera, aponte para o QR da apresentação e toque em ABRIR BAÚ.'
+
+export default function Album({ aoFechar, usuario, carta = null, aoEntrar, temporaria }: AlbumProps) {
+  // Apresentação (etapa 10.4): a coleção da aba já está pronta ao abrir o Álbum, então o primeiro quadro
+  // já a mostra. Antes, o estado começava vazio e só era preenchido num efeito depois da pintura: por
+  // um instante aparecia "—/60 · Nenhum registro descoberto" com a coleção completa. No site normal
+  // (sem `temporaria`), os valores iniciais continuam os de carregamento até a API responder.
+  const [coletadas, setColetadas] = useState<Set<string>>(() => new Set(temporaria?.cartas.map(c => c.id)))
+  const [descobertas, setDescobertas] = useState<Map<string, Lenda>>(() => new Map(temporaria?.cartas.map(c => [c.id, c] as const)))
+  const [mensagem, setMensagem] = useState(() => temporaria ? (temporaria.cartas.length ? '' : AVISO_APRESENTACAO_VAZIA) : 'Consultando sua coleção…')
+  const [semSessao, setSemSessao] = useState(false)
+  const [progresso, setProgresso] = useState<AlbumResult['progress'] | null>(() => temporaria?.progresso ?? null)
   const [selecionada, setSelecionada] = useState<Lenda | null>(null)
   const [face, setFace] = useState(0)
   const [visiveis, setVisiveis] = useState<number[]>([0])
@@ -90,6 +116,42 @@ export default function Album({ aoFechar }: AlbumProps) {
   const [larguraMinima, setLarguraMinima] = useState(230)
   const selecionadaRef = useRef<Lenda | null>(null)
   selecionadaRef.current = selecionada
+  const inclinacaoRef = useRef<HTMLDivElement>(null)
+  const controleInclinacaoRef = useRef<HTMLDivElement>(null)
+  const idSelecionada = selecionada?.id
+  const livroRef = useRef<FlipBookHandle | null>(null)
+  const [livroPronto, setLivroPronto] = useState(false)
+  const [avisoCarta, setAvisoCarta] = useState('')
+  const cartaAplicada = useRef<string | null>(null)
+
+  // Inclinação só na carta em foco; listeners removidos ao fechar ou trocar de carta.
+  useEffect(() => {
+    if (!idSelecionada || !inclinacaoRef.current || !controleInclinacaoRef.current) return
+    const inclinacao = anexarInclinacao(inclinacaoRef.current, controleInclinacaoRef.current)
+    return () => inclinacao.destruir()
+  }, [idSelecionada])
+
+  // Carta de duas faces (etapa 13): frente = arte inteira; verso = relato resumido. A carta é a mesma
+  // da câmera (public/carta-duas-faces.js), montada antes da pintura no encaixe da inspeção.
+  const cartaRef = useRef<{ virar(): void; destruir(): void } | null>(null)
+  useLayoutEffect(() => {
+    const alvo = inclinacaoRef.current
+    if (!selecionada || !alvo) return
+    const carta = criarCarta(selecionada, { aoVirar: (f: number) => setFace(f) })
+    alvo.replaceChildren(carta.el)
+    cartaRef.current = carta
+    setFace(0)
+    return () => { carta.destruir(); if (cartaRef.current === carta) cartaRef.current = null }
+  }, [selecionada])
+
+  // Tocar/clicar na carta vira (o toque que abriu a carta, arrastar, selecionar texto, links e as
+  // fontes não viram: public/toque-carta.js). Teclado: botão "… para virar".
+  // Instalado antes da pintura (etapa 10.4): com useEffect, a carta aparecia ~13 ms antes de responder.
+  const virarCarta = useCallback(() => cartaRef.current?.virar(), [])
+  useLayoutEffect(() => {
+    if (!idSelecionada || !inclinacaoRef.current) return
+    return toqueParaVirar(inclinacaoRef.current, virarCarta)
+  }, [idSelecionada, virarCarta])
 
   useEffect(() => {
     const mesa = mesaRef.current
@@ -101,7 +163,21 @@ export default function Album({ aoFechar }: AlbumProps) {
     return () => observer.disconnect()
   }, [])
 
+  // Apresentação: a coleção chega pronta (e muda ao reiniciar); nenhuma consulta à API.
+  const modoTemporario = Boolean(temporaria)
   useEffect(() => {
+    if (!temporaria) return
+    const ids = new Set(temporaria.cartas.map(c => c.id))
+    setColetadas(ids)
+    setDescobertas(new Map(temporaria.cartas.map(c => [c.id, c])))
+    setProgresso(temporaria.progresso)
+    setSelecionada(atual => (atual && ids.has(atual.id) ? atual : null))
+    setSemSessao(false)
+    setMensagem(temporaria.cartas.length ? '' : AVISO_APRESENTACAO_VAZIA)
+  }, [temporaria])
+
+  useEffect(() => {
+    if (modoTemporario) return
     let active = true
     let version = 0
     const atualizar = async () => {
@@ -115,11 +191,12 @@ export default function Album({ aoFechar }: AlbumProps) {
         setColetadas(new Set(cards.map(c => c.id)))
         setDescobertas(new Map(cards.map(c => [c.id, c])))
         setProgresso(album.progress)
-        setMensagem('')
+        setMensagem(''); setSemSessao(false)
       } catch (error) {
         if (!active || current !== version) return
         setColetadas(new Set()); setDescobertas(new Map()); setSelecionada(null)
         setProgresso(null)
+        setSemSessao((error as { status?: number }).status === 401)
         setMensagem((error as Error).message)
       }
     }
@@ -134,12 +211,13 @@ export default function Album({ aoFechar }: AlbumProps) {
       window.removeEventListener('bau-auth-change', atualizar)
       document.removeEventListener('visibilitychange', aoVisivel)
     }
-  }, [])
+  }, [modoTemporario])
 
   useEffect(() => {
     fecharRef.current?.focus()
     const aoTeclar = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      // Escape dentro de um <dialog> nativo (ex.: aviso da apresentação) é dele: não fecha o livro junto.
+      if (e.key !== 'Escape' || (e.target as Element | null)?.closest?.('dialog')) return
       e.stopPropagation()
       if (selecionadaRef.current) setSelecionada(null)
       else aoFechar()
@@ -148,13 +226,32 @@ export default function Album({ aoFechar }: AlbumProps) {
     return () => window.removeEventListener('keydown', aoTeclar, true)
   }, [aoFechar])
 
+  // Foco (etapa 13): ao fechar a carta, volta ao elemento que a abriu (a posição do livro).
+  const abertura = useRef<HTMLElement | null>(null)
   const abrirCarta = useMemo(
     () => (lenda: Lenda) => {
+      abertura.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
       setSelecionada(descobertas.get(lenda.id) ?? null)
-      setFace(0)
     },
     [descobertas],
   )
+  useEffect(() => {
+    if (selecionada) return
+    const el = abertura.current
+    abertura.current = null
+    if (el?.isConnected) el.focus()
+  }, [selecionada])
+  // Tab preso no diálogo da carta (a face escondida é `inert`: seus links não entram no percurso).
+  const dialogoRef = useRef<HTMLDivElement>(null)
+  const prenderFoco = useCallback((e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab' || !dialogoRef.current) return
+    const alvos = [...dialogoRef.current.querySelectorAll<HTMLElement>('button, a[href], summary, [tabindex]:not([tabindex="-1"])')]
+      .filter(el => !el.closest('[inert]') && el.getClientRects().length > 0)
+    if (!alvos.length) return
+    const [primeiro, ultimo] = [alvos[0], alvos[alvos.length - 1]]
+    if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus() }
+    else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus() }
+  }, [])
 
   // Elementos estáveis: reconstruí-los durante o giro desmontaria o livro.
   const folhas = useMemo(
@@ -191,6 +288,24 @@ export default function Album({ aoFechar }: AlbumProps) {
     </div></div>,
   ], [folhas])
   const sincronizar = useCallback((s: BookSnapshot) => setVisiveis(s.visiblePages), [])
+  const aoCarregar = useCallback((s: BookSnapshot) => { setVisiveis(s.visiblePages); setLivroPronto(true) }, [])
+
+  // Carta vinda da casa: conquistada → leitura no livro; ainda não → folha da posição lacrada.
+  // Nunca concede carta: apenas consulta a coleção já carregada da API.
+  useEffect(() => {
+    if (!carta || !livroPronto || (!progresso && !semSessao) || cartaAplicada.current === carta) return
+    const lenda = lendas.find(l => l.id === carta)
+    cartaAplicada.current = carta
+    if (!lenda) return
+    livroRef.current?.turnToPage(Math.floor((lenda.numero - 1) / POR_FOLHA) + 1)
+    if (!progresso) {
+      setAvisoCarta(`${lenda.nome}: posição ${tres(lenda.numero)}. Entre na sua conta para ver se esta carta já está na sua coleção.`)
+      return
+    }
+    const obtida = descobertas.get(lenda.id)
+    if (obtida) { setSelecionada(obtida); setAvisoCarta('') }
+    else setAvisoCarta(`${lenda.nome} ainda não está na ${modoTemporario ? 'coleção desta apresentação' : 'sua coleção'}: a posição ${tres(lenda.numero)} continua lacrada. Abra o baú pela câmera para descobrir cartas.`)
+  }, [carta, livroPronto, progresso, semSessao, descobertas, modoTemporario])
   const ultima = FOLHAS + 1
   const onde = visiveis.includes(0)
     ? 'Capa'
@@ -207,7 +322,7 @@ export default function Album({ aoFechar }: AlbumProps) {
 
       <header className="grimorio-topo">
         <div>
-          <p className="grimorio-sobretitulo">Coleção particular</p>
+          <p className="grimorio-sobretitulo">{modoTemporario ? 'Coleção desta apresentação · temporária' : 'Coleção particular'}</p>
           <h2>Grimório dos Esquecidos</h2>
         </div>
         <button ref={fecharRef} type="button" className="grimorio-fechar" onClick={aoFechar}>
@@ -224,11 +339,29 @@ export default function Album({ aoFechar }: AlbumProps) {
         </span>
         <span>{total === 0 ? 'Nenhum registro descoberto' : `${total === 1 ? 'registro descoberto' : 'registros descobertos'}`}</span>
       </div>
-      {mensagem && <p className="grimorio-aviso" role="status">{mensagem} <a href="/?conta=1&retorno=album">Conta</a></p>}
+      {mensagem && (
+        <p className="grimorio-aviso" role="status">
+          {semSessao && !usuario ? 'Entre na sua conta para ver as cartas que você conquistou.' : mensagem}{' '}
+          {semSessao && aoEntrar ? (
+            <>
+              <button type="button" className="grimorio-acao" onClick={() => aoEntrar('entrar')}>Entrar</button>
+              {' · '}
+              <button type="button" className="grimorio-acao" onClick={() => aoEntrar('inscrever')}>Inscrever-se</button>
+            </>
+          ) : semSessao ? (
+            <a href={recurso('/?conta=1&retorno=album')}>Entrar</a>
+          ) : !modoTemporario && mensagem !== 'Consultando sua coleção…' ? (
+            <button type="button" className="grimorio-acao" onClick={() => window.dispatchEvent(new Event('bau-auth-change'))}>Tentar novamente</button>
+          ) : null}
+        </p>
+      )}
+
+      {avisoCarta && <p className="grimorio-aviso" role="status">{avisoCarta}</p>}
 
       <div className="grimorio-mesa" ref={mesaRef}>
         <div className="grimorio-livro">
           <HTMLFlipBook
+            ref={livroRef}
             width={360}
             height={520}
             sizing="responsive"
@@ -249,7 +382,7 @@ export default function Album({ aoFechar }: AlbumProps) {
             controlLabels={{ previous: 'Folha anterior', next: 'Próxima folha' }}
             aria-label="Grimório dos Esquecidos"
             roleDescription="livro"
-            onLoaded={sincronizar}
+            onLoaded={aoCarregar}
             onPageChange={sincronizar}
           >
             {paginas}
@@ -259,95 +392,49 @@ export default function Album({ aoFechar }: AlbumProps) {
 
       <p className="grimorio-indicacao">
         {onde} · Arraste o canto da folha ou use as setas
-        {' · '}<a href="/casa/cartas.html?carta=saci-perere">Saci Pererê em exposição</a>
       </p>
 
-      {selecionada && (
+      {/* Portal no body (etapa 13): a carta cobre a tela toda desde o 1º quadro, sem depender da animação
+          de entrada do Grimório, e usa a altura real disponível. */}
+      {selecionada && createPortal(
         <div className="inspecao" onClick={() => setSelecionada(null)}>
           <div
             className="inspecao-carta"
             role="dialog"
             aria-modal="true"
             aria-label={`Carta ${selecionada.nome}`}
+            ref={dialogoRef}
+            onKeyDown={prenderFoco}
             onClick={e => e.stopPropagation()}
           >
             <div className="inspecao-topo">
               <small>
-                Registro {tres(selecionada.numero)} · Face {face + 1} de 3
+                Registro {tres(selecionada.numero)} · {face === 0 ? 'Frente' : 'Verso'}
               </small>
               <button type="button" className="inspecao-fechar" onClick={() => setSelecionada(null)} autoFocus>
                 Fechar <span aria-hidden="true">×</span>
               </button>
             </div>
 
-            <div className="inspecao-face" key={`${selecionada.id}-${face}`}>
-              {face === 0 && (
-                <>
-                  <h3>{selecionada.nome}</h3>
-                  <div className="inspecao-arte">
-                    {selecionada.imagem ? (
-                      <IllustratedCard legend={selecionada} />
-                    ) : (
-                      <span aria-hidden="true">✧</span>
-                    )}
-                  </div>
-                  <p className="inspecao-origem">{selecionada.origem}</p>
-                  <dl className="inspecao-atributos">
-                    <div>
-                      <dt>Ameaça</dt>
-                      <dd>{selecionada.ameaca ?? '—'}{selecionada.ameaca !== null && <small>/100</small>}</dd>
-                    </div>
-                    <div>
-                      <dt>Encontro</dt>
-                      <dd>{selecionada.encontro ?? '—'}{selecionada.encontro !== null && <small>/10</small>}</dd>
-                    </div>
-                  </dl>
-                </>
-              )}
-
-              {face === 1 && (
-                <>
-                  <h3>O relato</h3>
-                  <div className="inspecao-historia">
-                    {selecionada.historia.split(/\n\n+/).map((p, i) => (
-                      <p key={i}>{p}</p>
-                    ))}
-                  </div>
-                </>
-              )}
-
-              {face === 2 && (
-                <div className="inspecao-verso">
-                  <span aria-hidden="true">◈</span>
-                  <h3>
-                    Baú
-                    <br />
-                    das Lendas
-                  </h3>
-                  <p>O esquecimento é a última morte.</p>
-                </div>
-              )}
+            {/* A carta (public/carta-duas-faces.js) é montada aqui; o encaixe também leva a inclinação. */}
+            <div className="inspecao-palco carta2-palco">
+              <div className="inspecao-inclinacao carta2-encaixe" ref={inclinacaoRef} />
             </div>
 
             <div className="inspecao-controles">
-              <div className="inspecao-pontos" role="group" aria-label="Faces da carta">
-                {[0, 1, 2].map(n => (
-                  <button
-                    type="button"
-                    key={n}
-                    className={n === face ? 'ativo' : ''}
-                    aria-label={`Face ${n + 1}`}
-                    aria-pressed={n === face}
-                    onClick={() => setFace(n)}
-                  />
-                ))}
-              </div>
-              <button type="button" className="inspecao-virar" onClick={() => setFace(f => (f + 1) % 3)}>
-                Virar carta ↻
+              <button type="button" className="inspecao-virar-legenda" onClick={virarCarta}>
+                <span className="legenda-toque">Toque na carta para virar</span>
+                <span className="legenda-clique">Clique na carta para virar</span>
               </button>
+              {/* Raridade do jogo em texto, fora da arte (vem da API ou de public/raridades.json). */}
+              {nomeRaridade((selecionada as { raridade?: string }).raridade) && (
+                <span className="inspecao-raridade">{nomeRaridade((selecionada as { raridade?: string }).raridade)}</span>
+              )}
             </div>
+            <div className="inspecao-movimento" ref={controleInclinacaoRef} />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </section>
   )
