@@ -65,7 +65,8 @@ function dados(lenda) {
 function fontes(lenda) {
   const lista = (lenda.fontes || []).filter(f => f && f.titulo)
   if (!lista.length) return ''
-  const itens = lista.map(f => `<li>${/^https?:\/\//.test(f.url || '') ? `<a href="${esc(f.url)}" target="_blank" rel="noreferrer">${esc(f.titulo)}</a>` : esc(f.titulo)}</li>`).join('')
+  // A nota diz o que a fonte sustenta e o nível da consulta (resumo, trecho, fonte contextual).
+  const itens = lista.map(f => `<li>${/^https?:\/\//.test(f.url || '') ? `<a href="${esc(f.url)}" target="_blank" rel="noreferrer">${esc(f.titulo)}</a>` : esc(f.titulo)}${f.nota ? `<span class="carta2-fonte-nota">${esc(f.nota)}</span>` : ''}</li>`).join('')
   return `<details class="carta2-fontes"><summary>Fontes</summary><ul>${itens}</ul></details>`
 }
 

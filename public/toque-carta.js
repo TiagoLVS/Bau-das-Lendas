@@ -3,10 +3,10 @@
 //  - o toque que abriu a carta (começou fora dela) e cliques repetidos sem um novo pressionar;
 //  - arrastar (> 8 px), rolar o relato (toque que rola é cancelado pelo navegador; rolagem conferida),
 //    selecionar texto dentro da carta;
-//  - links e controles dentro da carta (a, button, input, summary…).
+//  - links e controles dentro da carta (a, button, input, summary…) e o painel aberto de "Fontes".
 // Teclado/leitor de tela: a página oferece um botão próprio para virar (Enter/Espaço).
 // Devolve uma função que remove os ouvintes (ou use { signal }).
-const CONTROLES = 'a, button, input, select, textarea, summary, label, [role=button], [contenteditable=""], [contenteditable=true]'
+const CONTROLES = 'a, button, input, select, textarea, summary, label, [role=button], [contenteditable=""], [contenteditable=true], .carta2-fontes'
 const LIMIAR_PX = 8
 
 function rolagens(no) {

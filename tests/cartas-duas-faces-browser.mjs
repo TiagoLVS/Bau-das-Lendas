@@ -54,6 +54,11 @@ function cameraSimulada(src) {
   }
 }
 const QR = `data:image/png;base64,${readFileSync('IMPRESSAO/QR-APRESENTACAO.png').toString('base64')}`
+// Posições lidas do catálogo pelo ID estável (a ordem muda com a organização da coleção).
+const CATALOGO = JSON.parse(readFileSync('public/lendas-ra.json', 'utf8'))
+const POS_NEGRINHO = String(CATALOGO.find(l => l.id === 'negrinho-do-pastoreio').numero)
+const NOME_LONGO = CATALOGO.reduce((a, b) => (b.nome.length > a.nome.length ? b : a))
+const POS_NOME_LONGO = String(NOME_LONGO.numero)
 
 const browser = await chromium.launch({ args: gpu })
 const apis = [], ruins = []
@@ -203,6 +208,17 @@ try {
     await page.waitForTimeout(1200)
     assert.equal(await sobreposta(), true); assert.equal(await inerte(), true)
     await page.screenshot({ path: join(EVID, '568x320-sobreposta-frente.png') })
+    acao('menor carta (câmera deitada): Fontes abre dentro da carta; tocar na nota ou no painel não vira')
+    await fr.locator('#flipButton').click(); assert.equal(await fr.locator('#flipLabel').textContent(), 'Verso')
+    await page.waitForTimeout(800)
+    await fr.locator('#cardStage .carta2-fontes summary').tap()
+    const painelCam = await caixa(fr, '#cardStage .carta2-fontes ul', page), cartaCam = await caixa(fr, '#cardStage .carta2', page)
+    assert.ok(painelCam.l >= cartaCam.l - 1 && painelCam.t >= cartaCam.t - 1 && painelCam.r <= cartaCam.r + 1 && painelCam.b <= cartaCam.b + 1, `painel dentro da carta: ${JSON.stringify({ painelCam, cartaCam })}`)
+    await fr.locator('#cardStage .carta2-fonte-nota').first().tap()
+    assert.equal(await fr.locator('#flipLabel').textContent(), 'Verso', 'tocar na nota não vira')
+    await page.screenshot({ path: join(EVID, '568x320-camera-fontes.png') })
+    await fr.locator('#cardStage .carta2-fontes summary').tap()
+    await fr.locator('#flipButton').click(); assert.equal(await fr.locator('#flipLabel').textContent(), 'Frente')
     acao('girar para retrato com a carta aberta e voltar')
     await page.setViewportSize({ width: 320, height: 568 })
     await page.waitForFunction(() => !document.querySelector('iframe.camera-moldura').classList.contains('sobreposta'))
@@ -235,7 +251,7 @@ try {
     await page.locator('.inspecao-carta').waitFor()
     assert.equal(await inerte(), false, 'VER NO ÁLBUM: cabeçalho de volta')
     await diag.fechar(ctx)
-    ok('568 × 320: carta da câmera cobre o cabeçalho (inerte) só com a carta aberta; girar para retrato devolve o cabeçalho e volta a cobrir ao deitar; NOVO BAÚ, "Fechar câmera" e VER NO ÁLBUM devolvem o cabeçalho; Álbum/Início/Câmera seguem navegáveis')
+    ok('568 × 320: Fontes da menor carta abre dentro dela e tocar na nota não vira; carta da câmera cobre o cabeçalho (inerte) só com a carta aberta; girar para retrato devolve o cabeçalho e volta a cobrir ao deitar; NOVO BAÚ, "Fechar câmera" e VER NO ÁLBUM devolvem o cabeçalho; Álbum/Início/Câmera seguem navegáveis')
   })
 
   // ======================================================== 2. interação no Álbum (computador)
@@ -257,9 +273,9 @@ try {
     await page.locator('.inspecao-carta').waitFor({ state: 'detached' })
     const ant = page.getByRole('button', { name: 'Folha anterior' }), prox = page.getByRole('button', { name: 'Próxima folha' })
     for (let k = 0; k < 30 && await ant.getAttribute('aria-disabled') !== 'true'; k++) { await ant.click(); await page.waitForTimeout(150) }
-    for (let k = 0; k < 30 && !await page.locator('.posicao[data-posicao="16"]').isVisible(); k++) { await prox.click(); await page.waitForTimeout(250) }
-    acao('abrir Negrinho do Pastoreio (016) pelo teclado')
-    const abridor = page.locator('.posicao[data-posicao="16"]')
+    for (let k = 0; k < 30 && !await page.locator(`.posicao[data-posicao="${POS_NEGRINHO}"]`).isVisible(); k++) { await prox.click(); await page.waitForTimeout(250) }
+    acao(`abrir Negrinho do Pastoreio (${POS_NEGRINHO}) pelo teclado`)
+    const abridor = page.locator(`.posicao[data-posicao="${POS_NEGRINHO}"]`)
     await abridor.focus(); await page.keyboard.press('Enter')
     await page.locator('.inspecao-carta').waitFor()
     assert.equal(await page.locator('.inspecao-carta .carta2').getAttribute('data-legend-id'), 'negrinho-do-pastoreio')
@@ -305,17 +321,26 @@ try {
     verifica('Escape fecha e devolve o foco a quem abriu')
     await page.keyboard.press('Escape')
     await page.locator('.inspecao-carta').waitFor({ state: 'detached' })
-    assert.equal(await page.evaluate(() => document.activeElement?.dataset?.posicao ?? document.activeElement?.closest('[data-posicao]')?.dataset.posicao), '16', 'foco volta à posição 016')
+    assert.equal(await page.evaluate(() => document.activeElement?.dataset?.posicao ?? document.activeElement?.closest('[data-posicao]')?.dataset.posicao), POS_NEGRINHO, 'foco volta à posição do Negrinho')
     assert.equal(await page.locator('.grimorio').count(), 1, 'só a carta fechou')
-    acao('carta de nome longo (029) e carta provisória')
-    for (let k = 0; k < 30 && !await page.locator('.posicao[data-posicao="29"]').isVisible(); k++) { await prox.click(); await page.waitForTimeout(250) }
-    await page.locator('.posicao[data-posicao="29"]').click()
+    acao(`carta de nome mais longo (${NOME_LONGO.id}, ${POS_NOME_LONGO}), com ${NOME_LONGO.fontes?.length ?? 0} fontes`)
+    for (let k = 0; k < 30 && !await page.locator(`.posicao[data-posicao="${POS_NOME_LONGO}"]`).isVisible(); k++) { await prox.click(); await page.waitForTimeout(250) }
+    await page.locator(`.posicao[data-posicao="${POS_NOME_LONGO}"]`).click()
     await page.locator('.inspecao-carta').waitFor()
     await page.locator('.inspecao-virar-legenda').click()
     assert.ok(await page.locator('.inspecao-carta .carta2-verso-texto').evaluate(e => e.scrollHeight <= e.clientHeight + 1))
     await page.screenshot({ path: join(EVID, 'album-nome-longo-verso.png') })
+    verifica('Fontes com várias referências e notas: painel dentro da carta, nota visível, sem virar')
+    await page.locator('.inspecao-carta .carta2-fontes summary').click()
+    const painel = await page.locator('.inspecao-carta .carta2-fontes ul').boundingBox(), carta = await page.locator('.inspecao-carta .carta2').boundingBox()
+    assert.ok(painel.y >= carta.y - 1 && painel.y + painel.height <= carta.y + carta.height + 1 && painel.x >= carta.x - 1, `painel de fontes dentro da carta: ${JSON.stringify({ painel, carta })}`)
+    assert.equal(await page.locator('.inspecao-carta .carta2-fontes li').count(), NOME_LONGO.fontes.length)
+    assert.ok(await page.locator('.inspecao-carta .carta2-fonte-nota').first().isVisible(), 'nota da fonte visível')
+    await page.locator('.inspecao-carta .carta2-fonte-nota').first().click()
+    assert.equal(await faceAlbum(page), 'Verso', 'clicar na nota não vira')
+    await page.screenshot({ path: join(EVID, 'album-fontes-varias.png') })
     await diag.fechar(ctx)
-    ok('Álbum (teclado): abrir não vira; face escondida inerte e fora do Tab; foco preso no diálogo; Enter/Espaço com foco visível; Fontes e link não viram; seleção não vira; 5 cliques rápidos a partir do verso = frente (rotor 8 × 180°); Escape fecha só a carta e devolve o foco à posição 016; nome longo cabe')
+    ok('Álbum (teclado): abrir não vira; face escondida inerte e fora do Tab; foco preso no diálogo; Enter/Espaço com foco visível; Fontes e link não viram; seleção não vira; 5 cliques rápidos a partir do verso = frente (rotor 8 × 180°); Escape fecha só a carta e devolve o foco à posição do Negrinho; nome longo cabe; Fontes com várias notas dentro da carta')
   })
 
   // ======================================================== 3. câmera: teclado, NOVO BAÚ, falha da arte, movimento

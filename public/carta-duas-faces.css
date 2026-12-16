@@ -54,7 +54,9 @@
 .carta2-resumo { margin: 0; font: 400 clamp(0.875rem, 6.1cqi, 1rem)/1.34 'DM Sans', system-ui, sans-serif; color: #2b2017; hyphens: manual; }
 .carta2-resumo:last-child { margin-bottom: auto; }
 .carta2-rodape { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5cqi 3cqi; font: 500 clamp(0.6875rem, 3.8cqi, 0.7812rem)/1.25 'DM Sans', system-ui, sans-serif; color: #6a4a33; }
-.carta2-fontes { position: relative; }
+/* O painel se ancora no rodapé (largura toda), não no botão: com ou sem os dados à esquerda, abre dentro da carta. */
+.carta2-rodape { position: relative; }
+.carta2-fontes { position: static; }
 .carta2-fontes summary { cursor: pointer; padding: 4px 2px; color: #7a2e36; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; list-style: none; }
 .carta2-fontes summary::-webkit-details-marker { display: none; }
 .carta2-fontes summary::after { content: ' ▸'; }
@@ -65,8 +67,11 @@
   position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 2; width: min(78cqi, 320px); margin: 0; padding: 10px 12px 10px 26px;
   background: #f3ead6; border: 1px solid #8b6a46; border-radius: 4px; box-shadow: 0 8px 22px rgba(40, 25, 10, .35);
   font: 400 clamp(0.75rem, 4.4cqi, 0.8438rem)/1.4 'DM Sans', system-ui, sans-serif; color: #2b2017;
+  max-height: 118cqi; overflow-y: auto; overscroll-behavior: contain;   /* várias fontes: rola dentro do painel */
 }
+.carta2-fontes li + li { margin-top: 6px; }
 .carta2-fontes a { color: #6d222b; overflow-wrap: anywhere; }
+.carta2-fonte-nota { display: block; margin-top: 2px; font-size: .92em; color: #5a4636; }
 
 @media (prefers-reduced-motion: reduce) { .carta2-rotor { transition: none; } }
 html[data-reduzir='true'] .carta2-rotor { transition: none; }

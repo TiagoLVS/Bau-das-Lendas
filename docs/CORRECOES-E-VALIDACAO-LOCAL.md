@@ -6,6 +6,115 @@ mudou). As melhorias locais de 29/11 foram preservadas; nada foi enviado ao GitH
 ou implantado automaticamente nesta etapa. Nenhuma branch alternativa foi usada. A casa foi recuperada dos arquivos da
 própria `main` que já estavam na cópia local (`public/casa/`).
 
+## Etapa 18 — referências das 60 lendas (15–16/12/2026)
+
+**Estado: concluída localmente, sem commit e sem publicação.** Base: HEAD `a493ffc` (“Adição das novas cartas”),
+árvore limpa no início. Branch `modo-teste`; nada em stage.
+
+- **O que entrou:** as referências do documento de pesquisa *Referências para as lendas pendentes* (15/12/2026),
+  relacionadas **por ID estável**. Resultado: 54 lendas que não tinham fonte receberam fontes novas; La Ursa e Kappa
+  ganharam os URLs (e o título publicado do artigo de Marília Santos); o Flautista ganhou a versão dos Grimm da
+  prefeitura de Hameln. Ficaram 60/60 com fonte e 77 referências, cada uma com nota do que sustenta e do nível de
+  consulta. Tabela completa por ID e pendências: [FONTES.md](FONTES.md).
+- **Conferências próprias:** links testados (os bloqueados estão listados em FONTES.md); 1931 conferido na ficha dos
+  tribunais da Nova Zelândia (a NZTA não abriu); 1284 e 130 crianças na página de Hameln; nove caudas e Sesshō-seki
+  no texto da Agência de Turismo do Japão, com a nota da Nippon.com sobre as duas caudas antigas; recipiente sem
+  fundo no verbete BYU Bakemono. Para Tamamo e Umibōzu foram feitas duas buscas direcionadas; não houve outras.
+- **Correções de conteúdo (relato e resumo):** Mount Victoria 1930 → 1931; Saci sem o absoluto “não mata
+  ninguém”; Boitatá creditado a Simões Lopes Neto; Pássaro Negro de Chernobyl como lenda posterior; Flautista sem a
+  frase do museu sem fonte; Tamamo-no-Mae com as duas caudas antigas (as nove caudas e a arte continuam); Kayako com
+  Ju-On identificado e a linha solta “japão” removida. Nenhum ID, número, ordem, raridade, país ou arte mudou
+  (conferido pelo script de aplicação).
+- **Não alterado, registrado como pendência (15/12):** país das Escadas no Meio da Floresta (decisão editorial) e
+  relação Umibōzu–funayūrei. Esta última foi reclassificada no fechamento de 16/12 (abaixo).
+- **Carta:** a nota de cada fonte aparece abaixo do título no painel **Fontes** (`public/carta-duas-faces.js`). O
+  painel passou a se ancorar no rodapé (`public/carta-duas-faces.css`): em cartas sem ameaça/encontro, “Fontes” fica
+  à esquerda, e o painel ancorado no botão abria para fora da carta. Com várias fontes, o painel rola por dentro.
+  Tocar no painel aberto não vira a carta (`public/toque-carta.js`).
+- **Teste de cartas (`tests/cartas-duas-faces-browser.mjs`):** as posições do Negrinho e da carta de nome mais longo
+  passam a vir do catálogo pelo ID (eram 016 e 029 fixos, anteriores à organização por país). Duas conferências
+  novas: painel com três fontes dentro da carta no Álbum; painel dentro da menor carta da câmera (568 × 320, deitado),
+  e tocar na nota não vira a carta.
+
+### Verificações (15/12/2026, em sequência)
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm test` | 77/77 |
+| `tsc --noEmit` | sem erros |
+| Builds normal, apresentação e Pages | os três passaram, com saída numa cópia temporária; o Pages conferiu 184 referências dentro da base. `dist/`, `dist-apresentacao/` e `dist-pages/` servidos não foram tocados |
+| `tests/cartas-duas-faces-browser.mjs` (Chromium) | 13/13; as 60 cartas cabem no verso em todos os tamanhos (resumo 14–16 px) |
+| `tests/pages-subpasta-browser.mjs` | 11/11; 454 pedidos dentro de `/Bau-das-Lendas/`, nenhum à API |
+| pytest (SQLite, sem `.env`) | 71 passaram, 86 pulados (PostgreSQL) |
+
+Não executados: Firefox, celular físico (A34), câmera real, PostgreSQL. O SQL não foi aplicado a nenhum banco. Para
+levar as fontes ao banco local, rode `database/02_catalogo.sql`: se o banco ainda estiver antes da etapa de
+15/12, a sequência é `05`, `02`, `03`, conforme `database/README.md`.
+
+### Fechamento das pendências pontuais (16/12/2026)
+
+Execução separada da de 15/12, sobre as mesmas alterações locais (nada desfeito; HEAD continua `a493ffc`).
+
+- **Atribuições com fonte nova (3):** Boitatá — carta de Anchieta de 31/05/1560 (tradução no *Digesto Econômico*
+  n. 477, p. 39, com o “baêtatá”), que sustenta o “registro de 1560” da origem; Procissão das Almas — página da
+  Secretaria de Estado da Cultura de Goiás (seção “Lendas”), que sustenta a atribuição do relato; Meng Jiangnü —
+  ficha da lista **nacional** chinesa de patrimônio imaterial (ihchina.cn, item I-8), com a frase precisada (não é
+  UNESCO). Os três trechos foram lidos (PDF baixado e extraído; página lida; ficha baixada).
+- **Reformuladas (2):** Loira do Banheiro — saíram o incêndio de 1916 e a reportagem da Folha de 2024 (não
+  localizados; o plano municipal lido não fala de 1916); Kuldhara — “protegidas pelo patrimônio histórico” virou
+  “recebem visitantes” (ato de proteção não localizado; não se afirma que não exista). Nenhum resumo citava esses
+  pontos, então os resumos não mudaram.
+- **Buscas:** uma por caso (cinco no total), dentro do limite de duas.
+- **Umibōzu:** saiu das decisões. O verbete da BYU atribui ao próprio Umibōzu o pedido e o recipiente sem fundo, e o
+  relato não cita funayūrei; a comparação ficou como candidata opcional.
+- **Documentação:** `docs/FONTES.md` separa **ações pendentes** (eram 2 IDs, Hachishakusama e Kappa, ambos fechados
+  depois; ver o próximo item) e **1 decisão editorial** (Escadas) de **limites das fontes** e **candidatas**; o “25 IDs pendentes” de
+  15/12 contava observações, não ações. `docs/DIVERGENCIAS-PDFS.md` passou a descrever a `modo-teste`: 60/60
+  artes, Saci como carta oficial nº 02, entrada com casa sob demanda no computador e direta no celular, 6 tabelas
+  de domínio (incluía `password_resets`, que faltava) e as referências.
+- **Kappa e Hachishakusama (segunda passagem de 16/12, com links dados pelo usuário):** o PDF da NDL foi baixado e
+  conferido. É Foster, *Asian Folklore Studies* v. 57 (1998), p. 1–24, e a p. 4 traz a versão de Okayama do relato.
+  A nota deixou de ser “referência do autor”, e o link continua o permanente (`dl.ndl.go.jp/pid/10209528`). Foi
+  acrescentado o artigo de Asari Itsuki (web ムー), que data a primeira postagem do Hachishakusama em 26/08/2008, no
+  2channel, e sustenta o “publicada em 2008” da origem. Nenhum relato ou resumo mudou. Ficou **nenhuma ação de fonte
+  pendente**; resta a decisão editorial das Escadas, cujo país continua Canadá.
+- **Referências:** 81 (77 + 4). IDs, números, ordem, imagens, países, raridades e o campo origem conferidos sem
+  mudança pelo script de aplicação.
+
+| Verificação (16/12) | Resultado |
+| --- | --- |
+| `npm test` | 77/77 (repetido depois da segunda passagem) |
+| `tsc --noEmit` | sem erros (repetido depois da segunda passagem) |
+| Builds apresentação e Pages (cópia temporária) | passaram, repetidos depois da segunda passagem; Pages conferiu 184 referências dentro da base; os `dist*` servidos não foram tocados |
+| Firefox 162 de computador, headless — painel Fontes (roteiro pontual, câmera **sintética**) | **4/4 cenários**: câmera e Álbum em 1366 × 768 (Licaão, 1 fonte) e em 568 × 320 (Boneca da Xuxa, 2 fontes, lista de 532 px rolando dentro de 240 px). Ambas as cartas são sem ameaça/encontro. Em cada um: Enter no summary abre o painel dentro da carta, o último link fica alcançável, clicar e selecionar a nota não vira, o link abre o endereço esperado em outra aba (destino interceptado, 4 links) sem virar, o clique no summary fecha e Escape com Fontes aberto fecha só a carta |
+
+Como foi o Firefox: o atalho da suíte que completa a coleção (59 sorteios por `postMessage`) não respondeu no Firefox
+(o `evaluate` do BiDi roda isolado, e a injeção como script da página também não avançou). Por isso o roteiro usa o
+fluxo real: revelar → painel na câmera → VER NO ÁLBUM → painel no Álbum. O sorteio não é controlável, e em 12
+aberturas em 1366 × 768 não saiu carta com 2+ fontes; a de várias fontes foi conferida em 568 × 320. O roteiro está em
+`tests/fontes-firefox-browser.mjs` (não entra no `package.json`). As capturas, o log da execução e a sonda da
+captura do Álbum estão em `tests/artifacts/etapa18-fontes-firefox/` (pasta ignorada pelo git, como as outras
+evidências). O roteiro rodou antes da segunda passagem; ela só mudou dados de Kappa e Hachishakusama, que não estavam
+nas cartas sorteadas. Nada no painel precisou de correção, então o Chromium não foi
+reexecutado.
+
+**Observação aberta (não é do painel):** no Álbum em 1366 × 768, a *captura* do Firefox headless pinta a carta em
+x = 0, enquanto o layout e o acerto dos cliques a colocam centralizada (x = 468; `elementFromPoint` no centro acerta
+o resumo e, no ponto pintado, não acerta a carta). Acontece já na frente, antes de abrir Fontes. O ancestral
+`.inspecao` é `position: fixed` com `filter`, e o Firefox headless usou composição por software (SWGL). Não foi
+possível provar se o Firefox com GPU mostra o mesmo: conferir à mão, abrindo uma carta no Álbum em tela de
+computador. A janela pequena do Firefox de computador **não** equivale ao Firefox Android nem ao A34.
+
+Não reexecutados por não haver mudança nos arquivos exercitados: suíte de cartas no Chromium, Pages no navegador e
+pytest (o código do painel não mudou desde as execuções de 15/12).
+
+### Checkpoints dos lotes
+
+1. Brasil (01–14): fontes de 12 IDs; correções Saci e Boitatá; La Ursa completada.
+2. Américas (15–26): 12 IDs; Escadas pendente (país).
+3. Europa (27–43): 15 IDs; Flautista completado; Chernobyl corrigido.
+4. África, Ásia e Oceania (44–60): 15 IDs; Mount Victoria, Tamamo e Kayako corrigidos; Kappa completado.
+
 ## Etapa 17 — CPU da casa no computador (10–12/12/2026)
 
 **Estado: concluída localmente, nas condições documentadas abaixo, sem commit e sem publicação.**
@@ -2520,7 +2629,7 @@ cd backend && TEST_DATABASE_URL=postgresql+psycopg://...bau_test .venv/bin/pytho
 | Atalho Linux (revisão atual: `python -m app.servidor`, `APP_ENV`, aviso de banco desatualizado) | Implementado, validado em partes | `iniciar-local.sh` | `bash -n`; escolha de `APP_ENV` com `.env` fictícios; mesmo comando da API usado nos testes. **Fluxo completo não executado** com o seu `.env`/banco | Rodar uma vez na sua máquina após aplicar o 04 |
 | Atalho Windows | Implementado sem validação | `iniciar-local.ps1` | Não executado | Máquina Windows |
 | Fluidez da casa | Resolvido e medido (emulação) | Escritas só quando mudam; trechos; casa descarregada sob painéis | Corredor 99% → 35% de GPU; 51–60 fps no celular emulado com CPU 4× | Celular antigo físico |
-| Fontes | Parcial | 4 lendas verificadas | Exibidas no livro | Pesquisa das demais (ver FONTES.md) |
+| Fontes | 60/60 com ao menos uma fonte (etapa 18, 15–16/12/2026); cobertura desigual | 81 referências com nota de nível de consulta | Exibidas no verso da carta, com nota; suíte de cartas (Chromium) e `tests/fontes-firefox-browser.mjs` (Firefox de computador) | nenhuma ação de fonte; 1 decisão editorial (Escadas) em FONTES.md; limites registrados (não é verificação integral) |
 | Artes | Parcial | 9 vinculadas (17/60) | Testes de imagens e cartas | 43 artes a produzir |
 | Contas: troca/recuperação de senha, sair de todos, exportar, excluir (etapa 8) | Implementado e testado localmente | `routers/auth.py`, `routers/conta.py`, `services/contas.py`, `Conta.tsx` | pytest (SQLite e PostgreSQL, concorrência real), `contas-browser` | E-mail real não configurado |
 | Aviso de privacidade | Implementado, dados administrativos pendentes | `public/privacidade.html` | `contas-browser` | Preencher responsável, contato, base legal, hospedagem, retenção |
