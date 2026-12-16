@@ -11,10 +11,15 @@ export type ResumoColecao = { obtidas: number; total: number; ultima: CartaResum
 
 const doisDigitos = (n: number) => String(n).padStart(2, '0')
 
-// estado: null = ainda não sabemos (ex.: conta carregando) → nada é mostrado, para não piscar um vazio falso.
-export function ResumoDaColecao({ resumo, semConta, aoAbrirCarta, aoEntrar, inerte }: {
+// Estados: visitante (semConta) · ainda não sabemos (resumo null, sem erro: conta ou consulta carregando →
+// nada é mostrado, para não piscar um vazio falso) · erro (aviso + "Tentar novamente"; se havia um resumo
+// válido da mesma conta, ele continua visível com o aviso) · sucesso (contador e última carta ou "nenhuma").
+export function ResumoDaColecao({ resumo, semConta, erro, consultando, aoTentarDeNovo, aoAbrirCarta, aoEntrar, inerte }: {
   resumo: ResumoColecao | null
   semConta?: boolean
+  erro?: boolean
+  consultando?: boolean
+  aoTentarDeNovo?: () => void
   aoAbrirCarta: (id: string) => void
   aoEntrar?: () => void
   inerte?: boolean
@@ -28,10 +33,25 @@ export function ResumoDaColecao({ resumo, semConta, aoAbrirCarta, aoEntrar, iner
       </section>
     )
   }
-  if (!resumo) return <section className="resumo-colecao resumo-carregando" aria-label="Sua coleção" aria-busy="true" />
+  const aviso = erro ? (
+    <div className="resumo-erro" role="alert">
+      <p>Não foi possível carregar sua coleção.</p>
+      {aoTentarDeNovo && (
+        <button type="button" className="botao-discreto resumo-tentar" onClick={aoTentarDeNovo} tabIndex={tab}
+          disabled={consultando} aria-busy={consultando || undefined}>
+          {consultando ? 'Tentando…' : 'Tentar novamente'}
+        </button>
+      )}
+    </div>
+  ) : null
+  if (!resumo) {
+    if (aviso) return <section className="resumo-colecao" aria-label="Sua coleção" aria-busy={consultando || undefined}>{aviso}</section>
+    return <section className="resumo-colecao resumo-carregando" aria-label="Sua coleção" aria-busy="true" />
+  }
   const { obtidas, total, ultima } = resumo
   return (
-    <section className="resumo-colecao" aria-label="Sua coleção">
+    <section className="resumo-colecao" aria-label="Sua coleção" aria-busy={consultando || undefined}>
+      {aviso}
       <p className="resumo-progresso">
         <strong>{obtidas}</strong><span>/{total}</span> <small>{obtidas === 1 ? 'carta na coleção' : 'cartas na coleção'}</small>
       </p>

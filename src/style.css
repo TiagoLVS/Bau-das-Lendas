@@ -929,6 +929,10 @@ html[data-experiencia='direta'] .limiar-texto { margin-block: 14px 18px; }
 .resumo-ultima-seta { color: #b58482; font-size: 18px; }
 .resumo-vazio { margin: 0; max-width: 320px; font: italic 400 15px/1.45 var(--serifa); color: var(--texto-suave); }
 .resumo-entrar { min-height: 44px; }
+.resumo-erro { display: grid; gap: 8px; justify-items: center; }
+.resumo-erro p { margin: 0; max-width: 320px; font: italic 400 15px/1.45 var(--serifa); color: var(--texto-suave); }
+.resumo-tentar { min-height: 44px; }
+.resumo-tentar:focus-visible { outline: 2px solid #d9a24a; outline-offset: 4px; }
 
 .diagnostico-botao { margin-top: 14px; min-height: 32px; padding: 4px 10px; background: none; border: 0; color: var(--texto-sutil);
   font: 400 9px var(--interface); letter-spacing: .18em; text-transform: uppercase; opacity: .7; cursor: pointer; }

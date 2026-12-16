@@ -451,7 +451,7 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
     status('Consultando o baú…');
     openingKey ||= crypto.randomUUID();
     guardarChave();
-    const rodadaDoPedido=rodada;
+    const rodadaDoPedido=rodada, chaveDoPedido=openingKey;
     let result;
     try {
       // Apresentação: um toque = uma chave; a página principal sorteia uma única vez por chave.
@@ -472,6 +472,19 @@ export async function criarLeitor({ user, video, container, ui, apresentacao = n
       status(`${error.message} Toque em ABRIR BAÚ para tentar recuperar esta abertura.`);
       return;
     }
+    // Resposta de sucesso recebida e válida: a abertura deixou de estar pendente AGORA, não só no fim da
+    // revelação. Antes (auditoria H-01), sair durante a animação deixava a chave na aba e, num dia seguinte,
+    // a câmera reenviava essa chave e mostrava de novo a carta anterior. Resposta perdida, com erro ou
+    // ilegível cai no catch acima ou no ramo inválido abaixo e conserva a chave para a nova tentativa.
+    const respostaValida = result && typeof result === 'object' && result.progress && typeof result.progress.obtained === 'number'
+      && (result.legend === null || (result.legend && typeof result.legend.id === 'string'));
+    if (!respostaValida) {
+      if (!vivo || rodadaDoPedido!==rodada) return;
+      phase='ready'; showReady();
+      status('Resposta inválida do servidor. Toque em ABRIR BAÚ para tentar recuperar esta abertura.');
+      return;
+    }
+    if (openingKey === chaveDoPedido) esquecerChave();
     if (!vivo || rodadaDoPedido!==rodada) return; // conta trocada/saída/reinício durante a espera
     progress=result.progress;updateProgress();
     if (!demo) {

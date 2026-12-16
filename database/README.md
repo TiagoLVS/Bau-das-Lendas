@@ -136,6 +136,12 @@ porque a cota diária é contada pelas cartas da coleção. Contas, senhas, sess
 (com as datas) e os outros sorteios não mudam. Rodar o `05` de novo não muda nada. Banco criado do
 zero não precisa do `05`.
 
+**Respostas antigas são um retrato histórico.** Repetir a chave de uma abertura feita antes da
+atualização devolve a resposta guardada naquele dia: ela pode citar a Kasa-obake ou o **número
+antigo** de uma carta (antes da renumeração por país). Isso é o contrato de idempotência, não perda
+de dados; as respostas antigas não são reescritas. A coleção atual de cada conta é a do **Álbum**.
+Só uma abertura que tenha ficado pendente na aba, sem resposta, chega a repetir uma chave antiga.
+
 Ensaio reproduzível (16/12/2026, na migração para a `new-implements`): `backend/ensaio_atualizacao_catalogo.py`
 monta um banco **descartável** com o catálogo antigo, contas e sessões criadas pela API, cartas e sorteios
 fictícios da Kasa-obake e uma conta com 59 cartas; confere que o `02` novo recusa antes do `05`, aplica

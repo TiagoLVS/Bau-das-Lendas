@@ -495,14 +495,19 @@ export default function App() {
   // O resumo da conta guarda o DONO (id da conta que o pediu): ao sair ou trocar de conta, o resumo
   // anterior deixa de ser mostrado na hora (vira "carregando" até a resposta da conta atual), e uma
   // resposta atrasada da conta anterior é descartada (vivo = false na limpeza do efeito).
-  const [resumoConta, setResumoConta] = useState<{ dono: string; resumo: ResumoColecao } | null>(null)
+  // Resumo SEMPRE vinculado ao dono: resumo e erro de uma conta nunca aparecem para outra. `erro` = a última
+  // consulta falhou (mantém o resumo válido anterior da mesma conta, se houver, com o aviso).
+  const [resumoConta, setResumoConta] = useState<{ dono: string; resumo: ResumoColecao | null; erro: boolean } | null>(null)
   const resumoApresentacao = useMemo<ResumoColecao | null>(() => {
     if (!APRESENTACAO) return null
     const p = colecao?.progresso() ?? PROGRESSO_VAZIO
     return { obtidas: p.obtained, total: p.total, ultima: colecao?.ultima() ?? null }
   }, [colecao, versao])
   const usuarioId = sessao.user?.id ?? null
-  const resumoDaContaAtual = resumoConta && resumoConta.dono === usuarioId ? resumoConta.resumo : null
+  const estadoResumoAtual = resumoConta && resumoConta.dono === usuarioId ? resumoConta : null
+  const resumoDaContaAtual = estadoResumoAtual?.resumo ?? null
+  const erroResumo = Boolean(estadoResumoAtual?.erro)
+  const [consultandoResumo, setConsultandoResumo] = useState(false)
   // Volta pelo histórico (bfcache) depois de um sorteio na câmera (ra.html): a página é restaurada sem
   // recarregar; pede o resumo de novo, mantendo o atual na tela até a resposta (sem piscar vazio).
   const [revisaoResumo, setRevisaoResumo] = useState(0)
@@ -515,14 +520,19 @@ export default function App() {
   useEffect(() => {
     if (APRESENTACAO || !naInicio || usuarioId === null) return
     let vivo = true
+    setConsultandoResumo(true)
     api<AlbumResult>('/album').then(album => {
       if (!vivo) return
       const obtidas = album.positions.filter(p => p.unlocked && p.legend)
       // a conquista mais recente pela data registrada no servidor (não o maior número do catálogo)
       const ultima = obtidas.filter(p => p.collected_at).sort((a, b) => Date.parse(b.collected_at!) - Date.parse(a.collected_at!))[0]
-      setResumoConta({ dono: usuarioId, resumo: { obtidas: obtidas.length, total: album.positions.length, ultima: ultima?.legend ?? null } })
-    }).catch(() => { if (vivo) setResumoConta(null) })
-    return () => { vivo = false }
+      setResumoConta({ dono: usuarioId, resumo: { obtidas: obtidas.length, total: album.positions.length, ultima: ultima?.legend ?? null }, erro: false })
+    }).catch(() => {
+      // Falha (API fora, 503, rede): estado de erro explícito; não vira falso 0/60 nem "carregando" eterno.
+      // Resposta obsoleta/desmontagem (vivo = false) não mostra erro nenhum.
+      if (vivo) setResumoConta(atual => ({ dono: usuarioId, resumo: atual?.dono === usuarioId ? atual.resumo : null, erro: true }))
+    }).finally(() => { if (vivo) setConsultandoResumo(false) })
+    return () => { vivo = false; setConsultandoResumo(false) }
   }, [naInicio, usuarioId, revisaoResumo])
 
   const fecharAviso = useCallback(() => {
@@ -573,6 +583,9 @@ export default function App() {
                 <ResumoDaColecao
                   resumo={APRESENTACAO ? resumoApresentacao : resumoDaContaAtual}
                   semConta={!APRESENTACAO && !sessao.carregando && !sessao.user}
+                  erro={!APRESENTACAO && erroResumo}
+                  consultando={!APRESENTACAO && consultandoResumo}
+                  aoTentarDeNovo={APRESENTACAO ? undefined : () => { if (!consultandoResumo) setRevisaoResumo(n => n + 1) }}
                   aoEntrar={APRESENTACAO ? undefined : () => abrirConta('entrar')}
                   aoAbrirCarta={id => abrirAlbum(id)}
                   inerte={Boolean(painel)}

@@ -201,3 +201,62 @@ a cópia de build fica no scratchpad. Hashes do manifesto conferidos no fim (§0
 4. Conferir no Firefox com janela a carta do Álbum; depois, o checklist físico no A34.
 5. Atualizar o banco real com backup; commit.
 6. Para publicar: escolher hospedagem e cumprir a lista do §2.
+
+---
+
+## Fechamento (16/12/2026, depois da auditoria)
+
+Execução separada da auditoria original acima, que fica preservada como registro. Evidências em
+`tests/artifacts/fechamento-auditoria-new-implements/` (`antes/` = build sem as correções, `depois/` = build final).
+
+**Snapshot de partida:** HEAD `9cd465118a72` (commit "Migra melhorias da modo-teste…"), árvore **limpa**.
+Builds em cópias fiéis da árvore local no scratchpad; `versao.json` do build final = `9cd465118a72` + `alteracoesLocais: true`.
+Ambiente descartável: PostgreSQL 18 em `127.0.0.1:55493` (bancos `fec_api` e `fec_vazio`, este último como sentinela),
+instalado por `01→02→04`; API `app.servidor` na porta 8793, executada fora de `backend/` e sem `.env`; site em `localhost:5175`.
+
+### Status dos itens
+
+| Item | Status | Resumo |
+| --- | --- | --- |
+| H-01 | **Reproduzido e corrigido** | Build anterior: depois de sair pelo "← INÍCIO" durante a revelação (resposta 200 já recebida), a chave ficou no `sessionStorage`. No dia seguinte (datas recuadas só no banco descartável), a mesma aba reenviou a chave e recebeu **o sorteio de ontem** (mesmo `id`, `barbara-dos-prazeres`, coleção continuou 1/60). Ver `antes/h01.log` e `antes/h01-diagnostico.log`. Build final: 4/4 cenários (`depois/h01.log`) |
+| D-01 | **Corrigido** | Build anterior: o aviso nunca aparece (`antes/d01.log`, espera esgotada). Build final: 3/3 cenários (`depois/d01.log`, capturas em `depois/d01/`) |
+| D-02 | **Reclassificado: efeito de compatibilidade histórico** | Nada reescrito. A repetição de uma chave anterior à atualização devolve a resposta guardada (Kasa-obake ou número antigo). Alcance: só uma abertura que ficou pendente na aba sem resposta. Com a correção do H-01, esse caso fica restrito a respostas realmente perdidas. Nota acrescentada em `database/README.md` |
+| Dependências Python | **Sem vulnerabilidades conhecidas** | pip-audit 2.10.1 (Python 3.14.4, venv temporário já removido): `pip-audit -r backend/requirements.lock.txt --no-deps --disable-pip`. Bases **PyPI e OSV**: 45 pacotes fixados, **0 vulnerabilidades**. São de execução os pacotes de FastAPI, uvicorn, SQLAlchemy, psycopg, pwdlib, PyJWT e pydantic; são de teste pytest, iniconfig, pluggy, Pygments e httpx. Nenhuma versão mudou. Aviso da ferramenta: o lock não tem hashes (recomendação, não falha). Saída em `pip-audit.txt` e `pip-audit.json` |
+
+### Mudanças deste fechamento
+
+- `public/ra-leitor.js`: a chave da abertura é esquecida assim que chega uma resposta de sucesso **válida** (`progress.obtained`
+  numérico e `legend` nula ou com `id`), antes da animação e mesmo que o leitor já tenha sido encerrado. Só é esquecida se
+  ainda for a chave daquele pedido. Resposta perdida, com erro, ilegível (o `api()` lança) ou inválida mantém a chave para a
+  nova tentativa idempotente; uma resposta inválida mostra "Resposta inválida do servidor…". Os ramos de cota (409),
+  coleção completa, 401 e apresentação ficaram como estavam.
+- `src/App.tsx`: o resumo passa a ser `{dono, resumo, erro}`, sempre vinculado à conta. Na falha, `erro: true` mantém o
+  resumo válido anterior **da mesma conta**. Uma resposta obsoleta ou uma desmontagem não mostram erro. `consultandoResumo`
+  impede requisições duplicadas, e a nova tentativa incrementa a mesma revisão usada pelo bfcache.
+- `src/EntradaDireta.tsx`: aviso "Não foi possível carregar sua coleção." (`role="alert"`) com o botão "Tentar novamente",
+  que fica desabilitado e com `aria-busy` enquanto consulta. Os estados visitante, carregando, vazio, erro e sucesso são distintos.
+- `src/style.css`: três regras para o aviso e o botão (área de 44 px e foco visível).
+- `database/README.md`: nota sobre as respostas antigas como retrato histórico (D-02).
+- Testes novos: `tests/ra-chave-pendente-browser.mjs` (H-01; `BAU_TEST_DIAGNOSTICO=1` só documenta um build antigo) e
+  `tests/resumo-entrada-erro-browser.mjs` (D-01). Os dois exigem `BAU_TEST_PG_URI` de um banco de **testes**.
+
+### Validação final (build com as correções)
+
+| Verificação | Resultado |
+| --- | --- |
+| `tsc && vite build` (com o pré-build, que não regravou nenhuma fonte) | ok |
+| `npm test` com os dois builds presentes | 73 testes: **72 aprovados**, 0 falhas, 1 pulado (`IMPRESSAO/`). Sem o build da apresentação: 71 aprovados e 2 pulados |
+| `ra-chave-pendente-browser` (H-01) | 4/4: saída durante a revelação sem chave pendente; no dia seguinte, chave nova e carta nova; resposta perdida recuperada com a mesma chave, sem duplicar carta; mesmo dia recusado com 409 |
+| `resumo-entrada-erro-browser` (D-01) | 3/3: 503 → aviso e nova tentativa por teclado; requisição interrompida mantendo o resumo da mesma conta; 3 toques geram 1 requisição; troca de conta durante uma nova tentativa lenta e com falha sem vazamento; conta vazia mostra "Nenhuma carta ainda" |
+| `ra-browser` (câmera normal) | 13/13 |
+| `movel-sem-casa-normal-browser` (entrada móvel, ciclos com conta, isolamento entre contas) | 4/4 (Firefox opcional não executado) |
+| `build:apresentacao` + `apresentacao-browser` | ok; 22/22, nenhuma chamada a `/api` |
+| pytest, SQL, ensaio do catálogo, casa e desempenho | **não repetidos**: backend, SQL, casa e Python não mudaram neste fechamento. Valem os resultados da auditoria (§5) sobre os mesmos arquivos |
+
+### Continua dependendo de você ou de aparelho
+
+- Ver no Firefox, com janela, a carta do Álbum (`transform-style: flat`).
+- Galaxy A34 com câmera física, Firefox Android e Safari: `docs/CHECKLIST-CELULAR.md` segue PENDENTE.
+- Hospedagem, SMTP, configuração real do backend e atualização do seu banco: etapas próprias, fora deste fechamento.
+
+**Bloqueio para salvar o código e seguir com o teste local: nenhum comprovado.**
