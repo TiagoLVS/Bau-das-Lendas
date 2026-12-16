@@ -90,6 +90,28 @@ Troque servidor e porta se o PostgreSQL não estiver na mesma máquina ou não u
 Se a senha tiver `@ : / # %`, codifique-a (por exemplo, `@` vira `%40`). Depois siga o
 [guia do backend](../backend/README.md) e teste `http://127.0.0.1:8000/api/health`.
 
+## Reorganização por país, Saci e saída da Kasa-obake (etapa de 15/12/2026)
+
+O catálogo continua com **60 lendas**, agora **organizadas por país** e renumeradas: a
+**Kasa-obake saiu**, o **Saci Pererê** (antes carta de exposição) entrou como **nº 2** e cada
+lenda ganhou o atributo `pais`. As cartas das contas são guardadas pelo ID, então ninguém perde
+carta por causa da nova numeração. Num banco que já existe, o `02_catalogo.sql` novo **recusa**
+rodar enquanto a Kasa-obake estiver lá (nenhuma carta é removida automaticamente). Ordem:
+
+1. **Backup** (pgAdmin › botão direito em `bau_das_lendas` › **Backup…**) e feche a API.
+2. Query Tool em **`bau_das_lendas`** › abra `05_remover_kasa_obake.sql` › F5. Mensagem:
+   `Kasa-obake removida: N carta(s) retirada(s) de coleções, M sorteio(s) desligado(s).`
+3. Na mesma aba, `02_catalogo.sql` › F5: `Catálogo sincronizado: 60 lendas.` (acrescenta o Saci
+   e renumera tudo; libera as posições antes, porque `numero` é único).
+4. `03_validacao.sql`: todas as linhas obrigatórias **OK**.
+5. Reinicie a API.
+
+Efeito nas contas: quem tinha a Kasa-obake fica com uma carta a menos e o Saci passa a poder sair
+no sorteio (é comum). O sorteio antigo da Kasa-obake continua registrado, só sem ligação com a
+lenda, e a mesma chave devolve a mesma resposta. Se a carta tiver sido recebida **hoje**, a conta
+pode receber outra ainda hoje, porque a cota diária é contada pelas cartas da coleção. Rodar o
+`05` de novo não muda nada. Banco criado do zero não precisa do `05`.
+
 ## Atualizar um banco existente para a revisão 0002 (etapa de 04/12/2026)
 
 A etapa de contas e privacidade precisa de **uma tabela nova**, `password_resets` (pedidos de

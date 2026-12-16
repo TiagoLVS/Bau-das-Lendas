@@ -84,7 +84,7 @@ try {
     assert.equal(estadoInicial.trechos.total, 27, '27 trechos registrados por receitas leves')
     assert.equal(estadoInicial.trechos.montados, 0, '0 trechos do corredor montados no portão')
     assert.equal(estadoInicial.trechos.elementosMontados, 0, '0 nós do corredor montados no portão')
-    assert.equal(estadoInicial.quadrosTotal, 61, '60 quadros oficiais + 1 exposição nas receitas')
+    assert.equal(estadoInicial.quadrosTotal, 60, '60 quadros oficiais nas receitas (sem exposição)')
     assert.ok(estadoInicial.nosCasa < 950, `entrada enxuta (${estadoInicial.nosCasa} nós na casa)`)
     assert.equal(estadoInicial.jardimMontado, true)
     assert.equal(estadoInicial.atoresQtd, 2, 'Chapeuzinho e lobo presentes no jardim')

@@ -40,7 +40,9 @@ Bau.corredor = (function () {
     japao:     { nome: 'ALA JAPÃO',     nativo: '日本' },
     china:     { nome: 'ALA CHINA',     nativo: '中国' },
     india:     { nome: 'ALA ÍNDIA',     nativo: 'भारत' },
-    filipinas: { nome: 'ALA FILIPINAS', nativo: 'PILIPINAS' }
+    filipinas: { nome: 'ALA FILIPINAS', nativo: 'PILIPINAS' },
+    // Países sem ala própria (15/12/2026: catálogo organizado por país); usa a estampa da ala Brasil.
+    mundo:     { nome: 'ALA DO MUNDO',  nativo: 'MUNDO' }
   };
 
   let D = 4600;                           // profundidade total (recalculada pelas lendas)

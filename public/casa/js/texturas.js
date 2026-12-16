@@ -484,9 +484,10 @@ Bau.texturas = (function () {
     chao: () => recurso('/casa/img/texturas/chao-meia.webp'),
     lambri: () => recurso('/casa/img/texturas/lambri.webp'),
     papelParede: () => papelParede(),
-    estampa: tipo => ESTAMPAS_PRONTAS.has(tipo) ? recurso(`/casa/img/texturas/estampa-${tipo}.webp`) : estampa(tipo),
+    // A ala do mundo (países sem ala própria) usa a estampa da ala Brasil, como antes da organização por país.
+    estampa: tipo => { const t = tipo === 'mundo' ? 'brasil' : tipo; return ESTAMPAS_PRONTAS.has(t) ? recurso(`/casa/img/texturas/estampa-${t}.webp`) : estampa(t); },
     procedural: { chao, lambri, papelParede, estampa },
-    tem: chave => chave === 'chao' || chave === 'lambri' || ESTAMPAS_PRONTAS.has(String(chave).replace(/^estampa:/, '')) || cache.has(chave),
+    tem: chave => chave === 'chao' || chave === 'lambri' || ESTAMPAS_PRONTAS.has(String(chave).replace(/^estampa:/, '').replace(/^mundo$/, 'brasil')) || cache.has(chave),
     limpar: () => cache.clear()
   };
 })();

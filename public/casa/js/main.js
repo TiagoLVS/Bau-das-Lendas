@@ -191,7 +191,7 @@ try {
 
   /* ---------- leitura no livro ---------- */
   // O dossiê próprio da casa foi substituído pelo livro do site (Álbum): quadros, Enter e
-  // "VER NO ÁLBUM" abrem a carta lá. A exposição do Saci continua na mesa de cartas.
+  // "VER NO ÁLBUM" abrem a carta lá. Cartas de exposição (hoje nenhuma) abrem na mesa de cartas.
   function abrirDossie(i) { abrirNoAlbum(L[i].id); }
   Bau.abrirDossie = abrirDossie;
   Bau.abrirExposicao = function (id) {

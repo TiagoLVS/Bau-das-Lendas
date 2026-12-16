@@ -4,9 +4,8 @@
 // mesma carta; nada foi acrescentado além disso. Os relatos completos, o SQL e a API não mudam: este
 // texto existe só para caber no verso da carta sem rolagem, inclusive na menor carta real (câmera com
 // o celular deitado, ≈197×296 px): ≈25–45 palavras, até ~230 caracteres (conferido por
-// tests/cartas-duas-faces.test.mjs). As três entradas provisórias do catálogo dizem que o relato está
-// em preparação, como o próprio catálogo.
-const PROVISORIA = 'Relato em preparação. Esta é uma das três entradas provisórias da coleção, usadas para testar o sorteio das 60 cartas; a descrição cultural será revisada antes da publicação final.'
+// tests/cartas-duas-faces.test.mjs). Desde 15/12/2026 não há entradas provisórias: Kappa e La Ursa
+// receberam relato e resumo do autor.
 
 export const resumos = {
   'loira-do-banheiro': 'Maria Augusta, filha do Visconde de Guaratinguetá, morreu em Paris em 1891. Seu corpo ficou meses numa urna de vidro na casa da família, onde se viam vultos. A casa virou escola, e os alunos ligaram seu espírito aos banheiros.',
@@ -63,10 +62,10 @@ export const resumos = {
   selkie: 'Um homem esconde a pele de foca de uma Selkie para que ela não volte ao mar. Ela vive com ele e tem filhos, mas sente saudade do oceano. Anos depois, um filho acha a pele, e ela retorna às águas.',
   'as-sereias-de-odisseu': 'Odisseu precisa passar por criaturas cujo canto irresistível leva marinheiros à morte. Manda os companheiros taparem os ouvidos com cera e o amarrarem ao mastro, e assim escuta a música sem se perder.',
   'baba-yaga': 'A madrasta manda uma menina pedir agulha e linha à bruxa Baba Yaga, na floresta. A menina descobre que a bruxa quer devorá-la e foge com objetos que viram barreiras mágicas, perseguida por ela num pilão.',
+  'saci-perere': 'Menino de uma perna só, gorro vermelho e cachimbo, o rosto mais conhecido do folclore brasileiro. Não mata ninguém: esconde objetos, trança crinas e apaga o fogo. Quem joga uma peneira no redemoinho e toma o gorro dele faz o Saci obedecer.',
   boitata: 'Numa versão, uma cobra gigante faminta passa a devorar os olhos dos animais, e seu corpo fica luminoso. Vira o Boitatá, serpente de fogo que, em muitas versões, castiga quem provoca incêndios.',
   annabelle: 'Donna ganhou da mãe uma boneca Raggedy Ann, que mudava de posição; bilhetes pedindo ajuda surgiam pela casa. Para o casal Warren, ela estava ligada a uma entidade maligna e foi guardada numa caixa de vidro.',
   umibozu: 'Pescadores contam sobre uma criatura gigante e escura, de cabeça redonda como a de um monge, que surge do mar e tenta afundar os barcos. Às vezes exige um recipiente para encher o barco de água; o truque é dar um sem fundo.',
-  kappa: PROVISORIA,
-  'kasa-obake': PROVISORIA,
-  'la-ursa': PROVISORIA,
+  kappa: 'Crianças encontram um Kappa que as desafia para o sumô. Percebendo a água sobre sua cabeça, sacodem as próprias cabeças. Ele imita o gesto, derrama a água e perde a força.',
+  'la-ursa': 'No Carnaval, um brincante vestido de urso dança pelas ruas com músicos e um domador, pedindo contribuições. A máscara assusta algumas crianças, mas faz parte de uma tradição popular de Pernambuco e da Paraíba.',
 }

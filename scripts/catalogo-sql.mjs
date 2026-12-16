@@ -12,6 +12,16 @@ export function validarCatalogo(catalogo) {
   }
   const numeros = catalogo.map(item => item.numero).sort((a, b) => a - b)
   if (numeros.some((numero, i) => numero !== i + 1)) throw new Error('O catálogo precisa ter posições de 1 a 60.')
+  // Organização por país (15/12/2026): todo registro tem "pais", e cada país ocupa posições seguidas.
+  const porNumero = [...catalogo].sort((a, b) => a.numero - b.numero)
+  const vistos = new Set()
+  porNumero.forEach((item, i) => {
+    if (typeof item.pais !== 'string' || !item.pais.trim()) throw new Error(`Campo pais ausente em ${item.id}.`)
+    if (i > 0 && porNumero[i - 1].pais !== item.pais) {
+      if (vistos.has(item.pais)) throw new Error(`O país ${item.pais} aparece separado em ${item.id}: agrupe as lendas por país.`)
+    }
+    vistos.add(item.pais)
+  })
   for (const item of catalogo) {
     for (const coluna of COLUNAS) {
       if (item[coluna] === undefined || item[coluna] === null) throw new Error(`Campo ${coluna} ausente em ${item.id}.`)
@@ -44,7 +54,7 @@ export function gerarSqlCatalogo(catalogo, fonte = 'public/lendas-ra.json') {
 -- 01_estrutura.sql. Execute o arquivo inteiro (F5).
 --
 -- O que faz: insere ou atualiza (UPSERT por id) as 60 lendas com textos,
--- imagens e atributos. Não apaga nada: contas, cartas conquistadas e sorteios
+-- imagens, atributos e posição (a numeração pode mudar). Não apaga nada: contas, cartas conquistadas e sorteios
 -- são preservados e os IDs não mudam. Pode ser repetido quantas vezes quiser.
 -- Se o banco tiver lendas com IDs fora deste catálogo, ou se o resultado não
 -- tiver exatamente as posições 1 a 60, a transação inteira é desfeita.
@@ -52,6 +62,11 @@ export function gerarSqlCatalogo(catalogo, fonte = 'public/lendas-ra.json') {
 
 BEGIN;
 SET LOCAL standard_conforming_strings = on;
+
+-- Libera as posições atuais antes de gravar as novas: "numero" é UNIQUE e a ordem do
+-- catálogo pode mudar (reorganização por país em 15/12/2026). Lendas fora do catálogo
+-- ficam negativas e a conferência abaixo desfaz tudo.
+UPDATE legends SET numero = -numero WHERE numero > 0;
 
 INSERT INTO legends (id, numero, nome, origem, historia, imagem, attributes) VALUES
 ${linhas.join(',\n')}

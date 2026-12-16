@@ -44,8 +44,8 @@ def verify_database(engine):
 def illustrated_ids():
     manifest = json.loads((ROOT.parent / 'public/lendas/manifest.json').read_text(encoding='utf-8'))
     ids = [row['id'] for row in manifest if row['src']]
-    if not ids or len(ids) != len(set(ids)) or 'saci-perere' in ids:
-        raise RuntimeError('O manifesto precisa conter as cartas oficiais ilustradas, sem repetição nem a exposição.')
+    if not ids or len(ids) != len(set(ids)):
+        raise RuntimeError('O manifesto precisa conter as cartas oficiais ilustradas, sem repetição.')
     return ids
 
 

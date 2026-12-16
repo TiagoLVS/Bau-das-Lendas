@@ -16,6 +16,7 @@ export type Lenda = {
   nome: string
   subtitulo: string
   origem: string
+  pais: string
   historia: string
   ameaca: number | null
   encontro: number | null

@@ -101,68 +101,72 @@ de tradições de vários continentes (ponto alto da coleção); raras = lendas 
 ou tradições antigas, distribuídas entre regiões; comuns = as demais (principalmente lendas
 urbanas e regionais recentes). Não considera a existência de arte. Ajuste à vontade.
 
-| Nº | ID | Lenda | Raridade |
-| --- | --- | --- | --- |
-| 1 | `loira-do-banheiro` | Loira do Banheiro | Rara |
-| 2 | `a-maldicao-de-kayako-saeki` | A Maldição de Kayako Saeki | Rara |
-| 3 | `kiyohime` | Kiyohime | Lendária |
-| 4 | `tamamo-no-mae` | Tamamo-no-Mae | Lendária |
-| 5 | `kisaragi-station` | Kisaragi Station | Comum |
-| 6 | `hachishakusama` | Hachishakusama | Rara |
-| 7 | `meng-jiangnu` | Meng Jiangnü | Rara |
-| 8 | `kuldhara` | Kuldhara | Rara |
-| 9 | `bakunawa` | Bakunawa | Rara |
-| 10 | `o-flautista-de-hamelin` | O Flautista de Hamelin | Rara |
-| 11 | `a-dama-pe-de-cabra` | A Dama Pé-de-Cabra | Comum |
-| 12 | `peter-stumpp` | Peter Stumpp | Comum |
-| 13 | `licaao` | Licaão | Rara |
-| 14 | `o-holandes-voador` | O Holandês Voador | Lendária |
-| 15 | `barba-azul` | Barba Azul | Rara |
-| 16 | `negrinho-do-pastoreio` | Negrinho do Pastoreio | Rara |
-| 17 | `ana-jansen` | Ana Jansen | Comum |
-| 18 | `el-hombre-caiman` | El Hombre Caimán | Comum |
-| 19 | `a-ilha-das-bonecas` | A Ilha das Bonecas | Comum |
-| 20 | `mary-san` | Mary-san | Rara |
-| 21 | `ningen` | Ningen | Comum |
-| 22 | `o-jogo-do-elevador` | O Jogo do Elevador | Comum |
-| 23 | `o-fusca-amarelo-da-rodovia-karak` | O Fusca Amarelo da Rodovia Karak | Comum |
-| 24 | `the-crying-boy` | The Crying Boy | Comum |
-| 25 | `black-volga` | Black Volga | Comum |
-| 26 | `this-man` | This Man | Comum |
-| 27 | `bush-baby` | Bush Baby | Comum |
-| 28 | `mamlambo` | Mamlambo | Rara |
-| 29 | `a-mulher-do-tunel-de-mount-victoria` | A Mulher do Túnel de Mount Victoria | Comum |
-| 30 | `a-boneca-da-xuxa` | A Boneca da Xuxa | Comum |
-| 31 | `a-faca-do-fofao` | A Faca do Fofão | Comum |
-| 32 | `a-gangue-dos-palhacos` | A Gangue dos Palhaços | Comum |
-| 33 | `o-et-de-varginha` | O ET de Varginha | Comum |
-| 34 | `a-bruxa-de-guadalupe` | A Bruxa de Guadalupe | Comum |
-| 35 | `a-freira-do-hospital-de-torreon` | A Freira do Hospital de Torreón | Comum |
-| 36 | `maria-de-avila` | María de Ávila | Comum |
-| 37 | `slender-man` | Slender Man | Lendária |
-| 38 | `polybius` | Polybius | Rara |
-| 39 | `the-hands-resist-him` | The Hands Resist Him | Comum |
-| 40 | `as-escadas-no-meio-da-floresta` | As Escadas no Meio da Floresta | Comum |
-| 41 | `romaozinho` | Romãozinho | Comum |
-| 42 | `a-procissao-das-almas` | A Procissão das Almas | Comum |
-| 43 | `barbara-dos-prazeres` | Bárbara dos Prazeres | Comum |
-| 44 | `almamula` | Almamula | Rara |
-| 45 | `morgan-s-corner` | Morgan's Corner | Comum |
-| 46 | `alyoshenka` | Alyoshenka | Comum |
-| 47 | `o-passaro-negro-de-chernobyl` | O Pássaro Negro de Chernobyl | Comum |
-| 48 | `silverpilen` | Silverpilen | Comum |
-| 49 | `sereias` | Sereias | Comum |
-| 50 | `homem-do-saco` | Homem do Saco | Comum |
-| 51 | `leprechaun` | Leprechaun | Comum |
-| 52 | `selkie` | Selkie | Rara |
-| 53 | `as-sereias-de-odisseu` | As Sereias de Odisseu | Comum |
-| 54 | `baba-yaga` | Baba Yaga | Lendária |
-| 55 | `boitata` | Boitatá | Lendária |
-| 56 | `annabelle` | Annabelle | Rara |
-| 57 | `umibozu` | Umibōzu | Rara |
-| 58 | `kappa` | Kappa | Comum |
-| 59 | `kasa-obake` | Kasa-obake | Comum |
-| 60 | `la-ursa` | La Ursa | Rara |
+Desde 15/12/2026 a coleção é **organizada por país** (Brasil → resto das Américas → Europa → África →
+Ásia → Oceania): a Kasa-obake saiu, o Saci Pererê deixou de ser exposição e virou a nº 2 (comum),
+e todas as posições foram renumeradas. As cartas das contas seguem o ID, não o número.
+
+| Nº | ID | Lenda | País | Raridade |
+| --- | --- | --- | --- | --- |
+| 1 | `loira-do-banheiro` | Loira do Banheiro | Brasil | Rara |
+| 2 | `saci-perere` | Saci Pererê | Brasil | Comum |
+| 3 | `negrinho-do-pastoreio` | Negrinho do Pastoreio | Brasil | Rara |
+| 4 | `ana-jansen` | Ana Jansen | Brasil | Comum |
+| 5 | `a-boneca-da-xuxa` | A Boneca da Xuxa | Brasil | Comum |
+| 6 | `a-faca-do-fofao` | A Faca do Fofão | Brasil | Comum |
+| 7 | `a-gangue-dos-palhacos` | A Gangue dos Palhaços | Brasil | Comum |
+| 8 | `o-et-de-varginha` | O ET de Varginha | Brasil | Comum |
+| 9 | `romaozinho` | Romãozinho | Brasil | Comum |
+| 10 | `a-procissao-das-almas` | A Procissão das Almas | Brasil | Comum |
+| 11 | `barbara-dos-prazeres` | Bárbara dos Prazeres | Brasil | Comum |
+| 12 | `homem-do-saco` | Homem do Saco | Brasil | Comum |
+| 13 | `boitata` | Boitatá | Brasil | Lendária |
+| 14 | `la-ursa` | La Ursa | Brasil | Rara |
+| 15 | `almamula` | Almamula | Argentina | Rara |
+| 16 | `el-hombre-caiman` | El Hombre Caimán | Colômbia | Comum |
+| 17 | `a-ilha-das-bonecas` | A Ilha das Bonecas | México | Comum |
+| 18 | `a-bruxa-de-guadalupe` | A Bruxa de Guadalupe | México | Comum |
+| 19 | `a-freira-do-hospital-de-torreon` | A Freira do Hospital de Torreón | México | Comum |
+| 20 | `maria-de-avila` | María de Ávila | México | Comum |
+| 21 | `slender-man` | Slender Man | Estados Unidos | Lendária |
+| 22 | `polybius` | Polybius | Estados Unidos | Rara |
+| 23 | `the-hands-resist-him` | The Hands Resist Him | Estados Unidos | Comum |
+| 24 | `morgan-s-corner` | Morgan's Corner | Estados Unidos | Comum |
+| 25 | `annabelle` | Annabelle | Estados Unidos | Rara |
+| 26 | `as-escadas-no-meio-da-floresta` | As Escadas no Meio da Floresta | Canadá | Comum |
+| 27 | `a-dama-pe-de-cabra` | A Dama Pé-de-Cabra | Portugal | Comum |
+| 28 | `barba-azul` | Barba Azul | França | Rara |
+| 29 | `the-crying-boy` | The Crying Boy | Reino Unido | Comum |
+| 30 | `sereias` | Sereias | Reino Unido | Comum |
+| 31 | `selkie` | Selkie | Escócia | Rara |
+| 32 | `leprechaun` | Leprechaun | Irlanda | Comum |
+| 33 | `o-holandes-voador` | O Holandês Voador | Países Baixos | Lendária |
+| 34 | `o-flautista-de-hamelin` | O Flautista de Hamelin | Alemanha | Rara |
+| 35 | `peter-stumpp` | Peter Stumpp | Alemanha | Comum |
+| 36 | `this-man` | This Man | Itália | Comum |
+| 37 | `licaao` | Licaão | Grécia | Rara |
+| 38 | `as-sereias-de-odisseu` | As Sereias de Odisseu | Grécia | Comum |
+| 39 | `silverpilen` | Silverpilen | Suécia | Comum |
+| 40 | `black-volga` | Black Volga | Polônia | Comum |
+| 41 | `o-passaro-negro-de-chernobyl` | O Pássaro Negro de Chernobyl | Ucrânia | Comum |
+| 42 | `alyoshenka` | Alyoshenka | Rússia | Comum |
+| 43 | `baba-yaga` | Baba Yaga | Rússia | Lendária |
+| 44 | `bush-baby` | Bush Baby | Nigéria | Comum |
+| 45 | `mamlambo` | Mamlambo | África do Sul | Rara |
+| 46 | `o-jogo-do-elevador` | O Jogo do Elevador | Coreia do Sul | Comum |
+| 47 | `kuldhara` | Kuldhara | Índia | Rara |
+| 48 | `meng-jiangnu` | Meng Jiangnü | China | Rara |
+| 49 | `a-maldicao-de-kayako-saeki` | A Maldição de Kayako Saeki | Japão | Rara |
+| 50 | `kiyohime` | Kiyohime | Japão | Lendária |
+| 51 | `tamamo-no-mae` | Tamamo-no-Mae | Japão | Lendária |
+| 52 | `kisaragi-station` | Kisaragi Station | Japão | Comum |
+| 53 | `hachishakusama` | Hachishakusama | Japão | Rara |
+| 54 | `mary-san` | Mary-san | Japão | Rara |
+| 55 | `ningen` | Ningen | Japão | Comum |
+| 56 | `umibozu` | Umibōzu | Japão | Rara |
+| 57 | `kappa` | Kappa | Japão | Comum |
+| 58 | `bakunawa` | Bakunawa | Filipinas | Rara |
+| 59 | `o-fusca-amarelo-da-rodovia-karak` | O Fusca Amarelo da Rodovia Karak | Malásia | Comum |
+| 60 | `a-mulher-do-tunel-de-mount-victoria` | A Mulher do Túnel de Mount Victoria | Nova Zelândia | Comum |
 
 ## Validação
 

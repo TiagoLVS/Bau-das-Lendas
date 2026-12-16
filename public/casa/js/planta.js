@@ -11,7 +11,7 @@ Bau.planta = (function () {
   const NS = 'http://www.w3.org/2000/svg';
   const X0 = 60, X1 = 120;                 // paredes do corredor no desenho
   const CORES = { saguao: 'rgba(166,158,144,.08)', brasil: 'rgba(47,110,96,.35)', japao: 'rgba(40,60,120,.5)',
-    china: 'rgba(150,30,22,.45)', india: 'rgba(180,110,30,.4)', filipinas: 'rgba(40,120,100,.35)' };
+    china: 'rgba(150,30,22,.45)', india: 'rgba(180,110,30,.4)', filipinas: 'rgba(40,120,100,.35)', mundo: 'rgba(110,100,80,.3)' };
   let svg, voce, cartas = [], portas = [], vistos = new Set();
 
   function y(prof) { const C = Bau.corredor; return 330 - (prof + 1000) / (C.D + 1000) * 300; }
@@ -47,7 +47,7 @@ Bau.planta = (function () {
     el('text', { x: X1 + 17, y: (y(4420) + y(4200)) / 2 + 3, 'text-anchor': 'middle', 'font-size': 7, fill: '#d9a24a' }, null, 'RA');
 
     // portas
-    Bau.decor.PORTAS.forEach(function (p) {
+    Bau.decor.PORTAS.filter(p => !p.ausente).forEach(function (p) {
       const xp = p.lado === 'E' ? X0 - 2 : X1 - 1;
       const r = el('rect', { x: xp, y: y(p.prof) - 5, width: 3, height: 10, fill: '#8a6a3a' });
       portas.push({ id: p.id, r });

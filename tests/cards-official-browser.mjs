@@ -157,12 +157,10 @@ try {
       await page.locator('#revelar-fechar').click()
       await page.setViewportSize({ width: 1365, height: 900 })
     } else await page.locator('#revelar-fechar').click()
+    // O Saci deixou de ser exposição (15/12/2026): é uma lenda do catálogo, aberta como prévia pública.
     await page.goto(`${origin}/casa/cartas.html?carta=saci-perere`)
     await page.locator('#revelar:not([hidden])').waitFor()
-    await page.evaluate(() => dispatchEvent(new Event('focus')))
-    await page.waitForFunction(() => globalThis.Bau?.colecao?.user)
-    assert.ok(await page.locator('#revelar').isVisible(), 'A consulta da conta não fecha a exposição pública do Saci')
-    assert.match(await page.locator('#revelar-instrucao').textContent(), /NÃO CONTA NAS 60/)
+    assert.doesNotMatch(await page.locator('#revelar-instrucao').textContent(), /EXPOSIÇÃO/)
 
     // Livro: posições, cartas reveladas e flip da carta ilustrada.
     await page.goto(`${origin}/?album=1`)
@@ -203,7 +201,7 @@ try {
       assert.deepEqual(pedidos.filter(c => c.startsWith('/casa/') && !c.startsWith('/casa/img/cartas/')), [], 'nenhum recurso da casa')
       assert.equal(await page.locator('iframe').count(), 0)
     } else {
-      // Casa: 60 quadros + exposição, mesma ordem do catálogo, jardim ↔ corredor, e a carta
+      // Casa: 60 quadros (sem exposição), mesma ordem do catálogo, jardim ↔ corredor, e a carta
       // conquistada aberta da casa direto na leitura do livro (antes: dossiê próprio da casa).
       await page.goto(origin)
       await page.getByRole('button', { name: 'Entrar na casa' }).click()
@@ -212,8 +210,8 @@ try {
       // Os quadros ficam em trechos montados sob demanda: todos registrados, só os próximos no DOM.
       const quadros = await casa.evaluate(() => Bau.trechos.quadros())
       assert.equal(quadros.filter(id => !id.startsWith('exposicao:')).length, 60)
-      assert.equal(new Set(quadros).size, 61)
-      assert.ok(quadros.includes('exposicao:saci-perere'))
+      assert.equal(new Set(quadros).size, 60)
+      assert.ok(!quadros.some(id => id.startsWith('exposicao:')))
       assert.ok(await casa.locator('#mundo .carta[data-legend-id]').count() < 60, 'quadros distantes não ficam montados')
       assert.ok(await casa.locator('.j-fachada').count() > 0)
       const houseIds = await casa.evaluate(() => Bau.lendas.map(l => [l.id, l.numero]))
@@ -250,7 +248,7 @@ try {
     await page.locator('.topo nav').getByRole('link', { name: 'Álbum', exact: true }).click()
     await page.getByText(`${ARTES}/60`, { exact: true }).waitFor()
     assert.deepEqual(errors, [])
-    console.log(`${mobile ? 'Celular emulado com movimento reduzido' : 'Desktop'}: ${ARTES + 1} imagens, ${ARTES} cartas oficiais, Saci em exposição, flip/toque/teclado, persistência, ${mobile ? 'entrada direta com contador e última carta (sem casa)' : 'livro e casa (jardim ↔ corredor, leitura no livro)'} APROVADOS.`)
+    console.log(`${mobile ? 'Celular emulado com movimento reduzido' : 'Desktop'}: ${ARTES} imagens, ${ARTES} cartas oficiais, flip/toque/teclado, persistência, ${mobile ? 'entrada direta com contador e última carta (sem casa)' : 'livro e casa (jardim ↔ corredor, leitura no livro)'} APROVADOS.`)
     await context.close()
   }
 
@@ -273,7 +271,7 @@ try {
   await page.getByText('Coleção de Isolamento cartas.', { exact: false }).waitFor()
   assert.equal(await page.locator('#mesa [data-unlocked="true"]').count(), 0)
   assert.ok(await page.locator('#revelar').isHidden())
-  assert.equal(await page.locator('#mesa .cx-frente img').count(), ARTES + 1, 'As artes oficiais e a exposição são públicas; localStorage não concede cartas')
+  assert.equal(await page.locator('#mesa .cx-frente img').count(), ARTES, 'As artes oficiais são públicas; localStorage não concede cartas')
   await context.request.post(`${origin}/api/auth/login`, { headers, data: first })
   await page.evaluate(() => dispatchEvent(new Event('focus')))
   await page.waitForFunction(artes => document.querySelectorAll('#mesa [data-unlocked="true"]').length === artes, ARTES)

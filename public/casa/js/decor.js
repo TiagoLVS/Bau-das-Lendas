@@ -26,12 +26,31 @@ Bau.decor = (function () {
   const PORTAS = [
     { id: 'saguao',   lado: 'E', prof: -380,    w: 190, h: 520, tipo: 'giro',   estilo: 'saguao',   dentro: 'olhos', nome: 'Porta do saguão' },
     { id: 'colonial', lado: 'D', prof: 650,  w: 200, h: 520, tipo: 'giro',   estilo: 'colonial', dentro: 'olhos', nome: 'Porta colonial' },
-    { id: 'shoji',    lado: 'E', prof: 1560, w: 300, h: 600, tipo: 'corre',  estilo: 'shoji',    dentro: 'olhos', nome: 'Shoji' },
-    { id: 'ofuda',    lado: 'D', prof: 1880, w: 200, h: 520, tipo: 'giro',   estilo: 'ofuda',    dentro: 'olhos', nome: 'Porta selada com ofuda' },
-    { id: 'lua',      lado: 'D', prof: 3160, w: 300, h: 300, top: 360, tipo: 'giro', estilo: 'lua', dentro: 'gigante', nome: 'Portão da lua' },
-    { id: 'jharokha', lado: 'E', prof: 3480, w: 220, h: 280, top: 230, tipo: 'janela', estilo: 'jharokha', dentro: 'olhos', nome: 'Janela jharokha' },
-    { id: 'capiz',    lado: 'D', prof: 3800, w: 200, h: 520, tipo: 'giro',   estilo: 'capiz',    dentro: 'olhos', nome: 'Porta de capiz' }
+    { id: 'shoji',    ala: 'japao', lado: 'E', prof: 1560, w: 300, h: 600, tipo: 'corre',  estilo: 'shoji',    dentro: 'olhos', nome: 'Shoji' },
+    { id: 'ofuda',    ala: 'japao', lado: 'D', prof: 1880, w: 200, h: 520, tipo: 'giro',   estilo: 'ofuda',    dentro: 'olhos', nome: 'Porta selada com ofuda' },
+    { id: 'lua',      ala: 'china', lado: 'D', prof: 3160, w: 300, h: 300, top: 360, tipo: 'giro', estilo: 'lua', dentro: 'gigante', nome: 'Portão da lua' },
+    { id: 'jharokha', ala: 'india', lado: 'E', prof: 3480, w: 220, h: 280, top: 230, tipo: 'janela', estilo: 'jharokha', dentro: 'olhos', nome: 'Janela jharokha' },
+    { id: 'capiz',    ala: 'filipinas', lado: 'D', prof: 3800, w: 200, h: 520, tipo: 'giro',   estilo: 'capiz',    dentro: 'olhos', nome: 'Porta de capiz' }
   ];
+  PORTAS.forEach(p => { p.desenho = p.prof; });   // profundidade do desenho original (antes de seguir a ala)
+
+  /* Alas móveis (15/12/2026): o catálogo é ordenado por país, então cada ala começa onde cair a
+     primeira carta dela. A decoração foi desenhada com as alas começando em ORIGEM; naAla() a desloca
+     para a ala real (null se a ala não existir). Brasil e saguão não se movem: a Loira continua na 1ª
+     posição. Portas de ala vão para o vão em frente a um quadro do lado oposto, longe de pilastras e
+     placas, para nunca cobrir um quadro (mesma regra da etapa 10.3). */
+  const ORIGEM = { japao: 1240, china: 2900, india: 3220, filipinas: 3660 };
+  function naAla(ala, prof) {
+    const z = (k.ZONAS || []).find(z => z.id === ala);
+    return z ? prof - ORIGEM[ala] + z.de : null;
+  }
+  function vaoParaPorta(p, alvo, ocupadas) {
+    const fronteiras = (k.ZONAS || []).slice(1).map(z => z.de);
+    const livre = c => fronteiras.every(f => c + p.w / 2 < f - 30 || c - p.w / 2 > f + 200) &&
+      ocupadas.every(o => o.lado !== p.lado || Math.abs(o.prof - c) >= (o.w + p.w) / 2 + 20);
+    const vaos = (Bau.lendas || []).filter(l => l.lado && l.lado !== p.lado).map(l => l.prof).filter(livre);
+    return vaos.length ? vaos.reduce((m, c) => Math.abs(c - alvo) < Math.abs(m - alvo) ? c : m) : alvo;
+  }
 
   function conteudoVao(tipo) {
     const CORES = ['ambar', 'morto', 'morto', 'sangue', 'musgo'];
@@ -178,6 +197,13 @@ Bau.decor = (function () {
   function receitas(kit) {
     k = kit;
     portas.length = 0;
+    const ocupadas = PORTAS.filter(p => !p.ala);   // saguão e colonial ficam onde foram desenhadas
+    PORTAS.forEach(function (p) {
+      if (!p.ala) return;
+      const alvo = naAla(p.ala, p.desenho);
+      p.ausente = alvo == null;
+      if (!p.ausente) { p.prof = vaoParaPorta(p, alvo, ocupadas); ocupadas.push(p); }
+    });
     const itens = [];
     const add = (pai, a, b, criar) => itens.push({ pai, a, b, criar });
     const addPendurar = (prof, x, largura, svgW, svgH, conteudo, classe, atraso) => {
@@ -233,33 +259,47 @@ Bau.decor = (function () {
       add('chao', p[1] - 35, p[1] + 35, pai => k.svg(40, 70, '0 0 40 70', `<g fill="#070504" fill-opacity=".8" transform="rotate(180 20 35)">${pe}</g>`, '', `left:${p[0]}px;top:${k.noChao(p[1], 70)}px`, pai));
     });
 
-    /* JAPÃO */
-    [1400, 2200].forEach((p, n) => addPendurar(p, 720, 60, 60, 212, SVG.chochin, 'brilho-vermelho ' + (n ? 'piscar2' : 'piscar')));
-    addPoca(1400, 'rgba(200,80,50,.22)'); addPoca(2200, 'rgba(200,80,50,.22)');
-    [[260, 2480], [330, 2540], [210, 2600]].forEach(function (t, n) {
-      addPendurar(t[1], t[0], 30, 30, 104, SVG.teru, '', (-n * 1.3) + 's');
-    });
-    add('mundo', 1500, 1500, function (pai) {
-      const toro = k.criar('div', '', `left:1250px;top:670px;width:100px;height:230px;transform:translateZ(-1500px)`, pai);
-      k.svg(100, 230, '0 0 100 230', SVG.toro, 'brilho-quente', '', toro);
-      return toro;
-    });
+    /* JAPÃO (profundidades do desenho original, deslocadas para a ala real) */
+    const J = p => naAla('japao', p);
+    if (J(0) != null) {
+      [1400, 2200].forEach((p, n) => addPendurar(J(p), 720, 60, 60, 212, SVG.chochin, 'brilho-vermelho ' + (n ? 'piscar2' : 'piscar')));
+      addPoca(J(1400), 'rgba(200,80,50,.22)'); addPoca(J(2200), 'rgba(200,80,50,.22)');
+      [[260, 2480], [330, 2540], [210, 2600]].forEach(function (t, n) {
+        addPendurar(J(t[1]), t[0], 30, 30, 104, SVG.teru, '', (-n * 1.3) + 's');
+      });
+      const pToro = J(1500);
+      add('mundo', pToro, pToro, function (pai) {
+        const toro = k.criar('div', '', `left:1250px;top:670px;width:100px;height:230px;transform:translateZ(-${pToro}px)`, pai);
+        k.svg(100, 230, '0 0 100 230', SVG.toro, 'brilho-quente', '', toro);
+        return toro;
+      });
+    }
 
     /* CHINA */
-    addPendurar(2980, 720, 90, 90, 270, SVG.palacio, 'brilho-vermelho piscar2');
-    addPoca(2980, 'rgba(210,60,40,.25)');
+    const C = p => naAla('china', p);
+    if (C(0) != null) {
+      addPendurar(C(2980), 720, 90, 90, 270, SVG.palacio, 'brilho-vermelho piscar2');
+      addPoca(C(2980), 'rgba(210,60,40,.25)');
+    }
 
     /* ÍNDIA */
-    addPendurar(3420, 720, 70, 70, 180, SVG.sino, 'brilho-quente piscar');
-    addPoca(3420, 'rgba(255,180,80,.3)');
-    add('dir', 3240, 3560, pai => k.svg(320, 60, '0 0 320 60', '<path d="M0 6 C80 60 240 60 320 6" stroke="#e0782a" stroke-width="11" stroke-linecap="round" stroke-dasharray="1 13" fill="none"/>', '', `left:${k.naDir(3400, 320)}px;top:150px`, pai));
-    [[60, 3280], [60, 3520], [1366, 3300], [1366, 3560]].forEach(function (p, n) {
-      add('chao', p[1] - 7, p[1] + 7, pai => k.criar('div', 'diya-chao ' + (n % 2 ? 'piscar2' : 'piscar'), `left:${p[0]}px;top:${k.noChao(p[1], 14)}px`, pai));
-    });
+    const I = p => naAla('india', p);
+    if (I(0) != null) {
+      addPendurar(I(3420), 720, 70, 70, 180, SVG.sino, 'brilho-quente piscar');
+      addPoca(I(3420), 'rgba(255,180,80,.3)');
+      add('dir', I(3240), I(3560), pai => k.svg(320, 60, '0 0 320 60', '<path d="M0 6 C80 60 240 60 320 6" stroke="#e0782a" stroke-width="11" stroke-linecap="round" stroke-dasharray="1 13" fill="none"/>', '', `left:${k.naDir(I(3400), 320)}px;top:150px`, pai));
+      [[60, 3280], [60, 3520], [1366, 3300], [1366, 3560]].forEach(function (p, n) {
+        const prof = I(p[1]);
+        add('chao', prof - 7, prof + 7, pai => k.criar('div', 'diya-chao ' + (n % 2 ? 'piscar2' : 'piscar'), `left:${p[0]}px;top:${k.noChao(prof, 14)}px`, pai));
+      });
+    }
 
     /* FILIPINAS */
-    addPendurar(3820, 720, 120, 120, 205, SVG.parol, 'brilho-quente piscar');
-    addPoca(3820, 'rgba(255,200,100,.3)');
+    const F = p => naAla('filipinas', p);
+    if (F(0) != null) {
+      addPendurar(F(3820), 720, 120, 120, 205, SVG.parol, 'brilho-quente piscar');
+      addPoca(F(3820), 'rgba(255,200,100,.3)');
+    }
     add('teto', 4400, 4440, pai => k.criar('div', 'lampada piscar2', `left:700px;top:${k.noTeto(4420, 40)}px`, pai));
     addPoca(4420);
 
@@ -274,6 +314,7 @@ Bau.decor = (function () {
 
     /* Portas (estado persistente fora do DOM; os nós são gerados no trecho) */
     PORTAS.forEach(function (p) {
+      if (p.ausente) return;   // ala sem lendas no catálogo
       const estado = { cfg: p, aberta: false, ate: 0, nunca: true, vaoHtml: null };
       portas.push(estado);
       const ladoKey = p.lado === 'E' ? 'esq' : 'dir';

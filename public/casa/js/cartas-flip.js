@@ -84,7 +84,7 @@ function render() {
   const collectionStatus = APRESENTACAO
     ? `Modo de apresentação: exposição das cartas. As cartas abertas no baú ficam na aba da apresentação. ${illustrated} artes oficiais; 60 registros públicos.`
     : collection.error || (collection.user
-    ? `Coleção de ${collection.user.username}. ${illustrated} artes oficiais; 60 registros públicos. Saci em exposição, fora das 60 lendas.`
+    ? `Coleção de ${collection.user.username}. ${illustrated} artes oficiais; 60 registros públicos.`
     : `Entre para consultar sua coleção. ${illustrated} artes oficiais; 60 registros públicos.`)
   $('collection-status').textContent = catalogFallback && !APRESENTACAO
     ? `${collectionStatus} O catálogo foi carregado do arquivo oficial porque a API pública está indisponível.`

@@ -392,11 +392,6 @@ export default function Album({ aoFechar, usuario, carta = null, aoEntrar, tempo
 
       <p className="grimorio-indicacao">
         {onde} · Arraste o canto da folha ou use as setas
-        {' · '}
-        {/* Na apresentação, em outra aba: trocar de página aqui descartaria a coleção da aba. */}
-        <a href={recurso('/casa/cartas.html?carta=saci-perere')} {...(modoTemporario ? { target: '_blank', rel: 'noopener' } : {})}>
-          Saci Pererê em exposição
-        </a>
       </p>
 
       {/* Portal no body (etapa 13): a carta cobre a tela toda desde o 1º quadro, sem depender da animação

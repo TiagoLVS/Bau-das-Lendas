@@ -161,10 +161,9 @@ revelada passa a cobrir também o cabeçalho do site, como a carta do Álbum, pa
 ganha **FECHAR CÂMERA ×**; NOVO BAÚ, VER NO ÁLBUM, fechar a câmera ou girar para retrato devolvem
 o cabeçalho na hora.
 
-**Resumos provisórios:** Kappa (058), Kasa-obake (059) e La Ursa (060) não têm história no catálogo
-(`lendas-ra.json` e `database/02_catalogo.sql` dizem "Texto em preparação"). O verso deles avisa
-que o relato está em preparação; há **57 resumos definitivos e 3 provisórios**. Completar exige
-pesquisar relatos e fontes primeiro.
+**Resumos:** as 60 cartas têm relato e resumo definitivos. Kappa (057) e La Ursa (014), as últimas
+provisórias, receberam texto do autor em 15/12/2026; a Kasa-obake saiu da coleção e o Saci Pererê
+entrou como nº 002.
 
 **Arte do verso (ponto único de troca):** hoje o verso usa um fundo provisório de papel feito em CSS.
 Quando a arte comum do verso existir:
