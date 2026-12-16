@@ -21,5 +21,10 @@ exemplo, a casa). Em caso de conflito, vale o sistema atual.
 | Navegação | Login → explorar → álbum. | Desde 30/11/2026: o site abre numa **tela inicial leve**. **No computador**, a casa é carregada só sob demanda, pelo botão **Entrar na casa** (casa da `main`: jardim e corredor em CSS 3D, montados por trechos). **No celular/tablet usado por toque** (etapa 16; `(hover: none)` e `(pointer: coarse)`), a entrada é direta, **sem casa**: Abrir câmera, Ver álbum, progresso e última carta. Cabeçalho **Início · Álbum · Câmera** com a conta à direita; o **Álbum** abre direto o livro da coleção; a leitura acontece na carta conquistada, dentro do livro. (Substitui a navegação de 29/11 com Dossiê das Lendas e abas.) |
 | Fontes culturais | Cada carta com fontes verificadas. | Desde 15/12/2026, as 60 lendas têm ao menos uma fonte (81 referências em 16/12/2026), exibida com nota no painel **Fontes** do verso da carta. Ter fonte não é verificação integral: o nível de consulta varia (resumo, trecho, texto conferido) e as ações pendentes, os limites e as candidatas estão separados em [FONTES.md](FONTES.md). |
 
-Pendências reais continuam as mesmas do planejamento: publicação HTTPS, teste com câmera
-em celulares físicos, testes com usuários e curadoria das fontes culturais.
+A versão de apresentação já foi publicada em HTTPS no GitHub Pages. As alterações da
+etapa 18 estão concluídas localmente e ainda aguardam commit, push e nova publicação.
+
+Continuam pendentes os testes desta atualização com câmera em celulares físicos e os
+testes com usuários. A curadoria das fontes culturais é contínua: a etapa 18 não tem
+ações de fonte pendentes. Os limites das fontes e a decisão editorial sobre o país das
+Escadas no Meio da Floresta estão registrados em [FONTES.md](FONTES.md).
